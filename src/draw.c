@@ -36,13 +36,39 @@ void draw_init(void)
     sceDisplaySetMode(0, WIDTH, HEIGHT);
 }
 
+#ifdef PERF_HUD
+#include <pspkernel.h>
+uint32_t present_copy_us;
+#endif
+
 void present(void)
 {
     void *vram = (void *)(0x44000000u + page * sizeof(pixels));
+#ifdef PERF_HUD
+    uint32_t start = sceKernelGetSystemTimeLow();
+#endif
     memcpy(vram, pixels, sizeof(pixels));
+#ifdef PERF_HUD
+    present_copy_us = sceKernelGetSystemTimeLow() - start;
+#endif
     sceDisplaySetFrameBuf(vram, STRIDE, PSP_DISPLAY_PIXEL_FORMAT_565, PSP_DISPLAY_SETBUF_NEXTFRAME);
     sceDisplayWaitVblankStart();
     page ^= 1;
+}
+
+/* Two RGB565 pixels handled as one word; may_alias keeps -O2 honest. */
+typedef uint32_t __attribute__((may_alias)) PixelPair;
+
+/* Fill [x0, x1) of one already-clipped row, two pixels per store. */
+static void fill_row(Color *row, int x0, int x1, Color color)
+{
+    Color *p = row + x0, *end = row + x1;
+    if (p < end && ((uintptr_t)p & 2)) *p++ = color;
+    PixelPair pair = color | (uint32_t)color << 16;
+    PixelPair *w = (PixelPair *)p;
+    for (int n = (int)(end - p) / 2; n > 0; --n) *w++ = pair;
+    p = (Color *)w;
+    if (p < end) *p = color;
 }
 
 static void span(int x0, int x1, int y, Color color)
@@ -51,15 +77,31 @@ static void span(int x0, int x1, int y, Color color)
         return;
     if (x0 < 0) x0 = 0;
     if (x1 > WIDTH) x1 = WIDTH;
-    Color *row = &pixels[y * STRIDE];
-    for (int x = x0; x < x1; ++x)
-        row[x] = color;
+    fill_row(&pixels[y * STRIDE], x0, x1, color);
 }
 
 void rect(int x, int y, int w, int h, Color color)
 {
-    for (int row = y; row < y + h; ++row)
-        span(x, x + w, row, color);
+    /* Clip once up front: callers such as grid lines pass mostly offscreen rects. */
+    int x1 = x + w > WIDTH ? WIDTH : x + w, y1 = y + h > HEIGHT ? HEIGHT : y + h;
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    for (int row = y; row < y1 && x < x1; ++row)
+        fill_row(&pixels[row * STRIDE], x, x1, color);
+}
+
+void copy_row(int from_y, int to_y, int x0, int x1)
+{
+    if (x0 < 0) x0 = 0;
+    if (x1 > WIDTH) x1 = WIDTH;
+    if (x0 < x1)
+        memcpy(&pixels[to_y * STRIDE + x0], &pixels[from_y * STRIDE + x0],
+               (size_t)(x1 - x0) * sizeof(Color));
+}
+
+static Color half_tint(Color pixel, Color half)
+{
+    return (Color)(((pixel & 0xf7deu) >> 1) + half);
 }
 
 void half_tint_rect(int x, int y, int w, int h, Color color)
@@ -68,13 +110,20 @@ void half_tint_rect(int x, int y, int w, int h, Color color)
     int bottom = y + h > HEIGHT ? HEIGHT : y + h;
     if (x < 0) x = 0;
     if (y < 0) y = 0;
-    /* Clear the low bit of each RGB565 channel before averaging. */
+    /* Clear the low bit of each RGB565 channel before averaging. Masking a
+     * pair with 0xf7def7de also clears bit 16, so no bit crosses between the
+     * two pixels on the shift, and neither half can carry into the other. */
     Color half = (color & 0xf7deu) >> 1;
-    for (int row = y; row < bottom; ++row)
-        for (int col = x; col < right; ++col) {
-            Color *pixel = &pixels[row * STRIDE + col];
-            *pixel = ((*pixel & 0xf7deu) >> 1) + half;
-        }
+    PixelPair half_pair = half | (uint32_t)half << 16;
+    for (int row = y; row < bottom; ++row) {
+        Color *p = &pixels[row * STRIDE + x], *end = &pixels[row * STRIDE + right];
+        if (p < end && ((uintptr_t)p & 2)) { *p = half_tint(*p, half); ++p; }
+        PixelPair *pair = (PixelPair *)p;
+        for (int n = (int)(end - p) / 2; n > 0; --n, ++pair)
+            *pair = ((*pair & 0xf7def7deu) >> 1) + half_pair;
+        p = (Color *)pair;
+        if (p < end) *p = half_tint(*p, half);
+    }
 }
 
 void disk(int x, int y, int radius, Color color)
@@ -139,15 +188,23 @@ void light_disk(int x, int y, int radius, Color light)
     int right = x + radius >= WIDTH ? WIDTH - 1 : x + radius;
     /* 16.16 fixed point: an integer 256 / (r2 + 1) is zero for radius >= 16. */
     unsigned gain = (256u << 16) / (unsigned)(r2 + 1);
+    int half = 0;
     for (int py = top; py <= bottom; ++py) {
         Color *row = pixels + py * STRIDE;
         int dy = py - y;
-        for (int px = left; px <= right; ++px) {
+        /* Visit only the part of this row that lies inside the circle. */
+        int inside = r2 - dy * dy;
+        while (half * half > inside) --half;
+        while ((half + 1) * (half + 1) <= inside) ++half;
+        int first = x - half > left ? x - half : left;
+        int last = x + half < right ? x + half : right;
+        for (int px = first; px <= last; ++px) {
             int dx = px - x;
             int remaining = r2 - dx * dx - dy * dy;
             if (remaining <= 0) continue;
             unsigned amount = ((unsigned)remaining * gain) >> 16;
             amount = (amount * amount) >> 8;
+            if (!amount) continue; /* the faint rim adds nothing */
             Color base = row[px];
             unsigned r = (base & 31) + (((light & 31) * amount) >> 8);
             unsigned g = ((base >> 5) & 63) + ((((light >> 5) & 63) * amount) >> 8);

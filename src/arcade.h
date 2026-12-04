@@ -45,7 +45,12 @@ typedef struct { Button button; const char *action; } ControlHint;
 
 void draw_init(void);
 void present(void);
+#ifdef PERF_HUD
+extern uint32_t present_copy_us; /* time spent copying the last frame to VRAM */
+#endif
 void rect(int x, int y, int w, int h, Color color);
+/* Copy pixels [x0, x1) of an already drawn row onto another row. */
+void copy_row(int from_y, int to_y, int x0, int x1);
 void half_tint_rect(int x, int y, int w, int h, Color color);
 void disk(int x, int y, int radius, Color color);
 /* Draw a square texture clipped to a circle of the given radius. */

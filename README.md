@@ -54,6 +54,8 @@ cmake --build build
 
 The build produces `build/EBOOT.PBP`. Put it in `PSP/GAME/PocketArcade/`.
 
+To profile, add `-DPERF_HUD=ON` when configuring. A strip along the bottom of the screen then shows the average and worst time, in microseconds, spent on game logic, drawing, and copying each frame to video memory over the last 30 frames. A frame at 60fps has 16,667 microseconds to spare.
+
 Each game supplies a `Game` descriptor with its name, description, and callbacks for starting, updating, drawing, and checking whether its pause menu is open. Register the descriptor in `src/main.c` and list the source in `CMakeLists.txt` to add a game to the launcher.
 
 Source code and built-in artwork are available under the MIT license.

@@ -656,6 +656,11 @@ static void draw_arena(void)
 {
     unsigned step = (unsigned)(65536.0f / zoom);
     int texture_x = (int)(camera.x * 65536.0f) - (int)(WIDTH / 2 * step);
+    /* Every screen row maps to one floor tile row with the same horizontal
+     * phase, so a full-width row is identical to any earlier full-width row
+     * with the same tile_y: draw each once per frame, then copy it. */
+    int16_t drawn_row[TILE_H];
+    memset(drawn_row, -1, sizeof(drawn_row));
     for (int row = 0; row < HEIGHT; ++row) {
         float y = camera.y + (row - HEIGHT / 2) / zoom;
         if (fabsf(y) >= arena_radius) {
@@ -664,13 +669,23 @@ static void draw_arena(void)
         }
         float edge = sqrtf(arena_radius * arena_radius - y * y);
         int left = screen_x(-edge), right = screen_x(edge);
+        int tile_y = (int)floorf(y) % TILE_H;
+        if (tile_y < 0) tile_y += TILE_H;
+        /* The 2px edge marks land off screen only when left <= -2 and right >= WIDTH + 2. */
+        if (left <= -2 && right >= WIDTH + 2) {
+            if (drawn_row[tile_y] >= 0) {
+                copy_row(drawn_row[tile_y], row, 0, WIDTH);
+            } else {
+                tile_span(0, WIDTH, row, floor_tile[tile_y], TILE_W, texture_x, step);
+                drawn_row[tile_y] = (int16_t)row;
+            }
+            continue;
+        }
         if (left > 0) rect(0, row, left, 1, ink);
         if (right < WIDTH) {
             int start = right > 0 ? right : 0;
             rect(start, row, WIDTH - start, 1, ink);
         }
-        int tile_y = (int)floorf(y) % TILE_H;
-        if (tile_y < 0) tile_y += TILE_H;
         tile_span(left, right, row, floor_tile[tile_y], TILE_W, texture_x, step);
         rect(left, row, 2, 1, RGB(211, 103, 158));
         rect(right - 2, row, 2, 1, RGB(211, 103, 158));
@@ -678,6 +693,10 @@ static void draw_arena(void)
 
     GridQuery query = grid_query(&food_grid, camera.x, camera.y,
                                  (WIDTH / 2 + 12) / zoom, (HEIGHT / 2 + 12) / zoom);
+    /* Judge crowding from the previous frame so every spark gets the same glow. */
+    static unsigned visible;
+    bool crowded = visible > 160;
+    unsigned drawn = 0;
     for (int i; (i = grid_next(&query)) >= 0;) {
         const Spark *spark = &sparks[i];
         int x = screen_x(spark->pos.x), y = screen_y(spark->pos.y);
@@ -686,10 +705,14 @@ static void draw_arena(void)
         int r = spark->value >= 7 ? 3 : 1 + (spark->value >= 4 || i % 7 == 0);
         Color color = colors[(unsigned)i % (MAGENTA + 1)];
         int halo = r * 2 + (spark->dropped ? 5 : 4);
+        /* Crowded screens get tighter glows: halos are most of the fill cost. */
+        ++drawn;
+        if (crowded) halo = r * 2 + 1;
         light_disk(x, y, halo, tint(color, ink, spark->dropped ? 7 : 4));
         disk(x, y, r, color);
         disk(x, y, r - 1, tint(color, RGB(255, 255, 255), r > 1 ? 3 : 6));
     }
+    visible = drawn;
 }
 
 static int part_radius(float size, unsigned index, unsigned length)
@@ -725,13 +748,20 @@ static void draw_snake(int id)
         /* Reuse the outline pass so long bodies don't accumulate overlapping glow draws. */
         edge = tint(color, ink, 4);
     }
+    /* Neighbouring segments overlap almost completely on thick snakes, so draw
+     * only as many as keep the spacing within half a radius. */
+    unsigned stride = (unsigned)(size * 0.5f / (gap * zoom));
+    stride = stride < 1 ? 1 : stride > 3 ? 3 : stride;
+    unsigned last = snake->length - 1;
     for (unsigned i = 0; i < snake->length; ++i) {
+        if (i % stride && i != last) continue;
         int x = screen_x(snake->body[i].x), y = screen_y(snake->body[i].y);
         int r = part_radius(size, i, snake->length);
         if (on_screen(x, y, r + 2))
             disk(x, y + 1, r + 1, edge);
     }
-    for (int i = (int)snake->length - 1; i >= 0; --i) {
+    for (int i = (int)last; i >= 0; --i) {
+        if ((unsigned)i % stride && (unsigned)i != last) continue;
         int x = screen_x(snake->body[i].x), y = screen_y(snake->body[i].y);
         int r = part_radius(size, (unsigned)i, snake->length);
         if (!on_screen(x, y, r)) continue;

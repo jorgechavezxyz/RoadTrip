@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <pspctrl.h>
 #include <pspkernel.h>
+#include <psppower.h>
 
 PSP_MODULE_INFO("Pocket Arcade", PSP_MODULE_USER, 1, 0);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER);
@@ -81,6 +82,36 @@ static unsigned launcher_direction(Input input, bool *stick_held, unsigned *dpad
                  : (input.analog_y < 0 ? PSP_CTRL_UP : PSP_CTRL_DOWN);
 }
 
+#ifdef PERF_HUD
+#include <stdio.h>
+/* Debug overlay: average and worst step/draw/copy time in microseconds over
+ * each 30-frame window. Build with -DPERF_HUD=ON. */
+static void perf_hud(uint32_t step_us, uint32_t draw_us)
+{
+    enum { WINDOW = 30 };
+    static uint32_t sum[3], peak[3], shown_avg[3], shown_peak[3], frames;
+    uint32_t sample[3] = {step_us, draw_us, present_copy_us};
+    for (int i = 0; i < 3; ++i) {
+        sum[i] += sample[i];
+        if (sample[i] > peak[i]) peak[i] = sample[i];
+    }
+    if (++frames == WINDOW) {
+        for (int i = 0; i < 3; ++i) {
+            shown_avg[i] = sum[i] / WINDOW;
+            shown_peak[i] = peak[i];
+            sum[i] = peak[i] = 0;
+        }
+        frames = 0;
+    }
+    char text[64];
+    snprintf(text, sizeof(text), "STEP %u/%u  DRAW %u/%u  COPY %u/%u us",
+             (unsigned)shown_avg[0], (unsigned)shown_peak[0], (unsigned)shown_avg[1],
+             (unsigned)shown_peak[1], (unsigned)shown_avg[2], (unsigned)shown_peak[2]);
+    rect(0, HEIGHT - 12, WIDTH, 12, RGB(0, 0, 0));
+    label(4, HEIGHT - 10, 1, RGB(255, 255, 0), text);
+}
+#endif
+
 static void draw_launcher(int selected, Difficulty difficulty)
 {
     rect(0, 0, WIDTH, HEIGHT, UI_BG);
@@ -109,6 +140,8 @@ int main(void)
     int thread = sceKernelCreateThread("Exit thread", callback_thread, 0x11, 0x1000, 0, NULL);
     if (thread >= 0)
         sceKernelStartThread(thread, 0, NULL);
+    /* Run at the PSP's full 333MHz instead of the 222MHz default. */
+    scePowerSetClockFrequency(333, 333, 166);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
     draw_init();
 
@@ -144,12 +177,19 @@ int main(void)
                 launched = true;
             }
         }
-        if (current) {
-            if (!launched) current->step(input);
-            current->draw();
-        } else {
-            draw_launcher(selected, difficulty[selected]);
-        }
+#ifdef PERF_HUD
+        uint32_t t0 = sceKernelGetSystemTimeLow();
+#endif
+        if (current && !launched) current->step(input);
+#ifdef PERF_HUD
+        uint32_t t1 = sceKernelGetSystemTimeLow();
+#endif
+        if (current) current->draw();
+        else draw_launcher(selected, difficulty[selected]);
+#ifdef PERF_HUD
+        uint32_t t2 = sceKernelGetSystemTimeLow();
+        perf_hud(t1 - t0, t2 - t1);
+#endif
         present();
     }
     sceKernelExitGame();
