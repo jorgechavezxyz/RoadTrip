@@ -7,7 +7,7 @@
 #include <string.h>
 
 enum {
-    FIELD_W = 3300, FIELD_H = 2400, PILOTS = 8, TARGETS = 264, SHOTS = 192
+    FIELD_W = 5400, FIELD_H = 4000, PILOTS = 12, TARGETS = 640, SHOTS = 320, MAX_PORTS = 11
 };
 
 typedef enum {
@@ -20,12 +20,13 @@ typedef struct { float x, y; } Point;
 typedef struct {
     Point pos, vel;
     float aim;
-    int hp, cooldown, body_cooldown, hit_delay, recovery;
+    int hp, body_cooldown, hit_delay, recovery, fade;
+    uint16_t wait[MAX_PORTS];
     unsigned score, build;
     uint8_t stats[STAT_COUNT];
 } Tank;
 typedef struct {
-    Point pos;
+    Point pos, vel;
     float angle;
     int hp, delay;
     unsigned kind;
@@ -35,223 +36,200 @@ typedef struct {
     int life, power;
     unsigned owner, mode;
     unsigned pierces;
+    int radius, age;
+    float cruise;
     uint32_t hit[(PILOTS + TARGETS + 31) / 32];
 } Shot;
-typedef enum {
-    SINGLE, FLARE, OPPOSED, PAIR, AUTO, LONG, TRAP, RIG_QUAD, TRI_REAR, DOUBLE_PAIR, RIG_SIDE,
-    RIG_STACK, DRONES, RIG_FAN, SHELL, HEAVY, NESTED, WIDE, AUTO_STACK, FIVE, RIBBED,
-    REAR_PAIR, REAR_FIVE, DRONE, TILE_HULL, SIDE_PAIR, QUAD_DRONE, RIG_CARGO, EIGHT, CROSS,
-    SIX, REAR_TRAP, STAR_DRONE, TRI_FLARE, TRIPLE, TRI_TRAP, AUTO_TRAP, WIDE_TRAP,
-    GEAR, SPIKES, TAPER
-} Profile;
 typedef struct {
     const char *name, *note;
-    int hp, delay, power;
+    int hp;
     float speed;
-    Profile profile;
     unsigned unlock;
 } Build;
 
-enum { BOLT, SEEKER, MINE, TURRET };
-typedef struct { int angle, offset, length, width; unsigned mode; } Port;
-typedef struct { unsigned count; Port ports[8]; } Rig;
-#define P(angle, offset, length, width) {angle, offset, length, width, BOLT}
-#define Q(angle, length, width, mode) {angle, 0, length, width, mode}
-static const Rig rigs[] = {
-    [SINGLE] = {1, {P(0,0,23,6)}},
-    [FLARE] = {1, {P(0,0,27,9)}},
-    [OPPOSED] = {2, {P(0,0,23,5), P(180,0,23,5)}},
-    [PAIR] = {2, {P(0,-6,25,4), P(0,6,25,4)}},
-    [AUTO] = {1, {Q(0,22,5,TURRET)}},
-    [LONG] = {1, {P(0,0,33,5)}},
-    [TRAP] = {1, {Q(0,25,7,MINE)}},
-    [RIG_QUAD] = {4, {P(0,0,22,5), P(90,0,22,5), P(180,0,22,5), P(270,0,22,5)}},
-    [TRI_REAR] = {3, {P(0,0,24,5), P(148,0,21,5), P(212,0,21,5)}},
-    [DOUBLE_PAIR] = {4, {P(0,-6,24,4), P(0,6,24,4), P(180,-6,24,4), P(180,6,24,4)}},
-    [RIG_SIDE] = {2, {P(90,0,25,7), P(270,0,25,7)}},
-    [RIG_STACK] = {4, {P(0,-8,19,3), P(0,-3,25,3), P(0,3,25,3), P(0,8,19,3)}},
-    [DRONES] = {3, {Q(0,22,5,SEEKER), Q(120,24,6,SEEKER), Q(240,24,6,SEEKER)}},
-    [RIG_FAN] = {3, {P(-40,0,22,5), P(0,0,24,5), P(40,0,22,5)}},
-    [SHELL] = {1, {P(0,0,16,4)}},
-    [HEAVY] = {1, {P(0,0,28,10)}},
-    [NESTED] = {3, {P(0,-4,23,4), P(0,0,30,5), P(0,4,23,4)}},
-    [WIDE] = {7, {P(-75,0,19,3), P(-50,0,21,3), P(-25,0,23,3), P(0,0,25,4),
-                  P(25,0,23,3), P(50,0,21,3), P(75,0,19,3)}},
-    [AUTO_STACK] = {5, {P(0,-8,19,3), P(0,-3,25,3), P(0,3,25,3),
-                        P(0,8,19,3), Q(180,19,5,TURRET)}},
-    [FIVE] = {5, {P(-54,0,20,4), P(-27,0,22,4), P(0,0,25,5), P(27,0,22,4), P(54,0,20,4)}},
-    [RIBBED] = {1, {P(0,0,31,6)}},
-    [REAR_PAIR] = {3, {P(0,-6,24,4), P(0,6,24,4), P(180,0,24,7)}},
-    [REAR_FIVE] = {5, {P(0,0,24,5), P(137,0,20,4), P(160,0,23,4), P(200,0,23,4), P(223,0,20,4)}},
-    [DRONE] = {1, {Q(0,27,8,SEEKER)}},
-    [TILE_HULL] = {2, {Q(90,23,6,SEEKER), Q(270,23,6,SEEKER)}},
-    [SIDE_PAIR] = {4, {P(90,-5,23,4), P(90,5,23,4), P(270,-5,23,4), P(270,5,23,4)}},
-    [QUAD_DRONE] = {4, {Q(0,22,6,SEEKER), Q(90,22,6,SEEKER), Q(180,22,6,SEEKER), Q(270,22,6,SEEKER)}},
-    [RIG_CARGO] = {2, {P(0,0,27,9), P(180,0,21,6)}},
-    [EIGHT] = {8, {P(0,0,22,4), P(45,0,22,4), P(90,0,22,4), P(135,0,22,4),
-                   P(180,0,22,4), P(225,0,22,4), P(270,0,22,4), P(315,0,22,4)}},
-    [CROSS] = {5, {P(0,0,23,5), P(90,0,21,4), P(145,0,21,4), P(215,0,21,4), P(270,0,21,4)}},
-    [SIX] = {6, {P(0,-5,23,4), P(0,5,23,4), P(120,-5,23,4), P(120,5,23,4),
-                 P(240,-5,23,4), P(240,5,23,4)}},
-    [REAR_TRAP] = {3, {P(0,-5,23,4), P(0,5,23,4), Q(180,25,7,MINE)}},
-    [STAR_DRONE] = {5, {Q(0,23,4,SEEKER), Q(72,23,4,SEEKER), Q(144,23,4,SEEKER),
-                        Q(216,23,4,SEEKER), Q(288,23,4,SEEKER)}},
-    [TRI_FLARE] = {3, {P(0,0,23,6), P(120,0,23,6), P(240,0,23,6)}},
-    [TRIPLE] = {3, {P(0,-7,23,4), P(0,0,26,4), P(0,7,23,4)}},
-    [TRI_TRAP] = {3, {Q(0,23,6,MINE), Q(120,24,6,MINE), Q(240,24,6,MINE)}},
-    [AUTO_TRAP] = {2, {Q(0,25,7,MINE), Q(180,20,4,TURRET)}},
-    [WIDE_TRAP] = {1, {Q(0,28,10,MINE)}},
-    [GEAR] = {0, {{0}}},
-    [SPIKES] = {0, {{0}}},
-    [TAPER] = {1, {P(0,0,32,8)}}
-};
-#undef P
-#undef Q
+enum { BOLT, DRONE, TRAP, TURRET, SWARM, MINION, HYBRID_DRONE, SKIMMER, ROCKET, GLIDER };
+/* angle, offset, length, width, mode, delay %, reload x10, damage %, recoil x10 */
+typedef struct { int angle, offset, length, width, mode, delay, reload, damage, recoil; } Port;
+typedef struct { unsigned count; Port ports[MAX_PORTS]; } Rig;
 
 typedef enum {
-    CADET,
-    PULSE,
-    DUAL,
-    FORK,
-    SENTRY,
-    LANCER,
-    TRAPPER,
-    QUAD,
-    TRI,
-    DOUBLE,
-    SIDE,
-    STACK,
-    ORBIT,
-    FAN,
-    BATTERY,
-    ARMOR,
-    SCOPE,
-    ANCHOR,
-    CASCADE,
-    FLUX,
-    SQUALL,
-    AUTOFORK,
-    PETAL,
-    RAIL,
-    RIPTIDE,
-    THRUST,
-    AFTERBURN,
-    SLIP,
-    WEDGE,
-    TILE,
-    SIDEJET,
-    VORTEX,
-    CARGO,
-    PINWHEEL,
-    CROSSWIND,
-    WAKE,
-    HEX,
-    AUTOSTACK,
-    TRAIL,
-    STARGAZER,
-    KITE,
-    TRESTLE,
-    STAR,
-    IVORY,
-    BARRIER,
-    WATCH,
-    WIDEMOUTH,
-    BACKSTOP,
-    RAMPART,
-    THORN,
-    NEEDLE,
-    SABER,
-    TUG,
-    MAUL,
-    RATCHET,
-    COILGUN,
-    TRI_TRAP_ALT,
+    T_TANK,
+    T_TWIN,
+    T_SNIPER,
+    T_MACHINE_GUN,
+    T_FLANK_GUARD,
+    T_SMASHER,
+    T_TRIPLE_SHOT,
+    T_QUAD_TANK,
+    T_TWIN_FLANK,
+    T_ASSASSIN,
+    T_OVERSEER,
+    T_HUNTER,
+    T_TRAPPER,
+    T_DESTROYER,
+    T_GUNNER,
+    T_TRI_ANGLE,
+    T_AUTO_3,
+    T_SPRAYER,
+    T_TRIPLET,
+    T_PENTA_SHOT,
+    T_SPREAD_SHOT,
+    T_OCTO_TANK,
+    T_TRIPLE_TWIN,
+    T_BATTLESHIP,
+    T_RANGER,
+    T_STALKER,
+    T_OVERLORD,
+    T_NECROMANCER,
+    T_MANAGER,
+    T_OVERTRAPPER,
+    T_FACTORY,
+    T_PREDATOR,
+    T_STREAMLINER,
+    T_TRI_TRAPPER,
+    T_GUNNER_TRAPPER,
+    T_MEGA_TRAPPER,
+    T_AUTO_TRAPPER,
+    T_HYBRID,
+    T_ANNIHILATOR,
+    T_SKIMMER,
+    T_ROCKETEER,
+    T_GLIDER,
+    T_AUTO_GUNNER,
+    T_BOOSTER,
+    T_FIGHTER,
+    T_AUTO_5,
+    T_LANDMINE,
+    T_AUTO_SMASHER,
+    T_SPIKE,
     BUILD_COUNT
 } BuildId;
 
+static const Rig rigs[BUILD_COUNT] = {
+    [T_TANK] = {1, {{0,0,23,5,BOLT,0,10,100,10}}},
+    [T_TWIN] = {2, {{0,-6,24,4,BOLT,0,10,65,7}, {0,6,24,4,BOLT,50,10,65,7}}},
+    [T_SNIPER] = {1, {{0,0,29,5,BOLT,0,15,100,30}}},
+    [T_MACHINE_GUN] = {1, {{0,0,24,9,BOLT,0,5,70,10}}},
+    [T_FLANK_GUARD] = {2, {{0,0,23,5,BOLT,0,10,100,10}, {180,0,20,5,BOLT,0,10,100,10}}},
+    [T_SMASHER] = {0, {{0}}},
+    [T_TRIPLE_SHOT] = {3, {{-45,0,23,5,BOLT,0,10,70,10}, {0,0,23,5,BOLT,0,10,70,10}, {45,0,23,5,BOLT,0,10,70,10}}},
+    [T_QUAD_TANK] = {4, {{0,0,23,5,BOLT,0,10,75,10}, {90,0,23,5,BOLT,0,10,75,10}, {180,0,23,5,BOLT,0,10,75,10}, {270,0,23,5,BOLT,0,10,75,10}}},
+    [T_TWIN_FLANK] = {4, {{0,-6,24,4,BOLT,0,10,50,10}, {0,6,24,4,BOLT,50,10,50,10}, {180,-6,24,4,BOLT,0,10,50,10}, {180,6,24,4,BOLT,50,10,50,10}}},
+    [T_ASSASSIN] = {1, {{0,0,33,5,BOLT,0,20,100,30}}},
+    [T_OVERSEER] = {2, {{90,0,18,6,DRONE,0,60,70,10}, {270,0,18,6,DRONE,0,60,70,10}}},
+    [T_HUNTER] = {2, {{0,0,28,5,BOLT,0,25,75,3}, {0,0,24,7,BOLT,20,25,75,3}}},
+    [T_TRAPPER] = {1, {{0,0,17,6,TRAP,0,15,100,10}}},
+    [T_DESTROYER] = {1, {{0,0,24,9,BOLT,0,40,300,150}}},
+    [T_GUNNER] = {4, {{0,-8,16,3,BOLT,50,10,50,2}, {0,8,16,3,BOLT,75,10,50,2}, {0,-4,21,3,BOLT,0,10,50,2}, {0,4,21,3,BOLT,25,10,50,2}}},
+    [T_TRI_ANGLE] = {3, {{0,0,24,5,BOLT,0,10,100,2}, {150,0,20,4,BOLT,50,10,20,25}, {210,0,20,4,BOLT,50,10,20,25}}},
+    [T_AUTO_3] = {3, {{0,0,19,4,TURRET,0,10,60,0}, {120,0,19,4,TURRET,0,10,60,0}, {240,0,19,4,TURRET,0,10,60,0}}},
+    [T_SPRAYER] = {2, {{0,0,28,4,BOLT,50,10,10,0}, {0,0,24,9,BOLT,0,5,70,10}}},
+    [T_TRIPLET] = {3, {{0,-6,20,4,BOLT,50,10,60,5}, {0,6,20,4,BOLT,50,10,60,5}, {0,0,25,4,BOLT,0,10,60,5}}},
+    [T_PENTA_SHOT] = {5, {{-45,0,20,4,BOLT,66,10,55,7}, {45,0,20,4,BOLT,66,10,55,7}, {-22,0,23,4,BOLT,33,10,55,7}, {22,0,23,4,BOLT,33,10,55,7}, {0,0,27,4,BOLT,0,10,55,7}}},
+    [T_SPREAD_SHOT] = {11, {{0,0,24,5,BOLT,0,20,100,1}, {-15,0,22,3,BOLT,16,20,60,1}, {15,0,22,3,BOLT,16,20,60,1}, {-30,0,21,3,BOLT,33,20,60,1}, {30,0,21,3,BOLT,33,20,60,1}, {-45,0,20,3,BOLT,50,20,60,1}, {45,0,20,3,BOLT,50,20,60,1}, {-60,0,19,3,BOLT,66,20,60,1}, {60,0,19,3,BOLT,66,20,60,1}, {-75,0,18,3,BOLT,83,20,60,1}, {75,0,18,3,BOLT,83,20,60,1}}},
+    [T_OCTO_TANK] = {8, {{0,0,23,4,BOLT,0,10,65,10}, {45,0,23,4,BOLT,50,10,65,10}, {90,0,23,4,BOLT,0,10,65,10}, {135,0,23,4,BOLT,50,10,65,10}, {180,0,23,4,BOLT,0,10,65,10}, {225,0,23,4,BOLT,50,10,65,10}, {270,0,23,4,BOLT,0,10,65,10}, {315,0,23,4,BOLT,50,10,65,10}}},
+    [T_TRIPLE_TWIN] = {6, {{0,-6,24,4,BOLT,0,10,50,10}, {0,6,24,4,BOLT,50,10,50,10}, {120,-6,24,4,BOLT,0,10,50,10}, {120,6,24,4,BOLT,50,10,50,10}, {240,-6,24,4,BOLT,0,10,50,10}, {240,6,24,4,BOLT,50,10,50,10}}},
+    [T_BATTLESHIP] = {4, {{90,-5,19,3,SWARM,0,10,15,10}, {90,5,19,3,SWARM,0,10,15,10}, {270,-5,19,3,SWARM,0,10,15,10}, {270,5,19,3,SWARM,0,10,15,10}}},
+    [T_RANGER] = {1, {{0,0,33,5,BOLT,0,20,100,30}}},
+    [T_STALKER] = {1, {{0,0,31,7,BOLT,0,20,100,30}}},
+    [T_OVERLORD] = {4, {{0,0,18,6,DRONE,0,60,70,10}, {90,0,18,6,DRONE,0,60,70,10}, {180,0,18,6,DRONE,0,60,70,10}, {270,0,18,6,DRONE,0,60,70,10}}},
+    [T_NECROMANCER] = {0, {{0}}},
+    [T_MANAGER] = {1, {{0,0,18,6,DRONE,0,30,70,10}}},
+    [T_OVERTRAPPER] = {3, {{0,0,17,6,TRAP,0,15,100,10}, {120,0,18,6,DRONE,0,60,70,10}, {240,0,18,6,DRONE,0,60,70,10}}},
+    [T_FACTORY] = {1, {{0,0,18,8,MINION,0,30,70,10}}},
+    [T_PREDATOR] = {3, {{0,0,28,5,BOLT,0,30,75,3}, {0,0,24,7,BOLT,20,30,75,3}, {0,0,20,9,BOLT,40,30,75,3}}},
+    [T_STREAMLINER] = {5, {{0,0,28,5,BOLT,0,10,20,2}, {0,0,26,5,BOLT,20,10,20,2}, {0,0,24,5,BOLT,40,10,20,2}, {0,0,22,5,BOLT,60,10,20,2}, {0,0,20,5,BOLT,80,10,20,2}}},
+    [T_TRI_TRAPPER] = {3, {{0,0,17,6,TRAP,0,15,100,10}, {120,0,17,6,TRAP,0,15,100,10}, {240,0,17,6,TRAP,0,15,100,10}}},
+    [T_GUNNER_TRAPPER] = {3, {{0,-4,19,3,BOLT,66,10,50,10}, {0,4,19,3,BOLT,33,10,50,10}, {180,0,17,8,TRAP,0,30,100,10}}},
+    [T_MEGA_TRAPPER] = {1, {{0,0,17,9,TRAP,0,33,160,10}}},
+    [T_AUTO_TRAPPER] = {2, {{0,0,17,6,TRAP,0,15,100,10}, {0,0,19,4,TURRET,0,10,60,0}}},
+    [T_HYBRID] = {2, {{0,0,24,9,BOLT,0,40,300,150}, {180,0,18,6,HYBRID_DRONE,0,60,70,10}}},
+    [T_ANNIHILATOR] = {1, {{0,0,25,12,BOLT,0,40,300,170}}},
+    [T_SKIMMER] = {1, {{0,0,22,9,SKIMMER,0,40,100,30}}},
+    [T_ROCKETEER] = {1, {{0,0,22,8,ROCKET,0,40,100,30}}},
+    [T_GLIDER] = {1, {{0,0,22,8,GLIDER,0,40,100,30}}},
+    [T_AUTO_GUNNER] = {5, {{0,-8,16,3,BOLT,50,10,50,2}, {0,8,16,3,BOLT,75,10,50,2}, {0,-4,21,3,BOLT,0,10,50,2}, {0,4,21,3,BOLT,25,10,50,2}, {0,0,19,4,TURRET,0,10,60,0}}},
+    [T_BOOSTER] = {5, {{0,0,24,5,BOLT,0,10,100,2}, {135,0,17,4,BOLT,66,10,20,10}, {225,0,17,4,BOLT,66,10,20,10}, {150,0,20,4,BOLT,33,10,20,25}, {210,0,20,4,BOLT,33,10,20,25}}},
+    [T_FIGHTER] = {5, {{0,0,24,5,BOLT,0,10,100,2}, {90,0,20,5,BOLT,0,15,80,10}, {270,0,20,5,BOLT,0,15,80,10}, {150,0,20,4,BOLT,50,10,20,25}, {210,0,20,4,BOLT,50,10,20,25}}},
+    [T_AUTO_5] = {5, {{0,0,19,4,TURRET,0,10,60,0}, {72,0,19,4,TURRET,0,10,60,0}, {144,0,19,4,TURRET,0,10,60,0}, {216,0,19,4,TURRET,0,10,60,0}, {288,0,19,4,TURRET,0,10,60,0}}},
+    [T_LANDMINE] = {0, {{0}}},
+    [T_AUTO_SMASHER] = {1, {{0,0,19,4,TURRET,0,10,60,0}}},
+    [T_SPIKE] = {0, {{0}}},
+};
+
 static const Build builds[BUILD_COUNT] = {
-    [CADET] = {"CADET", "STARTER", 90, 15, 11, 2.28f, SINGLE, 0},
-    [PULSE] = {"PULSE", "FLARED RAPID FIRE", 94, 8, 8, 2.34f, FLARE, 15},
-    [DUAL] = {"DUELIST", "FRONT AND REAR", 103, 16, 13, 2.32f, OPPOSED, 15},
-    [FORK] = {"FORK", "PARALLEL TWIN", 105, 16, 10, 2.19f, PAIR, 15},
-    [SENTRY] = {"SENTRY", "ARMORED AUTO FIRE", 123, 17, 13, 2.03f, AUTO, 15},
-    [LANCER] = {"LANCER", "LONG RANGE", 98, 23, 23, 2.15f, LONG, 15},
-    [TRAPPER] = {"TRAPLINE", "DEPLOY BARRIERS", 117, 21, 18, 2.05f, TRAP, 30},
-    [QUAD] = {"QUADJET", "FOUR SIDES", 122, 18, 13, 2.20f, RIG_QUAD, 30},
-    [TRI] = {"TRIJET", "TWO REAR PORTS", 115, 16, 13, 2.75f, TRI_REAR, 30},
-    [DOUBLE] = {"DOUBLE FORK", "FRONT AND REAR TWINS", 129, 19, 11, 2.12f, DOUBLE_PAIR, 30},
-    [SIDE] = {"SIDEWINDER", "TWIN SIDE PORTS", 132, 22, 17, 2.35f, RIG_SIDE, 30},
-    [STACK] = {"STACKER", "LAYERED SHOTS", 128, 15, 13, 2.15f, RIG_STACK, 30},
-    [ORBIT] = {"ORBITER", "THREE TRACKING BOLTS", 120, 25, 15, 2.15f, DRONES, 30},
-    [FAN] = {"FANJET", "THREE-WAY SHOTS", 115, 15, 12, 2.23f, RIG_FAN, 30},
-    [BATTERY] = {"BATTERY", "CONCENTRATED FIRE", 120, 10, 11, 2.19f, RIG_STACK, 30},
-    [ARMOR] = {"IRON SHELL", "REINFORCED HULL", 155, 18, 16, 1.98f, SHELL, 30},
-    [SCOPE] = {"SCOPE", "PRECISION SHOT", 112, 24, 30, 2.19f, LONG, 30},
-    [ANCHOR] = {"ANCHOR", "HEAVY SHELLS", 145, 28, 38, 1.92f, HEAVY, 30},
-    [CASCADE] = {"CASCADE", "NESTED BURST", 121, 17, 17, 2.13f, NESTED, 30},
-    [FLUX] = {"FLUX", "TIGHT RAPID BURST", 121, 7, 10, 2.40f, NESTED, 45},
-    [SQUALL] = {"SQUALL", "SEVEN-WAY FAN", 133, 22, 10, 2.08f, WIDE, 45},
-    [AUTOFORK] = {"AUTO FORK", "STACK AND AUTO TURRET", 135, 16, 13, 2.16f, AUTO_STACK, 45},
-    [PETAL] = {"PETAL", "FIVE-WAY FAN", 124, 15, 11, 2.24f, FIVE, 45},
-    [RAIL] = {"RAIL", "RAPID STRAIGHT SHOT", 115, 5, 9, 2.20f, RIBBED, 45},
-    [RIPTIDE] = {"RIPTIDE", "TWIN SHOT AND REAR PORT", 139, 17, 13, 2.39f, REAR_PAIR, 45},
-    [THRUST] = {"THRUST", "FAST REAR DRIVE", 122, 12, 11, 3.05f, REAR_FIVE, 45},
-    [AFTERBURN] = {"AFTERBURN", "REAR CLUSTER", 136, 17, 14, 2.83f, REAR_FIVE, 45},
-    [SLIP] = {"SLIPSTREAM", "TWIN FORE AND REAR PORT", 127, 15, 12, 2.88f, REAR_PAIR, 45},
-    [WEDGE] = {"WEDGE", "TRACKING BOLTS", 146, 22, 18, 2.25f, DRONE, 45},
-    [TILE] = {"TILE", "SQUARE HULL", 173, 24, 17, 1.85f, TILE_HULL, 45},
-    [SIDEJET] = {"SIDEJET", "FOUR SIDE PORTS", 148, 17, 12, 2.45f, SIDE_PAIR, 45},
-    [VORTEX] = {"VORTEX", "WIDE TRACKING BOLTS", 147, 22, 15, 2.30f, QUAD_DRONE, 45},
-    [CARGO] = {"CARGO", "FORWARD SHELL AND REAR PORT", 162, 24, 24, 1.91f, RIG_CARGO, 45},
-    [PINWHEEL] = {"PINWHEEL", "EIGHT DIRECTIONS", 142, 25, 10, 2.27f, EIGHT, 45},
-    [CROSSWIND] = {"CROSSWIND", "FIVE DIRECTIONS", 134, 19, 13, 2.37f, CROSS, 45},
-    [WAKE] = {"WAKE", "TWIN WITH REAR PORT", 136, 17, 12, 2.50f, REAR_PAIR, 45},
-    [HEX] = {"HEXJET", "SIX DIRECTIONS", 146, 24, 12, 2.13f, SIX, 45},
-    [AUTOSTACK] = {"AUTO STACK", "AUTO TURRET AND STACK", 143, 15, 13, 2.10f, AUTO_STACK, 45},
-    [TRAIL] = {"TRAIL", "TWIN AND REAR BARRIER", 139, 18, 12, 2.35f, REAR_TRAP, 45},
-    [STARGAZER] = {"STARGAZER", "FIVE TRACKING BOLTS", 146, 24, 13, 2.18f, STAR_DRONE, 45},
-    [KITE] = {"KITE", "THREE BOOSTED PORTS", 143, 19, 13, 2.47f, TRI_FLARE, 45},
-    [TRESTLE] = {"TRESTLE", "THREE PARALLEL SHOTS", 136, 14, 13, 2.20f, TRIPLE, 45},
-    [STAR] = {"STARWHEEL", "EIGHT LIGHT PORTS", 132, 20, 10, 2.34f, EIGHT, 45},
-    [IVORY] = {"IVORY", "NESTED HEAVY SHOTS", 157, 20, 24, 1.99f, NESTED, 45},
-    [BARRIER] = {"BARRIER", "THREE BARRIER LAUNCHERS", 160, 26, 19, 1.97f, TRI_TRAP, 45},
-    [WATCH] = {"WATCHTOWER", "AUTO TURRET AND TRAPS", 156, 20, 16, 2.10f, AUTO_TRAP, 45},
-    [WIDEMOUTH] = {"WIDEMOUTH", "HEAVY BARRIERS", 171, 28, 27, 1.91f, WIDE_TRAP, 45},
-    [BACKSTOP] = {"BACKSTOP", "TWIN AND REAR BARRIER", 153, 17, 13, 2.18f, REAR_TRAP, 45},
-    [RAMPART] = {"RAMPART", "GEARED ARMOR", 205, 23, 26, 1.69f, GEAR, 45},
-    [THORN] = {"THORN", "ARMORED RAM", 219, 25, 19, 2.49f, SPIKES, 45},
-    [NEEDLE] = {"NEEDLE", "EXTENDED RANGE", 125, 23, 46, 2.08f, LONG, 45},
-    [SABER] = {"SABER", "NARROW LONG SHOT", 131, 17, 25, 2.29f, TAPER, 45},
-    [TUG] = {"TUG", "HEAVY WITH REAR PORT", 166, 23, 29, 2.28f, RIG_CARGO, 45},
-    [MAUL] = {"MAUL", "HEAVIEST SHELL", 189, 33, 59, 1.80f, HEAVY, 45},
-    [RATCHET] = {"RATCHET", "FAST STRAIGHT SHOTS", 139, 7, 13, 2.26f, RIBBED, 45},
-    [COILGUN] = {"COILGUN", "THREE NESTED SHELLS", 150, 15, 22, 2.10f, NESTED, 45},
-    [TRI_TRAP_ALT] = {"REEF WALL", "SIDE BARRIERS", 167, 23, 18, 2.04f, TRI_TRAP, 45},
+    [T_TANK] = {"Tank", "STARTER", 90, 2.28f, 0},
+    [T_TWIN] = {"Twin", "TWO BARRELS TAKE TURNS", 105, 2.19f, 15},
+    [T_SNIPER] = {"Sniper", "LONG RANGE", 98, 2.15f, 15},
+    [T_MACHINE_GUN] = {"Machine Gun", "FAST SPRAYING FIRE", 94, 2.34f, 15},
+    [T_FLANK_GUARD] = {"Flank Guard", "FRONT AND REAR", 103, 2.32f, 15},
+    [T_SMASHER] = {"Smasher", "RAM, NO GUNS", 200, 2.45f, 30},
+    [T_TRIPLE_SHOT] = {"Triple Shot", "THREE-WAY SHOTS", 115, 2.23f, 30},
+    [T_QUAD_TANK] = {"Quad Tank", "FOUR SIDES", 122, 2.20f, 30},
+    [T_TWIN_FLANK] = {"Twin Flank", "FRONT AND REAR TWINS", 129, 2.12f, 30},
+    [T_ASSASSIN] = {"Assassin", "LONGER RANGE", 112, 2.17f, 30},
+    [T_OVERSEER] = {"Overseer", "GUIDE DRONES WITH FIRE", 120, 2.15f, 30},
+    [T_HUNTER] = {"Hunter", "LAYERED SNIPE", 118, 2.17f, 30},
+    [T_TRAPPER] = {"Trapper", "LAYS TRAPS", 117, 2.05f, 30},
+    [T_DESTROYER] = {"Destroyer", "HUGE SHELL, BIG KICK", 140, 1.98f, 30},
+    [T_GUNNER] = {"Gunner", "FOUR SMALL BARRELS", 120, 2.19f, 30},
+    [T_TRI_ANGLE] = {"Tri-Angle", "REAR GUNS PUSH YOU", 115, 2.55f, 30},
+    [T_AUTO_3] = {"Auto 3", "THREE AUTO TURRETS", 125, 2.18f, 30},
+    [T_SPRAYER] = {"Sprayer", "WALL OF BULLETS", 125, 2.25f, 45},
+    [T_TRIPLET] = {"Triplet", "THREE PARALLEL SHOTS", 136, 2.20f, 45},
+    [T_PENTA_SHOT] = {"Penta Shot", "FIVE-WAY FAN", 128, 2.20f, 45},
+    [T_SPREAD_SHOT] = {"Spread Shot", "WIDE FAN", 133, 2.08f, 45},
+    [T_OCTO_TANK] = {"Octo Tank", "EIGHT DIRECTIONS", 142, 2.20f, 45},
+    [T_TRIPLE_TWIN] = {"Triple Twin", "THREE TWINS", 146, 2.13f, 45},
+    [T_BATTLESHIP] = {"Battleship", "SIDE SWARMS", 148, 2.20f, 45},
+    [T_RANGER] = {"Ranger", "LONGEST RANGE", 125, 2.10f, 45},
+    [T_STALKER] = {"Stalker", "NARROW HEAVY SNIPE", 120, 2.30f, 45},
+    [T_OVERLORD] = {"Overlord", "FOUR DRONE PORTS", 147, 2.20f, 45},
+    [T_NECROMANCER] = {"Necromancer", "SQUARE HULL DRONES", 160, 2.05f, 45},
+    [T_MANAGER] = {"Manager", "ONE DRONE PORT", 140, 2.25f, 45},
+    [T_OVERTRAPPER] = {"Overtrapper", "TRAPS AND DRONES", 150, 2.10f, 45},
+    [T_FACTORY] = {"Factory", "HEAVY MINIONS", 160, 1.95f, 45},
+    [T_PREDATOR] = {"Predator", "TRIPLE LAYERED SNIPE", 125, 2.10f, 45},
+    [T_STREAMLINER] = {"Streamliner", "RAPID STREAM", 125, 2.20f, 45},
+    [T_TRI_TRAPPER] = {"Tri-Trapper", "THREE TRAP PORTS", 160, 2.00f, 45},
+    [T_GUNNER_TRAPPER] = {"Gunner Trapper", "TWIN AND REAR TRAP", 145, 2.20f, 45},
+    [T_MEGA_TRAPPER] = {"Mega Trapper", "HUGE TRAPS", 171, 1.91f, 45},
+    [T_AUTO_TRAPPER] = {"Auto Trapper", "TRAPS AND TURRET", 156, 2.10f, 45},
+    [T_HYBRID] = {"Hybrid", "SHELL AND DRONE", 160, 1.95f, 45},
+    [T_ANNIHILATOR] = {"Annihilator", "BIGGEST SHELL", 170, 1.90f, 45},
+    [T_SKIMMER] = {"Skimmer", "HEAVY SHELL", 160, 2.00f, 45},
+    [T_ROCKETEER] = {"Rocketeer", "SHELL AND REAR PORT", 160, 2.15f, 45},
+    [T_GLIDER] = {"Glider", "FAST HEAVY SHELL", 155, 2.20f, 45},
+    [T_AUTO_GUNNER] = {"Auto Gunner", "GUNNER AND TURRET", 140, 2.15f, 45},
+    [T_BOOSTER] = {"Booster", "FASTEST HULL", 125, 2.80f, 45},
+    [T_FIGHTER] = {"Fighter", "FRONT, SIDE AND REAR", 136, 2.45f, 45},
+    [T_AUTO_5] = {"Auto 5", "FIVE AUTO TURRETS", 145, 2.15f, 45},
+    [T_LANDMINE] = {"Landmine", "TOUGH RAMMER", 235, 2.40f, 45},
+    [T_AUTO_SMASHER] = {"Auto Smasher", "RAMMER WITH TURRET", 215, 2.40f, 45},
+    [T_SPIKE] = {"Spike", "SPIKED RAMMER", 225, 2.55f, 45},
 };
 
 typedef struct { unsigned count; BuildId next[6]; } RefitPaths;
 static const RefitPaths refit_paths[BUILD_COUNT] = {
-    [CADET] = {6, {PULSE, DUAL, FORK, SENTRY, LANCER, TRAPPER}},
-    [PULSE] = {2, {BATTERY, FLUX}},
-    [BATTERY] = {5, {SQUALL, AUTOFORK, PETAL, RAIL, RIPTIDE}},
-    [DUAL] = {4, {QUAD, TRI, DOUBLE, SIDE}},
-    [QUAD] = {3, {VORTEX, PINWHEEL, CROSSWIND}},
-    [TRI] = {3, {AFTERBURN, SLIP, THRUST}},
-    [DOUBLE] = {2, {WAKE, HEX}},
-    [SIDE] = {5, {WEDGE, TILE, SIDEJET, VORTEX, CARGO}},
-    [FORK] = {4, {DOUBLE, STACK, ORBIT, FAN}},
-    [STACK] = {2, {AUTOSTACK, TRAIL}},
-    [ORBIT] = {2, {STARGAZER, KITE}},
-    [FAN] = {4, {KITE, TRESTLE, STAR, IVORY}},
-    [SENTRY] = {1, {ARMOR}},
-    [ARMOR] = {2, {RAMPART, THORN}},
-    [LANCER] = {3, {SCOPE, ANCHOR, CASCADE}},
-    [SCOPE] = {2, {NEEDLE, SABER}},
-    [ANCHOR] = {2, {TUG, MAUL}},
-    [CASCADE] = {2, {RATCHET, COILGUN}},
-    [TRAPPER] = {5, {BARRIER, WATCH, WIDEMOUTH, BACKSTOP, TRI_TRAP_ALT}},
+    [T_TANK] = {5, {T_TWIN, T_SNIPER, T_MACHINE_GUN, T_FLANK_GUARD, T_SMASHER}},
+    [T_TWIN] = {3, {T_TRIPLE_SHOT, T_QUAD_TANK, T_TWIN_FLANK}},
+    [T_SNIPER] = {4, {T_ASSASSIN, T_OVERSEER, T_HUNTER, T_TRAPPER}},
+    [T_MACHINE_GUN] = {3, {T_DESTROYER, T_GUNNER, T_SPRAYER}},
+    [T_FLANK_GUARD] = {4, {T_TRI_ANGLE, T_QUAD_TANK, T_TWIN_FLANK, T_AUTO_3}},
+    [T_SMASHER] = {3, {T_LANDMINE, T_AUTO_SMASHER, T_SPIKE}},
+    [T_TRIPLE_SHOT] = {3, {T_TRIPLET, T_PENTA_SHOT, T_SPREAD_SHOT}},
+    [T_QUAD_TANK] = {2, {T_OCTO_TANK, T_AUTO_5}},
+    [T_TWIN_FLANK] = {2, {T_TRIPLE_TWIN, T_BATTLESHIP}},
+    [T_ASSASSIN] = {2, {T_RANGER, T_STALKER}},
+    [T_OVERSEER] = {6, {T_OVERLORD, T_NECROMANCER, T_MANAGER, T_OVERTRAPPER, T_BATTLESHIP, T_FACTORY}},
+    [T_HUNTER] = {2, {T_PREDATOR, T_STREAMLINER}},
+    [T_TRAPPER] = {5, {T_TRI_TRAPPER, T_GUNNER_TRAPPER, T_OVERTRAPPER, T_MEGA_TRAPPER, T_AUTO_TRAPPER}},
+    [T_DESTROYER] = {5, {T_HYBRID, T_ANNIHILATOR, T_SKIMMER, T_ROCKETEER, T_GLIDER}},
+    [T_GUNNER] = {3, {T_AUTO_GUNNER, T_GUNNER_TRAPPER, T_STREAMLINER}},
+    [T_TRI_ANGLE] = {2, {T_BOOSTER, T_FIGHTER}},
+    [T_AUTO_3] = {2, {T_AUTO_5, T_AUTO_GUNNER}},
 };
-static const char *const names[PILOTS] = {"YOU", "ARC", "KITE", "DOT", "ROOK", "NIX", "VEX", "GLINT"};
+static const char *const names[PILOTS] = {"YOU", "ARC", "KITE", "DOT", "ROOK", "NIX", "VEX", "GLINT", "MOSS", "PIKE", "ORE", "JET"};
 static const unsigned target_sides[] = {4, 3, 5};
 static const float target_radius[] = {10, 13, 17};
 static const int target_hp[] = {18, 32, 55};
@@ -266,6 +244,7 @@ static const Color blue = RGB(75, 222, 215);
 static const Color red = RGB(236, 114, 140);
 static const Color gold = RGB(255, 205, 94);
 static const float pi = 3.14159265f;
+#define FRICTION 0.957f
 
 static Tank tanks[PILOTS];
 static Target targets[TARGETS];
@@ -273,9 +252,10 @@ static ArenaGrid target_grid;
 static GridLink target_links[TARGETS];
 static Shot shots[SHOTS];
 static uint32_t rng;
+static float view = 1.0f;
 static unsigned frames, best, shot_cursor, selection, refit_column;
 static unsigned shown_refit_options;
-static bool paused, refitting, allocating, menu_stick_held, autofire;
+static bool paused, refitting, allocating, menu_stick_held, autofire, autospin, commanding;
 static Difficulty difficulty = DIFFICULTY_NORMAL;
 static unsigned stat_selection;
 static Point camera;
@@ -322,6 +302,31 @@ static unsigned available_points(const Tank *tank)
     return earned;
 }
 
+static bool is_smasher(unsigned b)
+{
+    return b == T_SMASHER || b == T_LANDMINE || b == T_AUTO_SMASHER || b == T_SPIKE;
+}
+
+/* Smashers swap bullet stats for higher body stats, as on diep.io. */
+static unsigned stat_cap(unsigned build, unsigned stat)
+{
+    if (!is_smasher(build)) return STAT_CAP;
+    if (build == T_AUTO_SMASHER) return 10;
+    bool body = stat == REGEN || stat == MAX_HEALTH || stat == BODY_DAMAGE || stat == MOVE_SPEED;
+    return body ? 10 : 0;
+}
+
+static bool hidden(const Tank *tank) { return tank->fade >= 90; }
+
+static float field_of_view(unsigned b)
+{
+    if (b == T_RANGER) return 0.7f;
+    if (b == T_ASSASSIN || b == T_STALKER) return 0.8f;
+    if (b == T_HUNTER || b == T_PREDATOR || b == T_STREAMLINER) return 0.85f;
+    if (b == T_TANK || b == T_TWIN || b == T_MACHINE_GUN || b == T_FLANK_GUARD) return 1.0f;
+    return 0.9f;
+}
+
 static int max_hp(const Tank *tank)
 {
     return builds[tank->build].hp + 8 * tank->stats[MAX_HEALTH];
@@ -347,10 +352,9 @@ static void spawn_rival(unsigned id)
 {
     Point pos;
     do pos = random_pos(); while (d2(pos, tanks[0].pos) < 235 * 235);
-    unsigned build = 1 + id % 5;
     unsigned score = tanks[id].score;
-    tanks[id] = (Tank){.pos = pos, .aim = random_unit() * 6.28f, .hp = builds[build].hp,
-                       .build = build, .score = score};
+    tanks[id] = (Tank){.pos = pos, .aim = random_unit() * 6.28f, .hp = builds[T_TANK].hp,
+                       .build = T_TANK, .score = score};
 }
 
 static void start(uint32_t seed)
@@ -359,7 +363,8 @@ static void start(uint32_t seed)
     frames = shot_cursor = selection = 0;
     shown_refit_options = 0;
     paused = refitting = allocating = false;
-    autofire = false;
+    autofire = autospin = false;
+    view = 1.0f;
     stat_selection = 0;
     memset(tanks, 0, sizeof(tanks));
     memset(shots, 0, sizeof(shots));
@@ -384,7 +389,7 @@ static void open_field(uint32_t seed, Difficulty selected_difficulty)
 
 static bool can_target_tank(unsigned id, unsigned owner)
 {
-    return id != owner && tanks[id].hp && (id != 0 || frames >= 95);
+    return id != owner && tanks[id].hp && !hidden(&tanks[id]) && (id != 0 || frames >= 95);
 }
 
 static Point nearest_rival(Point from, unsigned owner, Point fallback)
@@ -401,46 +406,156 @@ static Point nearest_rival(Point from, unsigned owner, Point fallback)
     return fallback;
 }
 
-static void launch_shots(Tank *tank, unsigned owner)
+static bool is_rammer(unsigned build) { return is_smasher(build); }
+
+/* Auto turrets pick their own victim: a nearby tank first, then a shape. */
+static bool turret_target(Point from, unsigned owner, Point *out)
 {
-    const Build *build = &builds[tank->build];
-    const Rig *rig = &rigs[build->profile];
-    bool long_range = build->profile == LONG || build->profile == TAPER;
+    Point found = nearest_rival(from, owner, from);
+    if (found.x != from.x || found.y != from.y) { *out = found; return true; }
+    float closest = 155 * 155;
+    bool any = false;
+    GridQuery query = grid_query(&target_grid, from.x, from.y, 155, 155);
+    for (int i; (i = grid_next(&query)) >= 0;) {
+        float d = d2(from, targets[i].pos);
+        if (targets[i].hp && d < closest) { closest = d; *out = targets[i].pos; any = true; }
+    }
+    return any;
+}
+
+static bool is_drone(unsigned mode) { return mode == DRONE || mode == SWARM || mode == MINION || mode == HYBRID_DRONE; }
+
+static unsigned drone_count(unsigned owner)
+{
+    unsigned n = 0;
+    for (unsigned i = 0; i < SHOTS; ++i)
+        if (shots[i].life > 0 && shots[i].owner == owner && is_drone(shots[i].mode)) ++n;
+    return n;
+}
+
+static unsigned drone_limit(unsigned b)
+{
+    switch (b) {
+    case T_OVERSEER: case T_OVERLORD: case T_MANAGER: return 8;
+    case T_FACTORY: return 6;
+    case T_BATTLESHIP: return 24;
+    case T_OVERTRAPPER: case T_HYBRID: return 2;
+    default: return 0;
+    }
+}
+
+/* Bullets may overwrite each other when the pool fills, but never a drone. */
+static void add_shot(Shot shot)
+{
+    for (unsigned n = 0; n < SHOTS; ++n) {
+        Shot *slot = &shots[shot_cursor];
+        shot_cursor = (shot_cursor + 1) % SHOTS;
+        if (slot->life > 0 && is_drone(slot->mode)) continue;
+        *slot = shot;
+        return;
+    }
+}
+
+/* firing is false when only auto turrets and self-spawning drones are acting. */
+static void launch_shots(Tank *tank, unsigned owner, bool firing)
+{
+    const Rig *rig = &rigs[tank->build];
+    bool sniper = field_of_view(tank->build) < 0.9f;
     for (unsigned i = 0; i < rig->count; ++i) {
         const Port *port = &rig->ports[i];
+        int period = 16 * (20 - tank->stats[RELOAD]) / 20;
+        int cycle = period * port->reload / 10;
+        bool spawner = is_drone(port->mode);
+        bool active = firing || spawner || port->mode == TURRET;
+        if (!active) { /* rest at the port's phase so volleys stay staggered */
+            if (tank->wait[i] > period * port->delay / 100) --tank->wait[i];
+            else tank->wait[i] = (uint16_t)(period * port->delay / 100);
+            continue;
+        }
+        if (tank->wait[i]) { --tank->wait[i]; continue; }
+        if (spawner && drone_count(owner) >= drone_limit(tank->build)) continue;
         float angle = tank->aim + port->angle * pi / 180;
+        if (tank->build == T_MACHINE_GUN || (tank->build == T_SPRAYER && i == 1))
+            angle += (random_unit() - 0.5f) * 0.35f;
         if (port->mode == TURRET) {
-            Point target = nearest_rival(tank->pos, owner, add(tank->pos, forward(angle)));
+            Point target;
+            if (!turret_target(tank->pos, owner, &target)) continue;
             Point seek = delta(target, tank->pos);
             angle = atan2f(seek.y, seek.x);
         }
         Point dir = forward(angle);
         Point lateral = {-dir.y, dir.x};
         Point muzzle = add(add(tank->pos, scale(lateral, port->offset)), scale(dir, port->length));
-        float speed = port->mode == MINE ? 4.0f : port->mode == SEEKER ? 4.9f : long_range ? 8.0f : 6.6f;
-        int life = port->mode == MINE ? 150 : port->mode == SEEKER || long_range ? 90 : 61;
-        if (port->mode != MINE) life += life * tank->stats[BULLET_RANGE] / 10;
+        float speed = 6.0f;
+        int life = 65, radius = port->width > 6 ? port->width - 1 : 4;
+        unsigned pierces = tank->stats[PENETRATION];
+        if (spawner) { speed = port->mode == MINION ? 2.6f : 3.8f; life = port->mode == SWARM ? 180 : 1 << 29; radius = port->mode == MINION ? 7 : 4; pierces += 2; }
+        else if (port->mode == TRAP) { speed = 7.0f; life = tank->build == T_TRI_TRAPPER ? 200 : 480; radius = port->width; pierces += 3; }
+        else if (port->mode >= SKIMMER) { speed = port->mode == SKIMMER ? 3.0f : 2.2f; life = 90; radius = 8; pierces += 3; }
+        else if (sniper) { speed = 8.5f; life = 85; }
+        if (port->mode != TRAP && !spawner) life += life * tank->stats[BULLET_RANGE] / 10;
         speed *= 1.0f + 0.065f * tank->stats[BULLET_SPEED];
-        shots[shot_cursor] = (Shot){.pos = muzzle,
-                                    .vel = scale(dir, speed), .life = life,
-                                    .power = build->power + 2 * tank->stats[BULLET_DAMAGE],
-                                    .owner = owner, .mode = port->mode,
-                                    .pierces = tank->stats[PENETRATION]};
-        shot_cursor = (shot_cursor + 1) % SHOTS;
+        add_shot((Shot){.pos = muzzle, .vel = scale(dir, port->mode == BOLT || port->mode == TURRET ? speed * 1.35f : speed),
+                        .cruise = speed, .life = life,
+                        .power = (13 + 2 * tank->stats[BULLET_DAMAGE]) * port->damage / 100 + 1,
+                        .owner = owner, .mode = (unsigned)port->mode, .pierces = pierces,
+                        .radius = radius});
+        /* recoil: heavy guns kick, rear guns boost */
+        if (!spawner) tank->vel = delta(tank->vel, scale(dir, port->width * 0.0012f * port->recoil));
+        tank->wait[i] = (uint16_t)(cycle > 1 ? cycle - 1 : 0);
+        if (port->damage > 0 && firing) tank->fade = 0;
     }
-    tank->cooldown = build->delay * (20 - tank->stats[RELOAD]) / 20;
 }
 
 static void drive(Tank *tank, Point wish)
 {
     float speed = builds[tank->build].speed * (1.0f + 0.055f * tank->stats[MOVE_SPEED]);
-    tank->vel = add(scale(tank->vel, 0.77f), scale(wish, 0.23f * speed));
+    speed *= 1.0f - 0.002f * level(tank); /* higher levels are a little slower */
+    tank->vel = add(scale(tank->vel, FRICTION), scale(wish, (1 - FRICTION) * speed));
     tank->pos = bounded(add(tank->pos, tank->vel));
-    if (tank->cooldown) --tank->cooldown;
+    unsigned b = tank->build;
+    if (b == T_STALKER || b == T_MANAGER || b == T_LANDMINE) {
+        if (d2(wish, (Point){0, 0}) < 0.02f) { if (tank->fade < 100) ++tank->fade; }
+        else tank->fade = tank->fade > 8 ? tank->fade - 8 : 0;
+    } else tank->fade = 0;
     if (tank->body_cooldown) --tank->body_cooldown;
     if (tank->hit_delay) --tank->hit_delay;
     else if (tank->hp < max_hp(tank) && frames % (12 - tank->stats[REGEN]) == 0) ++tank->hp;
 }
+
+/* Bots level up like players: take upgrades and spend stat points. */
+static void necro_seed(unsigned owner)
+{
+    if (tanks[owner].build != T_NECROMANCER || !tanks[owner].hp || frames % 120 || drone_count(owner) >= 4) return;
+    add_shot((Shot){.pos = tanks[owner].pos, .life = 1 << 29, .power = 10, .owner = owner,
+                    .mode = DRONE, .pierces = 2, .radius = 5});
+}
+
+static void rival_grow(unsigned id)
+{
+    Tank *tank = &tanks[id];
+    const RefitPaths *paths = &refit_paths[tank->build];
+    BuildId open[6];
+    unsigned count = 0, rank = level(tank);
+    for (unsigned i = 0; i < paths->count; ++i)
+        if (rank >= builds[paths->next[i]].unlock) open[count++] = paths->next[i];
+    int old_max = max_hp(tank);
+    if (count) tank->build = open[(unsigned)(random_unit() * count)];
+    if (available_points(tank)) {
+        static const Stat order[] = {BULLET_DAMAGE, RELOAD, PENETRATION, MAX_HEALTH,
+                                     BULLET_SPEED, MOVE_SPEED, REGEN};
+        static const Stat ram_order[] = {BODY_DAMAGE, MAX_HEALTH, MOVE_SPEED, REGEN};
+        const Stat *list = is_rammer(tank->build) ? ram_order : order;
+        unsigned n = is_rammer(tank->build) ? 4 : 7, best_i = 0;
+        for (unsigned i = 1; i < n; ++i)
+            if (tank->stats[list[i]] < tank->stats[list[best_i]]) best_i = i;
+        if (tank->stats[list[best_i]] < stat_cap(tank->build, list[best_i])) ++tank->stats[list[best_i]];
+    }
+    tank->hp += max_hp(tank) - old_max;
+    if (tank->hp < 1) tank->hp = 1;
+}
+
+static void ram_targets(Tank *tank, unsigned owner);
 
 static void rival_step(unsigned id)
 {
@@ -449,6 +564,7 @@ static void rival_step(unsigned id)
         if (++tank->recovery >= 170) spawn_rival(id);
         return;
     }
+    rival_grow(id);
     float nearest = 1000000;
     Point goal = tank->pos;
     GridQuery query = grid_query(&target_grid, tank->pos.x, tank->pos.y, 250, 250);
@@ -497,13 +613,15 @@ static void rival_step(unsigned id)
         float approach = dist > 99 ? 0.9f : dist < 63 ? -0.65f : 0;
         float sidestep = hard ? 0.72f : easy ? 0.25f : 0.5f;
         float side = id % 2 ? sidestep : -sidestep;
+        if (is_rammer(tank->build)) { approach = 1; side *= 0.3f; }
+        /* Badly hurt tanks back off while still shooting. */
+        else if (!easy && rival && tank->hp * 3 < max_hp(tank)) approach = -1;
         wish = add(scale(direction, approach), scale((Point){-direction.y, direction.x}, side));
     }
     drive(tank, wish);
-    if (!tank->cooldown && dist < (hard ? 255 : easy ? 170 : 220)) {
-        launch_shots(tank, id);
-        if (easy) tank->cooldown += tank->cooldown / 2;
-    }
+    ram_targets(tank, id);
+    bool in_range = dist < (hard ? 255 : easy ? 170 : 220) / field_of_view(tank->build);
+    launch_shots(tank, id, in_range && (!easy || (frames / 45 + id) % 3));
 }
 
 static bool already_hit(const Shot *shot, unsigned id)
@@ -516,6 +634,7 @@ static void damage_tank(unsigned id, unsigned owner, int power)
     Tank *hit = &tanks[id];
     hit->hp -= power;
     hit->hit_delay = 125 - 7 * hit->stats[REGEN];
+    hit->fade = 0;
     if (hit->hp <= 0) {
         hit->hp = 0;
         tanks[owner].score += 64 + hit->score / 12;
@@ -556,7 +675,7 @@ static unsigned first_impact(const Shot *shot)
     float travel_sq = travel.x * travel.x + travel.y * travel.y;
     for (unsigned id = 0; id < PILOTS; ++id) {
         if (!can_target_tank(id, shot->owner) || already_hit(shot, id)) continue;
-        float t = impact_time(shot->pos, travel, travel_sq, tanks[id].pos, 15);
+        float t = impact_time(shot->pos, travel, travel_sq, tanks[id].pos, 11 + shot->radius);
         if (t < earliest) {
             earliest = t;
             first = id;
@@ -564,12 +683,12 @@ static unsigned first_impact(const Shot *shot)
     }
     Point midpoint = add(shot->pos, scale(travel, 0.5f));
     GridQuery query = grid_query(&target_grid, midpoint.x, midpoint.y,
-                                 19 + fabsf(travel.x) * 0.5f, 19 + fabsf(travel.y) * 0.5f);
+                                 28 + fabsf(travel.x) * 0.5f, 28 + fabsf(travel.y) * 0.5f);
     for (int i; (i = grid_next(&query)) >= 0;) {
         const Target *target = &targets[i];
         unsigned id = PILOTS + (unsigned)i;
         if (!target->hp || already_hit(shot, id)) continue;
-        float t = impact_time(shot->pos, travel, travel_sq, target->pos, target_radius[target->kind] + 2);
+        float t = impact_time(shot->pos, travel, travel_sq, target->pos, target_radius[target->kind] + shot->radius - 2);
         if (t < earliest || (t == earliest && t <= 1 && id < first)) {
             earliest = t;
             first = id;
@@ -580,75 +699,143 @@ static unsigned first_impact(const Shot *shot)
 
 static void move_shots(void)
 {
+    /* List traps once so each bullet checks only those, not the whole pool. */
+    static uint16_t traps[SHOTS];
+    unsigned trap_count = 0;
+    for (unsigned i = 0; i < SHOTS; ++i)
+        if (shots[i].life > 0 && shots[i].mode == TRAP) traps[trap_count++] = (uint16_t)i;
     for (unsigned i = 0; i < SHOTS; ++i) {
         Shot *shot = &shots[i];
         if (shot->life <= 0) continue;
-        if (shot->mode == MINE) shot->vel = scale(shot->vel, 0.86f);
-        if (shot->mode == SEEKER && (frames + i) % 5 == 0) {
-            Point target = nearest_rival(shot->pos, shot->owner, shot->pos);
-            float distance = sqrtf(d2(target, shot->pos));
-            if (distance > 1) {
-                float speed = sqrtf(d2(shot->vel, (Point){0, 0}));
-                Point drift = add(scale(shot->vel, 0.72f), scale(delta(target, shot->pos), speed * 0.28f / distance));
-                shot->vel = scale(drift, speed / sqrtf(d2(drift, (Point){0, 0})));
+        if (is_drone(shot->mode)) {
+            const Tank *boss = &tanks[shot->owner];
+            if (!boss->hp) { shot->life = 0; continue; }
+            if (++shot->age % 30 == 0) memset(shot->hit, 0, sizeof(shot->hit));
+            if ((frames + i) % 4 == 0) {
+                Point goal = shot->pos;
+                bool steered = shot->owner == 0 && commanding && shot->mode != HYBRID_DRONE && shot->age > 8;
+                if (steered) goal = add(boss->pos, scale(forward(boss->aim), 160));
+                else if (!turret_target(shot->pos, shot->owner, &goal))
+                    goal = add(boss->pos, scale(forward((frames + i * 40) * 0.02f), 55));
+                float far = sqrtf(d2(goal, shot->pos));
+                if (far > 1) {
+                    float speed = (shot->mode == MINION ? 2.6f : 3.8f) * (1.0f + 0.065f * boss->stats[BULLET_SPEED]);
+                    shot->vel = add(scale(shot->vel, 0.6f), scale(delta(goal, shot->pos), speed * 0.4f / far));
+                }
+            }
+            /* Factory minions carry their own small gun. */
+            if (shot->mode == MINION && shot->age % 40 == 0) {
+                Point aim;
+                if (turret_target(shot->pos, shot->owner, &aim) && d2(aim, shot->pos) > 1) {
+                    Point to = delta(aim, shot->pos);
+                    add_shot((Shot){.pos = shot->pos, .vel = scale(to, 5.0f / sqrtf(d2(aim, shot->pos))),
+                                    .life = 45, .power = shot->power / 2 + 1, .owner = shot->owner, .radius = 3});
+                }
+            }
+        } else if (shot->mode == TRAP) {
+            shot->vel = scale(shot->vel, 0.9f);
+        } else {
+            if ((shot->mode == BOLT || shot->mode == TURRET) && shot->cruise > 0) {
+                float now = sqrtf(shot->vel.x * shot->vel.x + shot->vel.y * shot->vel.y);
+                if (now > shot->cruise) shot->vel = scale(shot->vel, 0.985f);
+            }
+            /* Enemy traps soak up bullets. */
+            for (unsigned j = 0; j < trap_count; ++j) {
+                Shot *wall = &shots[traps[j]];
+                if (wall->life <= 0 || wall->mode != TRAP || wall->owner == shot->owner) continue;
+                float r = wall->radius + shot->radius;
+                if (d2(wall->pos, shot->pos) < r * r) { shot->life = 0; break; }
+            }
+            if (!shot->life) continue;
+            /* Missiles fire as they fly: Skimmer spins, Rocketeer thrusts. */
+            if (shot->mode >= SKIMMER && ++shot->age % 5 == 0) {
+                float heading = atan2f(shot->vel.y, shot->vel.x);
+                float a = shot->mode == SKIMMER ? shot->age * 0.17f : shot->mode == ROCKET ? heading + pi : heading + pi * 0.75f;
+                for (int side = 0; side < (shot->mode == ROCKET ? 1 : 2); ++side) {
+                    float angle = shot->mode == GLIDER && side ? heading - pi * 0.75f : a + side * pi;
+                    add_shot((Shot){.pos = shot->pos, .vel = scale(forward(angle), 5.0f), .life = 22,
+                                    .power = shot->power / 4 + 1, .owner = shot->owner, .radius = 3});
+                }
+                if (shot->mode != SKIMMER) shot->vel = scale(shot->vel, 1.06f);
             }
         }
         for (unsigned id; (id = first_impact(shot)) < PILOTS + TARGETS;) {
             shot->hit[id / 32] |= 1u << (id % 32);
+            float push = 0.025f * shot->radius * (shot->mode == TRAP ? 0.3f : 1.0f);
+            if (id < PILOTS) tanks[id].vel = add(tanks[id].vel, scale(shot->vel, push * 0.4f));
+            else targets[id - PILOTS].vel = add(targets[id - PILOTS].vel, scale(shot->vel, push));
             if (id < PILOTS) damage_tank(id, shot->owner, shot->power);
-            else damage_target(id - PILOTS, shot->owner, shot->power);
-            if (!shot->pierces || shot->mode == MINE) {
+            else {
+                Target *target = &targets[id - PILOTS];
+                /* Necromancer drones turn squares into more drones. */
+                if (shot->mode == DRONE && tanks[shot->owner].build == T_NECROMANCER && target->kind == 0
+                    && drone_count(shot->owner) < 20 + 2u * tanks[shot->owner].stats[RELOAD]) {
+                    Point at = target->pos;
+                    damage_target(id - PILOTS, shot->owner, 1000);
+                    add_shot((Shot){.pos = at, .life = 1 << 29, .power = shot->power, .owner = shot->owner,
+                                    .mode = DRONE, .pierces = 2, .radius = 5});
+                    continue;
+                }
+                damage_target(id - PILOTS, shot->owner, shot->power);
+            }
+            if (!shot->pierces) {
                 shot->life = 0;
                 break;
             }
             --shot->pierces;
-            if (shot->power > 2) shot->power -= (shot->power + 3) / 4;
+            if (!is_drone(shot->mode) && shot->power > 2) shot->power -= (shot->power + 3) / 4;
         }
         if (!shot->life) continue;
         shot->pos = add(shot->pos, shot->vel);
         --shot->life;
-        if (shot->pos.x < 0 || shot->pos.x > FIELD_W || shot->pos.y < 0 || shot->pos.y > FIELD_H) {
+        if (is_drone(shot->mode)) shot->pos = bounded(shot->pos);
+        else if (shot->pos.x < 0 || shot->pos.x > FIELD_W || shot->pos.y < 0 || shot->pos.y > FIELD_H) {
             shot->life = 0;
         }
     }
 }
 
+/* Bodies bounce off each other and trade contact damage, for every class. */
 static void ram_targets(Tank *tank, unsigned owner)
 {
-    Profile profile = builds[tank->build].profile;
-    bool rammer = profile == SPIKES || profile == GEAR;
-    int bonus = 4 * tank->stats[BODY_DAMAGE];
-    if (!tank->hp || tank->body_cooldown || (!rammer && !bonus)) return;
-    float nearest = 32 * 32;
-    int first = -1;
-    GridQuery query = grid_query(&target_grid, tank->pos.x, tank->pos.y, 32, 32);
+    if (!tank->hp) return;
+    bool rammer = is_rammer(tank->build);
+    int damage = (rammer ? 18 : 6) + (tank->build == T_SPIKE ? 8 : 0) + 4 * tank->stats[BODY_DAMAGE];
+    bool ready = !tank->body_cooldown, struck = false;
+    GridQuery query = grid_query(&target_grid, tank->pos.x, tank->pos.y, 34, 34);
     for (int i; (i = grid_next(&query)) >= 0;) {
-        const Target *target = &targets[i];
-        float reach = 15 + target_radius[target->kind];
-        float dist = d2(tank->pos, target->pos);
-        if (target->hp && dist <= reach * reach && (first < 0 || dist < nearest)) {
-            first = i;
-            nearest = dist;
+        Target *target = &targets[i];
+        float reach = 13 + target_radius[target->kind];
+        Point apart = delta(tank->pos, target->pos);
+        float dist = apart.x * apart.x + apart.y * apart.y;
+        if (!target->hp || dist >= reach * reach || dist < 0.01f) continue;
+        Point away = scale(apart, 1 / sqrtf(dist));
+        tank->vel = add(tank->vel, scale(away, 0.35f));
+        target->vel = delta(target->vel, scale(away, 0.45f));
+        if (ready) {
+            int taken = 4 + 3 * (int)target->kind;
+            damage_target((unsigned)i, owner, damage);
+            tank->hp -= rammer ? taken / 2 : taken;
+            tank->hit_delay = 125;
+            tank->fade = 0;
+            struck = true;
         }
     }
-    if (first >= 0) {
-        damage_target((unsigned)first, owner, (rammer ? 44 : 8) + bonus);
-        tank->body_cooldown = 16;
-        return;
-    }
-    nearest = 26 * 26;
     for (unsigned id = 0; id < PILOTS; ++id) {
-        if (!can_target_tank(id, owner)) continue;
-        float dist = d2(tank->pos, tanks[id].pos);
-        if (dist <= nearest) {
-            first = (int)id;
-            nearest = dist;
+        if (id == owner || !tanks[id].hp || (id == 0 && frames < 95)) continue;
+        Point apart = delta(tank->pos, tanks[id].pos);
+        float dist = apart.x * apart.x + apart.y * apart.y;
+        if (dist >= 26 * 26 || dist < 0.01f) continue;
+        Point away = scale(apart, 1 / sqrtf(dist));
+        tank->vel = add(tank->vel, scale(away, 0.3f));
+        tanks[id].vel = delta(tanks[id].vel, scale(away, 0.3f));
+        if (ready) {
+            damage_tank(id, owner, damage);
+            struck = true;
         }
     }
-    if (first >= 0) {
-        damage_tank((unsigned)first, owner, (rammer ? 32 : 6) + bonus);
-        tank->body_cooldown = 16;
-    }
+    if (struck) tank->body_cooldown = 10;
+    if (tank->hp < 0) tank->hp = 0;
 }
 
 static BuildId option_build(unsigned choice)
@@ -716,7 +903,7 @@ static void navigate_refit(Input input)
 
 static void allocate_stat(Tank *tank)
 {
-    if (tank->stats[stat_selection] >= STAT_CAP || !available_points(tank)) return;
+    if (tank->stats[stat_selection] >= stat_cap(tank->build, stat_selection) || !available_points(tank)) return;
     int old_max = max_hp(tank);
     ++tank->stats[stat_selection];
     tank->hp += max_hp(tank) - old_max;
@@ -751,6 +938,11 @@ static void step(Input input)
             if (selection < option_count()) {
                 int old_max = max_hp(player);
                 player->build = option_build(selection);
+                memset(player->wait, 0, sizeof(player->wait));
+                for (unsigned i = 0; i < STAT_COUNT; ++i) /* refund points over a new cap */
+                    if (player->stats[i] > stat_cap(player->build, i)) player->stats[i] = (uint8_t)stat_cap(player->build, i);
+                for (unsigned i = 0; i < SHOTS; ++i)
+                    if (shots[i].owner == 0 && is_drone(shots[i].mode)) shots[i].life = 0;
                 player->hp = (int)fmaxf(1, player->hp + max_hp(player) - old_max);
                 shown_refit_options = 0;
             }
@@ -779,6 +971,7 @@ static void step(Input input)
     }
 
     if (input.pressed & PSP_CTRL_LTRIGGER) autofire = !autofire;
+    if (input.pressed & PSP_CTRL_RTRIGGER) autospin = !autospin;
     unsigned arrows = input.held & (PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_LEFT | PSP_CTRL_RIGHT);
     Point aim = {0, 0}, move = {input.analog_x, input.analog_y};
     if (arrows) {
@@ -787,29 +980,42 @@ static void step(Input input)
     } else if (!(input.held & PSP_CTRL_SELECT)) {
         aim = move;
     }
-    if (aim.x || aim.y) player->aim = atan2f(aim.y, aim.x);
+    if (autospin) player->aim = fmodf(player->aim + 0.045f, 2 * pi);
+    else if (aim.x || aim.y) player->aim = atan2f(aim.y, aim.x);
     float magnitude = sqrtf(d2(move, (Point){0, 0}));
     if (magnitude > 1) move = scale(move, 1 / magnitude);
     ++frames;
     drive(player, move);
-    if (!player->cooldown && rigs[builds[player->build].profile].count
-        && (autofire || (input.held & (PSP_CTRL_RTRIGGER | PSP_CTRL_CROSS)))) launch_shots(player, 0);
+    commanding = autofire || (input.held & PSP_CTRL_CROSS);
+    launch_shots(player, 0, commanding);
+    for (unsigned i = 0; i < PILOTS; ++i) necro_seed(i);
     ram_targets(player, 0);
     for (unsigned i = 1; i < PILOTS; ++i) rival_step(i);
     for (unsigned i = 0; i < TARGETS; ++i) {
         Target *target = &targets[i];
-        if (target->hp) target->angle += 0.005f + target->kind * 0.0015f;
+        if (target->hp) {
+            target->angle += 0.005f + target->kind * 0.0015f;
+            if (fabsf(target->vel.x) + fabsf(target->vel.y) > 0.02f) {
+                target->pos = bounded(add(target->pos, target->vel));
+                target->vel = scale(target->vel, FRICTION);
+                grid_place(&target_grid, i, target->pos.x, target->pos.y);
+            }
+        }
         else if (target->delay && --target->delay == 0) spawn_target(target, random_pos());
     }
     move_shots();
     if (player->score > best) best = player->score;
-    camera = add(camera, scale(delta(player->pos, camera), 0.20f));
+    Point focus = player->pos;
+    if (player->build == T_PREDATOR && (input.held & PSP_CTRL_CIRCLE))
+        focus = add(focus, scale(forward(player->aim), 220));
+    camera = add(camera, scale(delta(focus, camera), 0.20f));
+    view += (field_of_view(player->build) - view) * 0.08f;
     count = option_count();
     if (player->hp && count > shown_refit_options) open_refit(input, count);
 }
 
-static int sx(float x) { return (int)(x - camera.x + WIDTH / 2); }
-static int sy(float y) { return (int)(y - camera.y + HEIGHT / 2); }
+static int sx(float x) { return (int)((x - camera.x) * view + WIDTH / 2); }
+static int sy(float y) { return (int)((y - camera.y) * view + HEIGHT / 2); }
 
 static bool visible(int x, int y, int r)
 {
@@ -866,8 +1072,7 @@ static void barrel(int x, int y, float angle, int length, int width)
 
 static void tank_icon(int x, int y, float direction, unsigned build_id, Color color)
 {
-    const Build *build = &builds[build_id];
-    const Rig *rig = &rigs[build->profile];
+    const Rig *rig = &rigs[build_id];
     bool turret = false;
     for (unsigned i = 0; i < rig->count; ++i) {
         const Port *port = &rig->ports[i];
@@ -876,19 +1081,19 @@ static void tank_icon(int x, int y, float direction, unsigned build_id, Color co
         int by = y + (int)roundf(cosf(angle) * port->offset);
         barrel(bx, by, angle, port->length, port->width);
         if (port->mode == TURRET) turret = true;
-        if (port->mode == MINE || port->mode == SEEKER) {
+        if (port->mode != BOLT && port->mode != TURRET) {
             Point tip = add((Point){bx, by}, scale(forward(angle), port->length));
             regular(tip.x, tip.y, 5, 3, angle + pi, RGB(126, 145, 151), ink);
         }
     }
-    if (build->profile == TILE_HULL) {
+    if (build_id == T_NECROMANCER || build_id == T_FACTORY) {
         regular(x, y, 16, 4, direction + pi / 4, color, ink);
     } else {
-        if (build->profile == GEAR || build->profile == SPIKES || build->profile == SHELL) {
+        if (is_rammer(build_id)) {
             for (int i = 0; i < 10; ++i) {
                 float angle = direction + i * pi / 5;
                 Point tip = add((Point){x, y}, scale(forward(angle), 12));
-                regular(tip.x, tip.y, 5, build->profile == SPIKES ? 3 : 4,
+                regular(tip.x, tip.y, 5, build_id == T_SPIKE ? 3 : 4,
                         angle, RGB(106, 129, 142), ink);
             }
         }
@@ -913,36 +1118,40 @@ static void draw_field(void)
     if (x0 > 0 || x1 < WIDTH || top > 0 || bottom < HEIGHT)
         rect(0, 0, WIDTH, HEIGHT, RGB(104, 127, 131));
     rect(x0, top, x1 - x0, bottom - top, paper);
-    for (int y = 0; y < FIELD_H; y += 26) rect(x0, sy(y), x1 - x0, 1, grid);
-    for (int x = 0; x < FIELD_W; x += 26) rect(sx(x), top, 1, bottom - top, grid);
-    GridQuery query = grid_query(&target_grid, camera.x, camera.y, WIDTH / 2 + 20, HEIGHT / 2 + 20);
+    int first_y = (int)fmaxf(0, camera.y - HEIGHT / 2 / view) / 26 * 26;
+    int first_x = (int)fmaxf(0, camera.x - WIDTH / 2 / view) / 26 * 26;
+    for (int y = first_y; y < FIELD_H && sy(y) < HEIGHT; y += 26) rect(x0, sy(y), x1 - x0, 1, grid);
+    for (int x = first_x; x < FIELD_W && sx(x) < WIDTH; x += 26) rect(sx(x), top, 1, bottom - top, grid);
+    GridQuery query = grid_query(&target_grid, camera.x, camera.y, (WIDTH / 2 + 20) / view, (HEIGHT / 2 + 20) / view);
     for (int i; (i = grid_next(&query)) >= 0;) {
         const Target *target = &targets[i];
         if (!target->hp) continue;
         int x = sx(target->pos.x), y = sy(target->pos.y);
         if (!visible(x, y, 20)) continue;
         unsigned k = target->kind;
-        regular(x, y, target_radius[k], target_sides[k], target->angle, target_fill[k], target_rim[k]);
+        regular(x, y, target_radius[k] * view, target_sides[k], target->angle, target_fill[k], target_rim[k]);
         if (target->hp < target_hp[k]) bar(x - 10, y + (int)target_radius[k] + 3, 20, target->hp, target_hp[k], blue);
     }
     for (unsigned i = 0; i < SHOTS; ++i) {
         const Shot *shot = &shots[i];
         if (!shot->life) continue;
-        int x = sx(shot->pos.x), y = sy(shot->pos.y);
-        if (!visible(x, y, 7)) continue;
+        int x = sx(shot->pos.x), y = sy(shot->pos.y), r = (int)(shot->radius * view);
+        if (!visible(x, y, r + 3)) continue;
         Color color = shot->owner ? red : blue;
-        if (shot->mode == SEEKER || shot->mode == MINE)
-            regular(x, y, 6, 3, shot->mode == SEEKER ? atan2f(shot->vel.y, shot->vel.x) : 0, color, ink);
-        else {
-            disk(x, y, 4, ink);
-            disk(x, y, 3, color);
+        if (is_drone(shot->mode) || shot->mode == TRAP) {
+            bool square = tanks[shot->owner].build == T_NECROMANCER || shot->mode == MINION;
+            regular(x, y, r + 2, square ? 4 : 3, atan2f(shot->vel.y, shot->vel.x), color, ink);
+        } else {
+            disk(x, y, r, ink);
+            disk(x, y, r - 1, color);
         }
     }
     for (int i = PILOTS - 1; i >= 0; --i) {
         const Tank *tank = &tanks[i];
         if (!tank->hp) continue;
         int x = sx(tank->pos.x), y = sy(tank->pos.y);
-        if (!visible(x, y, 27)) continue;
+        if (!visible(x, y, 40) || (i && hidden(tank))) continue;
+        if (hidden(tank)) { regular(x, y, 5, 4, tank->aim, paper, blue); continue; }
         tank_icon(x, y, tank->aim, tank->build, i ? red : blue);
         if (i) ui_center(x, y - 23, 1, ink, names[i]);
         bar(x - 13, y + 16, 26, tank->hp, max_hp(tank), blue);
@@ -963,7 +1172,9 @@ static void draw_hud(void)
     rect(9, 52, 157, 19, UI_CARD);
     snprintf(text, sizeof(text), "STAT POINTS %u", points);
     prompt(15, 55, BUTTON_TRIANGLE, points ? gold : white, text);
-    if (rigs[builds[player->build].profile].count) {
+    rect(9, 96, 157, 19, UI_CARD);
+    prompt(15, 99, BUTTON_R, autospin ? blue : UI_TEXT, autospin ? "Auto spin on" : "Auto spin off");
+    if (rigs[player->build].count) {
         rect(9, 75, 157, 19, UI_CARD);
         prompt(15, 78, BUTTON_L, autofire ? blue : UI_TEXT,
                autofire ? "Autofire on" : "Autofire off");
@@ -1000,7 +1211,7 @@ static void draw_hud(void)
     if (frames < 540) {
         control_guide(247, (const ControlHint[]){
             {BUTTON_STICK, "Move"}, {BUTTON_DPAD, "Aim"},
-            {BUTTON_R, "Fire"}, {BUTTON_START, "Pause"}
+            {BUTTON_CONFIRM, "Fire"}, {BUTTON_START, "Pause"}
         }, 4);
     }
 }
@@ -1070,13 +1281,15 @@ static void draw_stats(void)
         ui_card(85, y, 310, 17, active);
         rect(88, y + 3, 2, 11, accents[i]);
         label(95, y + 5, 1, white, labels[i]);
-        for (unsigned rank = 0; rank < STAT_CAP; ++rank)
-            rect(218 + (int)rank * 19, y + 4, 15, 9,
+        unsigned cap = stat_cap(player->build, i);
+        int pitch = cap > STAT_CAP ? 13 : 19;
+        for (unsigned rank = 0; rank < cap; ++rank)
+            rect(218 + (int)rank * pitch, y + 4, pitch - 4, 9,
                  rank < player->stats[i] ? accents[i] : UI_BG);
-        snprintf(text, sizeof(text), "%u / %u", player->stats[i], (unsigned)STAT_CAP);
+        snprintf(text, sizeof(text), "%u / %u", player->stats[i], cap);
         label(356, y + 5, 1, active ? accents[i] : white, text);
     }
-    const char *detail = player->stats[stat_selection] >= STAT_CAP ? "STAT MAXED" : details[stat_selection];
+    const char *detail = player->stats[stat_selection] >= stat_cap(player->build, stat_selection) ? "STAT MAXED" : details[stat_selection];
     label(88, 214, 1, accents[stat_selection], detail);
     button_icon(88, 234, BUTTON_STICK, white);
     prompt(106, 234, BUTTON_DPAD, white, "CHOOSE");
