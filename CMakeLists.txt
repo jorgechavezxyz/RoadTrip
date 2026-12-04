@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.16)
+project(PocketArcade C)
+
+if(NOT PSP)
+    message(FATAL_ERROR "Configure this project with psp-cmake.")
+endif()
+
+add_executable(pocket_arcade src/main.c src/draw.c src/coil.c src/mote.c src/mote_skins.c src/tank.c)
+target_compile_features(pocket_arcade PRIVATE c_std_99)
+target_compile_options(pocket_arcade PRIVATE -Wall -Wextra)
+target_link_libraries(pocket_arcade PRIVATE pspdisplay pspctrl pspdebug m)
+create_pbp_file(TARGET pocket_arcade TITLE "Pocket Arcade" BUILD_PRX)
