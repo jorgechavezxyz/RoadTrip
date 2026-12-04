@@ -695,18 +695,23 @@ static void navigate_refit(Input input)
 {
     unsigned pressed = menu_direction(input);
     unsigned count = option_count();
-    if ((pressed & PSP_CTRL_UP) && selection == count) {
-        unsigned bottom_row = (count - 1) & ~1u;
-        selection = bottom_row + refit_column < count ? bottom_row + refit_column : bottom_row;
-    } else if ((pressed & PSP_CTRL_UP) && selection >= 2)
-        selection -= 2;
-    else if ((pressed & PSP_CTRL_DOWN) && selection < count)
-        selection = selection + 2 < count ? selection + 2 : count;
-    else if ((pressed & PSP_CTRL_LEFT) && selection < count && selection % 2 == 1)
+    if (pressed & PSP_CTRL_UP) {
+        if (selection >= 2 || selection == count) {
+            unsigned row = selection == count ? (count - 1) / 2 : selection / 2 - 1;
+            unsigned first = row * 2;
+            selection = first + refit_column < count ? first + refit_column : first;
+        }
+    } else if ((pressed & PSP_CTRL_DOWN) && selection < count) {
+        unsigned first = (selection / 2 + 1) * 2;
+        selection = first >= count ? count :
+                    first + refit_column < count ? first + refit_column : first;
+    } else if ((pressed & PSP_CTRL_LEFT) && selection < count && selection % 2 == 1) {
         --selection;
-    else if ((pressed & PSP_CTRL_RIGHT) && selection + 1 < count && selection % 2 == 0)
+        refit_column = 0;
+    } else if ((pressed & PSP_CTRL_RIGHT) && selection + 1 < count && selection % 2 == 0) {
         ++selection;
-    if (selection < count) refit_column = selection % 2;
+        refit_column = 1;
+    }
 }
 
 static void allocate_stat(Tank *tank)

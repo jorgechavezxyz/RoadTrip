@@ -517,7 +517,10 @@ static void eat_food(Snake *snake)
 
 static void step(Input input)
 {
-    if (input.pressed & PSP_CTRL_START) paused = !paused;
+    if (input.pressed & PSP_CTRL_START) {
+        paused = !paused;
+        return;
+    }
     if (paused) return;
     if (in_workshop) {
         if (input.pressed & PSP_CTRL_LEFT) livery = (livery + SKIN_COUNT - 1) % SKIN_COUNT;

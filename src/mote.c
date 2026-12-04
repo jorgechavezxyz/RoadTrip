@@ -386,17 +386,18 @@ static void move_blooms(void)
             Pellet *pellet = &ejected[n];
             float reach = radius(bloom->mass) - 2;
             if (!pellet->life || norm_sq(sub(pellet->pos, bloom->pos)) >= reach * reach) continue;
-            int slot = 0;
-            while (slot < BLOOMS && blooms[slot].mass) ++slot;
-            if (slot == BLOOMS) break;
-            bloom->mass += EJECT_MASS;
-            pellet->life = 0;
-            if (bloom->mass >= BLOOM_MASS * 2) {
+            if (bloom->mass + EJECT_MASS >= BLOOM_MASS * 2) {
+                int slot = 0;
+                while (slot < BLOOMS && blooms[slot].mass) ++slot;
+                if (slot == BLOOMS) break;
                 Vec direction = unit(pellet->velocity);
                 blooms[slot] = (Bloom){.pos = bloom->pos, .kick = scale(direction, 8.6f),
                                        .mass = BLOOM_MASS};
                 bloom->mass = BLOOM_MASS;
+            } else {
+                bloom->mass += EJECT_MASS;
             }
+            pellet->life = 0;
         }
     }
 }
@@ -489,7 +490,10 @@ static void follow_player(unsigned mass)
 
 static void step(Input input)
 {
-    if (input.pressed & PSP_CTRL_START) paused = !paused;
+    if (input.pressed & PSP_CTRL_START) {
+        paused = !paused;
+        return;
+    }
     if (paused) return;
     if (picking_skin) {
         int dx = !!(input.pressed & PSP_CTRL_RIGHT) - !!(input.pressed & PSP_CTRL_LEFT);

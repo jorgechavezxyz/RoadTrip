@@ -1,4 +1,5 @@
 #include "arcade.h"
+#include <math.h>
 #include <stddef.h>
 #include <pspctrl.h>
 #include <pspkernel.h>
@@ -32,16 +33,19 @@ static int callback_thread(SceSize args, void *arg)
 
 static Input read_input(void)
 {
-    static unsigned previous;
-    SceCtrlData pad = {0};
-    sceCtrlPeekBufferPositive(&pad, 1);
+    SceCtrlData pad;
+    static Input last_input;
+    if (sceCtrlPeekBufferPositive(&pad, 1) != 1) {
+        Input input = last_input;
+        input.pressed = 0;
+        return input;
+    }
     Input input = {
         .x = ((int)pad.Lx - 128) / 128.0f,
         .y = ((int)pad.Ly - 128) / 128.0f,
         .held = pad.Buttons,
-        .pressed = pad.Buttons & ~previous
+        .pressed = pad.Buttons & ~last_input.held
     };
-    previous = pad.Buttons;
     if (input.x * input.x + input.y * input.y < 0.055f)
         input.x = input.y = 0;
     input.analog_x = input.x;
@@ -50,7 +54,31 @@ static Input read_input(void)
         input.x = !!(pad.Buttons & PSP_CTRL_RIGHT) - !!(pad.Buttons & PSP_CTRL_LEFT);
         input.y = !!(pad.Buttons & PSP_CTRL_DOWN) - !!(pad.Buttons & PSP_CTRL_UP);
     }
+    last_input = input;
     return input;
+}
+
+static unsigned launcher_direction(Input input, bool *stick_held, unsigned *dpad_latched)
+{
+    const unsigned dpad = PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_LEFT | PSP_CTRL_RIGHT;
+    unsigned held = input.held & dpad;
+    float x = fabsf(input.analog_x), y = fabsf(input.analog_y);
+    float deflection = fmaxf(x, y);
+    if (deflection < 0.32f) *stick_held = false;
+    if (!held) *dpad_latched = 0;
+    if (held) {
+        if (deflection >= 0.32f) *stick_held = true;
+        /* A diagonal D-pad press has no unambiguous picker action: wait until the
+         * thumb settles on one direction, and fire each direction once per hold
+         * so rolling through a diagonal can't trigger the other picker. */
+        if ((held & (held - 1)) != 0 || (held & *dpad_latched)) return 0;
+        *dpad_latched = held;
+        return held;
+    }
+    if (*stick_held || deflection < 0.60f || fabsf(x - y) < 0.15f) return 0;
+    *stick_held = true;
+    return x > y ? (input.analog_x < 0 ? PSP_CTRL_LEFT : PSP_CTRL_RIGHT)
+                 : (input.analog_y < 0 ? PSP_CTRL_UP : PSP_CTRL_DOWN);
 }
 
 static void draw_launcher(int selected, Difficulty difficulty)
@@ -59,9 +87,9 @@ static void draw_launcher(int selected, Difficulty difficulty)
     ui_center(WIDTH / 2, 21, 3, UI_TEXT, "Pocket Arcade");
     for (int i = 0; i < GAME_COUNT; ++i) {
         int y = 65 + i * 36;
-        ui_card(127, y, 226, 32, i == selected);
-        ui_center(WIDTH / 2, y + 4, 2, UI_TEXT, games[i]->name);
-        ui_center(WIDTH / 2, y + 20, 1, UI_MUTED, games[i]->description);
+        ui_card(127, y, 226, 34, i == selected);
+        ui_center(WIDTH / 2, y + 2, 2, UI_TEXT, games[i]->name);
+        ui_center(WIDTH / 2, y + 23, 1, UI_MUTED, games[i]->description);
     }
     ui_center(WIDTH / 2, 180, 1, UI_MUTED, "Bot difficulty");
     for (int i = 0; i < DIFFICULTY_COUNT; ++i) {
@@ -89,25 +117,21 @@ int main(void)
     Difficulty difficulty[GAME_COUNT];
     for (int i = 0; i < GAME_COUNT; ++i) difficulty[i] = DIFFICULTY_NORMAL;
     bool stick_held = false;
+    unsigned dpad_latched = 0;
     for (;;) {
         Input input = read_input();
-        bool stick_active = input.analog_x < -0.45f || input.analog_x > 0.45f ||
-                            input.analog_y < -0.45f || input.analog_y > 0.45f;
-        if (current && (((input.pressed & PSP_CTRL_CIRCLE) && current->pause_menu_open()) ||
-                        ((input.pressed & PSP_CTRL_START) && current->run_ended()))) {
+        bool launched = false;
+        bool returned_to_launcher =
+            current && (((input.pressed & PSP_CTRL_CIRCLE) && current->pause_menu_open()) ||
+                        ((input.pressed & PSP_CTRL_START) && current->run_ended()));
+        if (returned_to_launcher) {
             current = NULL;
-            input.pressed = 0;
-            stick_held = stick_active;
-        }
-        if (!current) {
+            stick_held = fabsf(input.analog_x) >= 0.32f || fabsf(input.analog_y) >= 0.32f;
+            /* Directions still held from gameplay must not move the pickers. */
+            dpad_latched = input.held & (PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_LEFT | PSP_CTRL_RIGHT);
+        } else if (!current) {
             if (input.pressed & PSP_CTRL_CIRCLE) break;
-            unsigned direction = input.pressed & (PSP_CTRL_UP | PSP_CTRL_DOWN |
-                                                 PSP_CTRL_LEFT | PSP_CTRL_RIGHT);
-            if (!direction && stick_active && !stick_held) {
-                float x = input.analog_x, y = input.analog_y;
-                direction = x * x > y * y ? (x < 0 ? PSP_CTRL_LEFT : PSP_CTRL_RIGHT)
-                                          : (y < 0 ? PSP_CTRL_UP : PSP_CTRL_DOWN);
-            }
+            unsigned direction = launcher_direction(input, &stick_held, &dpad_latched);
             if (direction & PSP_CTRL_DOWN) selected = (selected + 1) % GAME_COUNT;
             else if (direction & PSP_CTRL_UP) selected = (selected + GAME_COUNT - 1) % GAME_COUNT;
             else if (direction & PSP_CTRL_LEFT)
@@ -117,12 +141,11 @@ int main(void)
             if (input.pressed & PSP_CTRL_CROSS) {
                 current = games[selected];
                 current->start(sceKernelGetSystemTimeLow(), difficulty[selected]);
-                input.pressed = 0;
+                launched = true;
             }
         }
-        stick_held = stick_active;
         if (current) {
-            current->step(input);
+            if (!launched) current->step(input);
             current->draw();
         } else {
             draw_launcher(selected, difficulty[selected]);
