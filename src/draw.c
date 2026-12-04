@@ -137,7 +137,8 @@ void light_disk(int x, int y, int radius, Color light)
     int bottom = y + radius >= HEIGHT ? HEIGHT - 1 : y + radius;
     int left = x - radius < 0 ? 0 : x - radius;
     int right = x + radius >= WIDTH ? WIDTH - 1 : x + radius;
-    unsigned gain = 256u / (unsigned)(r2 + 1);
+    /* 16.16 fixed point: an integer 256 / (r2 + 1) is zero for radius >= 16. */
+    unsigned gain = (256u << 16) / (unsigned)(r2 + 1);
     for (int py = top; py <= bottom; ++py) {
         Color *row = pixels + py * STRIDE;
         int dy = py - y;
@@ -145,7 +146,7 @@ void light_disk(int x, int y, int radius, Color light)
             int dx = px - x;
             int remaining = r2 - dx * dx - dy * dy;
             if (remaining <= 0) continue;
-            unsigned amount = (unsigned)remaining * gain;
+            unsigned amount = ((unsigned)remaining * gain) >> 16;
             amount = (amount * amount) >> 8;
             Color base = row[px];
             unsigned r = (base & 31) + (((light & 31) * amount) >> 8);
