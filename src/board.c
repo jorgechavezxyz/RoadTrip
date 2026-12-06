@@ -295,6 +295,15 @@ static unsigned board_direction(unsigned direction)
 
 static void step(Input input)
 {
+    if (run_ended()) {
+        if (input.pressed & PSP_CTRL_CROSS) begin_selected();
+        return;
+    }
+    if (input.pressed & PSP_CTRL_START) {
+        paused = !paused;
+        return;
+    }
+    if (paused) return;
     if (handoff) {
         if (input.pressed & PSP_CTRL_CROSS) {
             handoff = false;
@@ -310,15 +319,6 @@ static void step(Input input)
         }
         return;
     }
-    if (run_ended()) {
-        if (input.pressed & PSP_CTRL_CROSS) begin_selected();
-        return;
-    }
-    if (input.pressed & PSP_CTRL_START) {
-        paused = !paused;
-        return;
-    }
-    if (paused) return;
     PERF_PLAY_STEP();
 
     if (input.pressed & PSP_CTRL_TRIANGLE) {
@@ -1235,12 +1235,12 @@ static void draw_handoff(void)
 
 static void draw(MenuAction focus)
 {
-    if (handoff) {
-        draw_handoff();
-        return;
-    }
     if (paused) {
         ui_game_menu(board_title_name(game_choice), "Paused", true, false, focus);
+        return;
+    }
+    if (handoff) {
+        draw_handoff();
         return;
     }
     if (!run_ended()) PERF_PLAY_DRAW();

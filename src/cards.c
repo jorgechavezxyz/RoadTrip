@@ -67,6 +67,8 @@ static void sound_move(SoundEffect sound)
     audio_play(sound);
 }
 
+static void fish_target(int direction);
+
 static void new_round(bool next)
 {
     seed = seed * 1664525u + 1013904223u;
@@ -80,7 +82,8 @@ static void new_round(bool next)
     match.match_color.difficulty = color_level;
     handoff = match.humans == 2 && match.turn == 1;
     viewer = cursor = discards = wait = animation = exchange_mask = wild_color = call_frames = 0;
-    target = 1;
+    target = match.turn;
+    if (title == CARD_FISH) fish_target(1);
     initial_deal = DEAL_FRAMES;
     flight.card = flight.played = -1;
     wild_color = match.color;
@@ -97,6 +100,14 @@ static void start(uint32_t random_seed, Difficulty difficulty)
     (void)difficulty;
     seed = random_seed;
     new_round(false);
+}
+
+static void fish_target(int direction)
+{
+    for (unsigned i = 0; i < match.seats; ++i) {
+        target = ((int)target + (int)match.seats + direction) % (int)match.seats;
+        if (card_fish_can_ask(&match,target)) return;
+    }
 }
 
 static void turn_changed(unsigned before)
@@ -124,9 +135,13 @@ static void turn_changed(unsigned before)
         audio_play(match.winners & ((1u << match.humans) - 1) ? SFX_BOARD_WIN : SFX_BOARD_LOSS);
         return;
     }
-    if (before == match.turn) return;
+    if (before == match.turn) {
+        if (title == CARD_FISH && !card_fish_can_ask(&match,target)) fish_target(1);
+        return;
+    }
     wait = cursor = discards = 0;
-    target = (match.turn + 1) % match.seats;
+    target = match.turn;
+    if (title == CARD_FISH) fish_target(1);
     wild_color = match.color;
     if (match.turn < match.humans && match.turn != viewer) {
         handoff = true;
@@ -222,12 +237,6 @@ static void sol_step(Input input, unsigned direction)
     }
 }
 
-static void fish_target(int direction)
-{
-    do { target = (target + match.seats + direction) % match.seats; }
-    while (target == match.turn);
-}
-
 static void finish_animation(void)
 {
     exchange_mask = 0;
@@ -242,6 +251,12 @@ static void finish_animation(void)
 
 static void step(Input input)
 {
+    if (match.finished && !resolve_turn) {
+        if (input.pressed & PSP_CTRL_CROSS) new_round(true);
+        return;
+    }
+    if (input.pressed & PSP_CTRL_START) { paused = !paused; return; }
+    if (paused) return;
     if (handoff) {
         if (input.pressed & PSP_CTRL_CROSS) {
             viewer = match.turn;
@@ -275,13 +290,6 @@ static void step(Input input)
         if (--call_frames == 0) turn_changed(flight.seat);
         return;
     }
-
-    if (match.finished && !resolve_turn) {
-        if (input.pressed & PSP_CTRL_CROSS) new_round(true);
-        return;
-    }
-    if (input.pressed & PSP_CTRL_START) { paused = !paused; return; }
-    if (paused) return;
     PERF_PLAY_STEP();
     if (initial_deal) { --initial_deal; return; }
     if (animation && --animation == 0 && resolve_turn) {
@@ -338,7 +346,7 @@ static void step(Input input)
                              match.hands[target].count < old_count ? "Collected" : "Go fish for",
                              ranks[rank - 1]);
                     notice = fish_notice;
-                    if (match.turn == before && cursor >= hand->count) cursor = hand->count - 1;
+
                 }
             }
         } else if (title == CARD_COLOR) {
@@ -884,6 +892,7 @@ static void draw_challenge(void)
 
 static void draw(MenuAction focus)
 {
+    if (paused) { ui_game_menu(titles[title],"Paused",true,false,focus); return; }
     if (handoff) {
         char name[18], heading[32];
         seat_name(match.turn, name);
@@ -907,7 +916,6 @@ static void draw(MenuAction focus)
         return;
     }
     if (reveal_challenge) { draw_challenge(); return; }
-    if (paused) { ui_game_menu(titles[title],"Paused",true,false,focus); return; }
     if (match.finished && !resolve_turn) { draw_results(focus); return; }
     PERF_PLAY_DRAW();
     draw_table();

@@ -1,6 +1,6 @@
 # Pocket Arcade
 
-Pocket Arcade is a PSP homebrew launcher with three offline games. Use Up and Down to pick slither, agar, or diep. Use Left and Right to set Easy, Normal, or Hard for all three games, then press Cross to play. This setting stays selected when you switch games or retry during the session.
+Pocket Arcade is a PSP homebrew collection with 15 offline arena, board, and card games. Use L and R to switch tabs, the D-pad to choose a game, and Cross to launch it. Triangle opens the title options, including the shared arena difficulty and audio toggles. Board and card games open their own setup after you select them.
 
 ## Play
 
@@ -14,7 +14,7 @@ Download `PocketArcade-PSP.zip` from [Releases](https://github.com/jorgechavezxy
 | D-pad | Browse menus. Use Up and Down to choose an action when paused or after a run ends. |
 | Analog nub or D-pad | Move during play |
 | Start | Pause or resume during play, or return to the title screen after a run ends |
-| Circle | Return to Title from a skin picker, pause menu, or end screen. Exit from the title screen. |
+| Circle | Return to Title from a skin picker, pause menu, or end screen. Open the exit confirmation from the title screen. |
 
 Normal uses the standard bot behavior. On Easy, snakes focus on sparks, cells forage, and tanks aim less accurately and shoot less often. On Hard, snakes try harder to cut off rivals, cells pursue prey from farther away and split more readily, and tanks lead moving targets.
 

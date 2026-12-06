@@ -85,7 +85,7 @@ typedef struct {
 static int16_t sine[256], pluck[256], bell[256], sample_values[256];
 static int music_mix[MIX_SAMPLES], effects_mix[MIX_SAMPLES];
 static const uint8_t *title_sample;
-static uint32_t pitch[128];
+static uint32_t pitch[128], effect_pitch[SFX_COUNT][2];
 static Voice effects[EFFECT_VOICES], music[MUSIC_VOICES];
 static int16_t pcm[2][BLOCK] __attribute__((aligned(64)));
 static volatile unsigned read_event, write_event;
@@ -117,6 +117,10 @@ static void initialize_tables(void)
     }
     for (int i = 0; i < 128; ++i)
         pitch[i] = (uint32_t)(440.0f * powf(2, (i - 69) / 12.0f) * (4294967296.0f / RATE));
+    for (unsigned i = 0; i < SFX_COUNT; ++i) {
+        effect_pitch[i][0] = frequency_step(sounds[i].frequency);
+        effect_pitch[i][1] = frequency_step(sounds[i].end_frequency);
+    }
 }
 
 static void set_voice(Voice *voice, uint32_t first, uint32_t last, unsigned ms, int volume,
@@ -160,7 +164,7 @@ static void start_effect(SoundEffect effect)
         return;
     }
     const Sound *s = &sounds[effect];
-    set_voice(effect_slot(), frequency_step(s->frequency), frequency_step(s->end_frequency),
+    set_voice(effect_slot(), effect_pitch[effect][0], effect_pitch[effect][1],
               s->milliseconds, s->volume, s->wave, s->decay, 3);
 }
 

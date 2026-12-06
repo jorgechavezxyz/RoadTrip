@@ -41,6 +41,7 @@ uint32_t card_poker_value(const CardPile *hand);
 void card_color_next_round(CardRound *round, uint32_t seed);
 void card_round_start(CardRound *round, CardTitle game, unsigned humans, unsigned bots, uint32_t seed);
 bool card_21_play(CardRound *round, bool hit);
+bool card_fish_can_ask(const CardRound *round, unsigned target);
 bool card_fish_ask(CardRound *round, unsigned target, int rank);
 void card_fish_bot(CardRound *round);
 bool card_poker_draw(CardRound *round, unsigned mask);

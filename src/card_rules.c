@@ -59,7 +59,10 @@ bool card_21_play(CardRound *round, bool hit)
         deal(&round->deck, hand);
         if (card_21_total(hand) < 21 && round->deck.count) return true;
     }
-    if (++round->turn < round->seats) return true;
+    if (round->turn + 1 < round->seats) {
+        ++round->turn;
+        return true;
+    }
     int dealer = card_21_total(&round->dealer);
     while (dealer < 17 && round->deck.count) {
         deal(&round->deck, &round->dealer);
@@ -101,10 +104,16 @@ static void fish_ready(CardRound *round)
     rank_winners(round, books);
 }
 
+bool card_fish_can_ask(const CardRound *round, unsigned target)
+{
+    return !round->finished && target < round->seats && target != round->turn &&
+           (round->deck.count || round->hands[target].count);
+}
+
 bool card_fish_ask(CardRound *round, unsigned target, int rank)
 {
     unsigned seat = round->turn;
-    if (round->finished || target >= round->seats || target == seat || rank < 1 || rank > 13) return false;
+    if (!card_fish_can_ask(round,target) || rank < 1 || rank > 13) return false;
     CardPile *hand = &round->hands[seat], *other = &round->hands[target];
     bool owns_rank = false;
     for (unsigned i = 0; i < hand->count; ++i) owns_rank |= card_rank(hand->cards[i]) == rank;
@@ -131,12 +140,12 @@ bool card_fish_ask(CardRound *round, unsigned target, int rank)
 void card_fish_bot(CardRound *round)
 {
     CardPile *hand = &round->hands[round->turn];
-    unsigned target = (round->turn + 1 + random_index(round, round->seats - 1)) % round->seats;
-    while (!round->hands[target].count && !round->deck.count) target = (target + 1) % round->seats;
-    if (target == round->turn) {
-        do { target = (target + 1) % round->seats; } while (!round->hands[target].count);
-    }
-    card_fish_ask(round, target, card_rank(hand->cards[random_index(round, hand->count)]));
+    unsigned targets[CARD_SEATS], count = 0;
+    for (unsigned seat = 0; seat < round->seats; ++seat)
+        if (card_fish_can_ask(round,seat)) targets[count++] = seat;
+    if (count && hand->count)
+        card_fish_ask(round,targets[random_index(round,count)],
+                      card_rank(hand->cards[random_index(round,hand->count)]));
 }
 
 uint32_t card_poker_value(const CardPile *hand)
@@ -177,10 +186,12 @@ bool card_poker_draw(CardRound *round, unsigned mask)
     CardPile *hand = &round->hands[round->turn];
     for (unsigned i = 0; i < 5; ++i)
         if (mask & (1u << i)) hand->cards[i] = take(&round->deck);
-    if (++round->turn == round->seats) {
+    if (round->turn + 1 == round->seats) {
         uint32_t values[CARD_SEATS] = {0};
         for (unsigned i = 0; i < round->seats; ++i) values[i] = card_poker_value(&round->hands[i]);
         rank_winners(round, values);
+    } else {
+        ++round->turn;
     }
     return true;
 }

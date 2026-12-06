@@ -370,18 +370,32 @@ static bool go_apply(TablePosition *p, int to)
     int side = p->side;
     p->cells[to] = side;
     p->hash ^= stone_key(to,side);
+    int foes[4];
+    unsigned foe_count = 0;
+    bool has_liberty = false;
     for (int i = 0; i < 4; ++i) {
         int x = to % 9 + orthogonal[i][0], y = to / 9 + orthogonal[i][1];
+        if (!inside(x,y,9,9)) continue;
         int neighbor = y * 9 + x;
-        if (!inside(x,y,9,9) || p->cells[neighbor] != -side) continue;
-        uint8_t members[TABLE_MAX];
-        unsigned liberties, count = table_go_group(p,neighbor,members,&liberties);
-        if (liberties) continue;
-        for (unsigned n = 0; n < count; ++n) {
-            p->cells[members[n]] = 0;
-            p->hash ^= stone_key(members[n],-side);
-        }
+        if (!p->cells[neighbor]) has_liberty = true;
+        else if (p->cells[neighbor] == -side) foes[foe_count++] = neighbor;
     }
+    for (unsigned i = 0; i < foe_count; ++i) {
+        if (foes[i] < 0) continue;
+        uint8_t members[TABLE_MAX];
+        unsigned liberties, count = table_go_group(p,foes[i],members,&liberties);
+        for (unsigned n = 0; n < count; ++n) {
+            int member = members[n];
+            for (unsigned j = i + 1; j < foe_count; ++j)
+                if (foes[j] == member) foes[j] = -1;
+            if (!liberties) {
+                p->cells[member] = 0;
+                p->hash ^= stone_key(member,-side);
+            }
+        }
+        has_liberty |= !liberties;
+    }
+    if (has_liberty) return true;
     uint8_t group[TABLE_MAX];
     unsigned liberties;
     table_go_group(p,to,group,&liberties);

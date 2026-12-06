@@ -21,6 +21,8 @@ typedef struct { float x, y; } Vec;
 typedef struct {
     Vec pos, kick, velocity;
     unsigned mass, merge_wait, settle;
+    unsigned speed_mass;
+    float speed;
 } Cell;
 typedef struct {
     Cell cells[PIECES];
@@ -387,9 +389,17 @@ static void move_swimmer(Swimmer *swimmer)
         Cell *cell = &swimmer->cells[i];
         if (!cell->mass) continue;
         float r = radius(cell->mass);
-        float speed = 7.0f * powf(r, -0.439f);
+        if (cell->speed_mass != cell->mass) {
+            cell->speed = 7.0f * powf(r, -0.439f);
+            cell->speed_mass = cell->mass;
+        }
         Vec offset = sub(swimmer->target, cell->pos);
-        Vec motion = scale(unit(offset), fminf(speed, sqrtf(norm_sq(offset))));
+        float distance_sq = norm_sq(offset);
+        Vec motion = {0,0};
+        if (distance_sq > cell->speed * cell->speed)
+            motion = scale(offset, cell->speed / sqrtf(distance_sq));
+        else if (distance_sq > 0.0001f)
+            motion = offset;
         Vec next = bound(add(cell->pos, add(motion, cell->kick)), r);
         cell->velocity = sub(next, cell->pos);
         cell->pos = next;

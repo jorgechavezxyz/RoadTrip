@@ -43,6 +43,7 @@ typedef struct {
     unsigned pierces;
     int radius, age;
     float cruise;
+    bool deferred;
     uint32_t hit[(PILOTS + TARGETS + 31) / 32];
 } Shot;
 typedef struct {
@@ -469,11 +470,12 @@ static unsigned drone_limit(unsigned b)
 /* Preserve active drones and the parent of any shot created mid-update. */
 static void add_shot(Shot shot, const Shot *parent)
 {
+    shot.deferred = parent != NULL;
     unsigned start = shot_cursor, replacement = SHOTS;
     do {
         unsigned index = shot_cursor;
         Shot *slot = &shots[index];
-        shot_cursor = (shot_cursor + 1) % SHOTS;
+        if (++shot_cursor == SHOTS) shot_cursor = 0;
         if (slot == parent) continue;
         if (slot->life <= 0) {
             *slot = shot;
@@ -862,12 +864,15 @@ static void move_shots(void)
     /* List traps once so each bullet checks only those, not the whole pool. */
     static TrapPath traps[SHOTS];
     unsigned trap_count = 0;
-    for (unsigned i = 0; i < SHOTS; ++i)
-        if (shots[i].life > 0 && shots[i].mode == TRAP)
-            traps[trap_count++] = (TrapPath){shots[i].pos, scale(shots[i].vel, 0.9f), i};
     for (unsigned i = 0; i < SHOTS; ++i) {
         Shot *shot = &shots[i];
-        if (shot->life <= 0) continue;
+        shot->deferred = false;
+        if (shot->life > 0 && shot->mode == TRAP)
+            traps[trap_count++] = (TrapPath){shot->pos, scale(shot->vel, 0.9f), i};
+    }
+    for (unsigned i = 0; i < SHOTS; ++i) {
+        Shot *shot = &shots[i];
+        if (shot->life <= 0 || shot->deferred) continue;
         if (is_drone(shot->mode)) {
             const Tank *boss = &tanks[shot->owner];
             if (!boss->hp) { shot->life = 0; continue; }
