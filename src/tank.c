@@ -1,5 +1,7 @@
 #include "arcade.h"
+#include "audio.h"
 #include "arena_grid.h"
+#include "rivals.h"
 #include <math.h>
 #include <pspctrl.h>
 #include <stdbool.h>
@@ -7,7 +9,7 @@
 #include <string.h>
 
 enum {
-    FIELD_W = 5400, FIELD_H = 4000, PILOTS = 12, TARGETS = 640, SHOTS = 320, MAX_PORTS = 11
+    FIELD_W = 5400, FIELD_H = 4000, PILOTS = 16, TARGETS = 640, SHOTS = 320, MAX_PORTS = 11
 };
 
 typedef enum {
@@ -19,10 +21,13 @@ enum { STAT_CAP = 7 };
 typedef struct { float x, y; } Point;
 typedef struct {
     Point pos, vel;
-    float aim;
+    float aim, strafe, aim_error;
+    Point dodge;
     int hp, body_cooldown, hit_delay, recovery, fade;
     uint16_t wait[MAX_PORTS];
     unsigned score, build;
+    unsigned maneuver_until, next_lapse, lapse_until, next_target;
+    int rival_target, shape_target, avoid_target;
     uint8_t stats[STAT_COUNT];
 } Tank;
 typedef struct {
@@ -229,7 +234,6 @@ static const RefitPaths refit_paths[BUILD_COUNT] = {
     [T_TRI_ANGLE] = {2, {T_BOOSTER, T_FIGHTER}},
     [T_AUTO_3] = {2, {T_AUTO_5, T_AUTO_GUNNER}},
 };
-static const char *const names[PILOTS] = {"YOU", "ARC", "KITE", "DOT", "ROOK", "NIX", "VEX", "GLINT", "MOSS", "PIKE", "ORE", "JET"};
 static const unsigned target_sides[] = {4, 3, 5};
 static const float target_radius[] = {10, 13, 17};
 static const int target_hp[] = {18, 32, 55};
@@ -244,16 +248,19 @@ static const Color blue = RGB(75, 222, 215);
 static const Color red = RGB(236, 114, 140);
 static const Color gold = RGB(255, 205, 94);
 static const float pi = 3.14159265f;
+static const float camera_scale = 0.90f;
 #define FRICTION 0.957f
 
 static Tank tanks[PILOTS];
+static Rival rivals[PILOTS];
 static Target targets[TARGETS];
 static ArenaGrid target_grid;
 static GridLink target_links[TARGETS];
 static Shot shots[SHOTS];
 static uint32_t rng;
-static float view = 1.0f;
+static float view;
 static unsigned frames, best, shot_cursor, selection, refit_column;
+static unsigned next_shot_sound, next_impact_sound;
 static unsigned shown_refit_options;
 static bool paused, refitting, allocating, menu_stick_held, autofire, autospin, commanding;
 static Difficulty difficulty = DIFFICULTY_NORMAL;
@@ -284,12 +291,16 @@ static Point bounded(Point p)
     return (Point){fmaxf(15, fminf(FIELD_W - 15, p.x)), fmaxf(15, fminf(FIELD_H - 15, p.y))};
 }
 
+enum { TIER_TWO_SCORE = 155, TIER_THREE_SCORE = 420, MAX_LEVEL_SCORE = 880 };
+
 static unsigned level(const Tank *tank)
 {
     unsigned score = tank->score;
-    if (score < 90) return 1 + score * 14 / 90;
-    if (score < 260) return 15 + (score - 90) * 15 / 170;
-    if (score < 550) return 30 + (score - 260) * 15 / 290;
+    if (score < TIER_TWO_SCORE) return 1 + score * 14 / TIER_TWO_SCORE;
+    if (score < TIER_THREE_SCORE)
+        return 15 + (score - TIER_TWO_SCORE) * 15 / (TIER_THREE_SCORE - TIER_TWO_SCORE);
+    if (score < MAX_LEVEL_SCORE)
+        return 30 + (score - TIER_THREE_SCORE) * 15 / (MAX_LEVEL_SCORE - TIER_THREE_SCORE);
     return 45;
 }
 
@@ -334,9 +345,11 @@ static int max_hp(const Tank *tank)
 
 static float progress(unsigned score)
 {
-    if (score < 90) return score / 90.0f;
-    if (score < 260) return (score - 90) / 170.0f;
-    if (score < 550) return (score - 260) / 290.0f;
+    if (score < TIER_TWO_SCORE) return score / (float)TIER_TWO_SCORE;
+    if (score < TIER_THREE_SCORE)
+        return (score - TIER_TWO_SCORE) / (float)(TIER_THREE_SCORE - TIER_TWO_SCORE);
+    if (score < MAX_LEVEL_SCORE)
+        return (score - TIER_THREE_SCORE) / (float)(MAX_LEVEL_SCORE - TIER_THREE_SCORE);
     return 1;
 }
 
@@ -354,17 +367,21 @@ static void spawn_rival(unsigned id)
     do pos = random_pos(); while (d2(pos, tanks[0].pos) < 235 * 235);
     unsigned score = tanks[id].score;
     tanks[id] = (Tank){.pos = pos, .aim = random_unit() * 6.28f, .hp = builds[T_TANK].hp,
-                       .build = T_TANK, .score = score};
+                       .build = T_TANK, .score = score, .next_lapse = frames + 100 + 11 * id,
+                       .rival_target = -1, .shape_target = -1, .avoid_target = -1,
+                       .next_target = frames + id % 5};
 }
 
 static void start(uint32_t seed)
 {
+    audio_music(MUSIC_DIEP);
     rng = seed ? seed : 1;
-    frames = shot_cursor = selection = 0;
+    rival_roster(rivals, PILOTS, rng);
+    frames = shot_cursor = selection = next_shot_sound = next_impact_sound = 0;
     shown_refit_options = 0;
     paused = refitting = allocating = false;
     autofire = autospin = false;
-    view = 1.0f;
+    view = camera_scale;
     stat_selection = 0;
     memset(tanks, 0, sizeof(tanks));
     memset(shots, 0, sizeof(shots));
@@ -387,9 +404,14 @@ static void open_field(uint32_t seed, Difficulty selected_difficulty)
     start(seed);
 }
 
+static bool can_hit_tank(unsigned id, unsigned owner)
+{
+    return id != owner && tanks[id].hp > 0 && (id != 0 || frames >= 95);
+}
+
 static bool can_target_tank(unsigned id, unsigned owner)
 {
-    return id != owner && tanks[id].hp && !hidden(&tanks[id]) && (id != 0 || frames >= 95);
+    return can_hit_tank(id, owner) && !hidden(&tanks[id]);
 }
 
 static Point nearest_rival(Point from, unsigned owner, Point fallback)
@@ -444,15 +466,24 @@ static unsigned drone_limit(unsigned b)
     }
 }
 
-/* Bullets may overwrite each other when the pool fills, but never a drone. */
-static void add_shot(Shot shot)
+/* Preserve active drones and the parent of any shot created mid-update. */
+static void add_shot(Shot shot, const Shot *parent)
 {
-    for (unsigned n = 0; n < SHOTS; ++n) {
-        Shot *slot = &shots[shot_cursor];
+    unsigned start = shot_cursor, replacement = SHOTS;
+    do {
+        unsigned index = shot_cursor;
+        Shot *slot = &shots[index];
         shot_cursor = (shot_cursor + 1) % SHOTS;
-        if (slot->life > 0 && is_drone(slot->mode)) continue;
-        *slot = shot;
-        return;
+        if (slot == parent) continue;
+        if (slot->life <= 0) {
+            *slot = shot;
+            return;
+        }
+        if (replacement == SHOTS && !is_drone(slot->mode)) replacement = index;
+    } while (shot_cursor != start);
+    if (replacement < SHOTS) {
+        shots[replacement] = shot;
+        shot_cursor = (replacement + 1) % SHOTS;
     }
 }
 
@@ -499,7 +530,11 @@ static void launch_shots(Tank *tank, unsigned owner, bool firing)
                         .cruise = speed, .life = life,
                         .power = (13 + 2 * tank->stats[BULLET_DAMAGE]) * port->damage / 100 + 1,
                         .owner = owner, .mode = (unsigned)port->mode, .pierces = pierces,
-                        .radius = radius});
+                        .radius = radius}, NULL);
+        if (!owner && frames >= next_shot_sound) {
+            audio_play(spawner ? SFX_EJECT : SFX_SHOT);
+            next_shot_sound = frames + 5;
+        }
         /* recoil: heavy guns kick, rear guns boost */
         if (!spawner) tank->vel = delta(tank->vel, scale(dir, port->width * 0.0012f * port->recoil));
         tank->wait[i] = (uint16_t)(cycle > 1 ? cycle - 1 : 0);
@@ -528,100 +563,190 @@ static void necro_seed(unsigned owner)
 {
     if (tanks[owner].build != T_NECROMANCER || !tanks[owner].hp || frames % 120 || drone_count(owner) >= 4) return;
     add_shot((Shot){.pos = tanks[owner].pos, .life = 1 << 29, .power = 10, .owner = owner,
-                    .mode = DRONE, .pierces = 2, .radius = 5});
+                    .mode = DRONE, .pierces = 2, .radius = 5}, NULL);
 }
 
 static void rival_grow(unsigned id)
 {
     Tank *tank = &tanks[id];
+    RivalStyle style = rivals[id].style;
+    const RivalProfile *profile = rival_profile(&rivals[id]);
     const RefitPaths *paths = &refit_paths[tank->build];
     BuildId open[6];
     unsigned count = 0, rank = level(tank);
     for (unsigned i = 0; i < paths->count; ++i)
         if (rank >= builds[paths->next[i]].unlock) open[count++] = paths->next[i];
     int old_max = max_hp(tank);
-    if (count) tank->build = open[(unsigned)(random_unit() * count)];
+    if (count) {
+        unsigned choice = (unsigned)(random_unit() * count);
+        for (unsigned i = 0; i < count; ++i) {
+            unsigned build = open[i];
+            if ((style == RIVAL_RAMMER && is_smasher(build)) ||
+                (style == RIVAL_SNIPER && (build == T_SNIPER || field_of_view(build) <= 0.85f)) ||
+                (style == RIVAL_BRAWLER && (build == T_MACHINE_GUN || build == T_SPRAYER)))
+                choice = i;
+        }
+        if (style != RIVAL_RAMMER || tank->build != T_TANK || rank >= builds[T_SMASHER].unlock)
+            tank->build = open[choice];
+    }
     if (available_points(tank)) {
         static const Stat order[] = {BULLET_DAMAGE, RELOAD, PENETRATION, MAX_HEALTH,
                                      BULLET_SPEED, MOVE_SPEED, REGEN};
         static const Stat ram_order[] = {BODY_DAMAGE, MAX_HEALTH, MOVE_SPEED, REGEN};
         const Stat *list = is_rammer(tank->build) ? ram_order : order;
-        unsigned n = is_rammer(tank->build) ? 4 : 7, best_i = 0;
-        for (unsigned i = 1; i < n; ++i)
-            if (tank->stats[list[i]] < tank->stats[list[best_i]]) best_i = i;
-        if (tank->stats[list[best_i]] < stat_cap(tank->build, list[best_i])) ++tank->stats[list[best_i]];
+        unsigned n = is_rammer(tank->build) ? 4 : 7, best_stat = STAT_COUNT;
+        float best_score = -100;
+        for (unsigned i = 0; i < n; ++i) {
+            Stat stat = list[i];
+            if (tank->stats[stat] >= stat_cap(tank->build, stat)) continue;
+            float score = -(float)tank->stats[stat];
+            if (stat == MOVE_SPEED || stat == MAX_HEALTH) score += 3 * profile->caution;
+            if (stat == BULLET_DAMAGE || stat == RELOAD) score += 3 * profile->attack;
+            if (stat == BULLET_SPEED && style == RIVAL_SNIPER) score += 5;
+            if (stat == BODY_DAMAGE) score += 4;
+            if (score > best_score) { best_stat = stat; best_score = score; }
+        }
+        if (best_stat != STAT_COUNT) ++tank->stats[best_stat];
     }
     tank->hp += max_hp(tank) - old_max;
     if (tank->hp < 1) tank->hp = 1;
 }
 
-static void ram_targets(Tank *tank, unsigned owner);
-
-static void rival_step(unsigned id)
+static void rival_pick_target(unsigned id, const RivalProfile *profile)
 {
     Tank *tank = &tanks[id];
-    if (!tank->hp) {
-        if (++tank->recovery >= 170) spawn_rival(id);
-        return;
-    }
-    rival_grow(id);
     float nearest = 1000000;
-    Point goal = tank->pos;
+    tank->shape_target = tank->rival_target = tank->avoid_target = -1;
     GridQuery query = grid_query(&target_grid, tank->pos.x, tank->pos.y, 250, 250);
     for (int i; (i = grid_next(&query)) >= 0;) {
         if (!targets[i].hp) continue;
         float d = d2(tank->pos, targets[i].pos);
-        if (d < nearest) {
-            nearest = d;
-            goal = targets[i].pos;
-        }
+        if (d < nearest) { nearest = d; tank->shape_target = i; }
     }
     if (nearest >= 250 * 250) {
         for (unsigned i = 0; i < TARGETS; ++i) {
             if (!targets[i].hp) continue;
             float d = d2(tank->pos, targets[i].pos);
-            if (d < nearest) {
-                nearest = d;
-                goal = targets[i].pos;
-            }
+            if (d < nearest) { nearest = d; tank->shape_target = (int)i; }
         }
     }
     bool hard = difficulty == DIFFICULTY_HARD;
     bool easy = difficulty == DIFFICULTY_EASY;
-    float rival_weight = hard ? 0.32f : easy ? 0.95f : 0.45f;
-    float rival_limit = hard ? 22000 : easy ? 9000 : 18000;
-    const Tank *rival = NULL;
+    float range = (hard ? 440 : easy ? 310 : 380) * profile->attack;
+    float rival_weight = (1.25f - profile->attack) * (hard ? 0.75f : easy ? 1.5f : 1.0f);
+    float avoid_range = 170 * profile->caution;
+    float closest_threat = avoid_range * avoid_range;
     for (unsigned i = 0; i < PILOTS; ++i) {
         if (!can_target_tank(i, id)) continue;
-        float d = d2(tank->pos, tanks[i].pos) * rival_weight;
-        if (d < nearest && d < rival_limit) {
-            nearest = d;
-            goal = tanks[i].pos;
-            rival = &tanks[i];
+        float d = d2(tank->pos, tanks[i].pos);
+        if (d < closest_threat && profile->caution >= 0.60f) {
+            closest_threat = d;
+            tank->avoid_target = (int)i;
+        }
+        if (d < range * range && d * rival_weight < nearest) {
+            nearest = d * rival_weight;
+            tank->rival_target = (int)i;
         }
     }
+}
+
+static Point rival_dodge(unsigned id)
+{
+    const Tank *tank = &tanks[id];
+    float earliest = 13;
+    Point dodge = {0, 0};
+    for (unsigned i = 0; i < SHOTS; ++i) {
+        const Shot *shot = &shots[i];
+        if (shot->life <= 0 || shot->owner == id) continue;
+        Point offset = delta(tank->pos, shot->pos);
+        if (d2(offset, (Point){0, 0}) > 135 * 135) continue;
+        Point relative = delta(shot->vel, tank->vel);
+        float speed = d2(relative, (Point){0, 0});
+        if (speed < 1) continue;
+        float time = (offset.x * relative.x + offset.y * relative.y) / speed;
+        if (time <= 0 || time >= earliest) continue;
+        Point miss = delta(offset, scale(relative, time));
+        if (d2(miss, (Point){0, 0}) > 24 * 24) continue;
+        Point side = {-relative.y, relative.x};
+        float sign = miss.x * side.x + miss.y * side.y < 0 ? -1.0f : 1.0f;
+        dodge = scale(side, sign / sqrtf(speed));
+        earliest = time;
+    }
+    return dodge;
+}
+
+static bool rival_step(unsigned id)
+{
+    Tank *tank = &tanks[id];
+    if (!tank->hp) {
+        if (++tank->recovery >= 170) spawn_rival(id);
+        return false;
+    }
+    bool hard = difficulty == DIFFICULTY_HARD, easy = difficulty == DIFFICULTY_EASY;
+    RivalStyle style = rivals[id].style;
+    const RivalProfile *profile = rival_profile(&rivals[id]);
+    if (frames >= tank->next_target) {
+        rival_grow(id);
+        rival_pick_target(id, profile);
+        tank->dodge = profile->caution >= 0.78f && !easy ? rival_dodge(id) : (Point){0, 0};
+        tank->next_target = frames + 5;
+    }
+    const Tank *rival = tank->rival_target >= 0 && can_target_tank((unsigned)tank->rival_target, id)
+                      ? &tanks[tank->rival_target] : NULL;
+    bool has_shape = tank->shape_target >= 0 && targets[tank->shape_target].hp;
+    Point goal = rival ? rival->pos : has_shape ? targets[tank->shape_target].pos : tank->pos;
     Point offset = delta(goal, tank->pos);
     float dist = sqrtf(d2(goal, tank->pos));
     Point wish = {0, 0};
     if (dist > 0.1f) {
         Point shot_direction = offset;
-        if (hard && rival)
-            shot_direction = add(offset, scale(rival->vel, fminf(dist / 6.6f, 24)));
-        tank->aim = atan2f(shot_direction.y, shot_direction.x);
-        if (easy) tank->aim += 0.016f * ((int)((frames / 24 + id * 11) % 29) - 14);
+        if (frames >= tank->maneuver_until) {
+            float sidestep = (hard ? 0.80f : easy ? 0.51f : 0.66f) * (0.55f + profile->caution);
+            tank->strafe = (random_unit() * 2 - 1) * sidestep;
+            tank->aim_error = (random_unit() - 0.5f) * (hard ? 0.16f : easy ? 0.52f : 0.32f) *
+                              (1.5f - profile->focus);
+            tank->maneuver_until = frames + 42 + (unsigned)(random_unit() * 58);
+        }
+        if (frames >= tank->next_lapse) {
+            unsigned wait = (unsigned)((hard ? 310 : easy ? 100 : 180) * (0.45f + profile->focus));
+            tank->next_lapse = frames + wait + (unsigned)(random_unit() * wait);
+            tank->lapse_until = frames + (hard ? 10 : easy ? 27 : 18);
+        }
+        if (rival && profile->focus >= 0.55f && !easy && frames >= tank->lapse_until) {
+            float speed = (field_of_view(tank->build) < 0.9f ? 8.5f : 6.0f) *
+                          1.35f * (1.0f + 0.065f * tank->stats[BULLET_SPEED]);
+            shot_direction = add(offset, scale(rival->vel, fminf(dist / speed, 24)));
+        }
+        tank->aim = atan2f(shot_direction.y, shot_direction.x) + tank->aim_error;
         Point direction = scale(offset, 1 / dist);
-        float approach = dist > 99 ? 0.9f : dist < 63 ? -0.65f : 0;
-        float sidestep = hard ? 0.72f : easy ? 0.25f : 0.5f;
-        float side = id % 2 ? sidestep : -sidestep;
-        if (is_rammer(tank->build)) { approach = 1; side *= 0.3f; }
+        float spacing = rival ? 95.0f * profile->spacing / field_of_view(tank->build) : 77.0f;
+        float approach = dist > spacing + 16 ? 0.9f : dist < spacing - 16 ? -0.65f : 0;
+        float side = rival ? tank->strafe : tank->strafe * 0.25f;
+        if (is_rammer(tank->build) || (rival && style == RIVAL_RAMMER)) { approach = 1; side *= 0.3f; }
         /* Badly hurt tanks back off while still shooting. */
-        else if (!easy && rival && tank->hp * 3 < max_hp(tank)) approach = -1;
+        else if (rival && tank->hp < max_hp(tank) * (0.20f + 0.42f * profile->caution)) approach = -1;
         wish = add(scale(direction, approach), scale((Point){-direction.y, direction.x}, side));
     }
+    if (frames >= tank->lapse_until) {
+        if (tank->avoid_target >= 0 && can_target_tank((unsigned)tank->avoid_target, id) &&
+            (profile->attack <= 0.32f || tank->hp < max_hp(tank) * 0.35f)) {
+            Point away = delta(tank->pos, tanks[tank->avoid_target].pos);
+            float length_sq = d2(away, (Point){0, 0});
+            if (length_sq > 1) wish = scale(away, 1 / sqrtf(length_sq));
+        }
+        if (tank->dodge.x || tank->dodge.y)
+            wish = add(scale(wish, 0.76f), scale(tank->dodge, 0.72f));
+    }
+    float drive_sq = d2(wish, (Point){0, 0});
+    if (drive_sq > 1) wish = scale(wish, 1 / sqrtf(drive_sq));
+    /* Turn away from an edge before recoil or a retreat pins the tank there. */
+    Point ahead = add(tank->pos, scale(add(tank->vel, wish), 28));
+    Point safe = {fmaxf(26, fminf(FIELD_W - 26, ahead.x)),
+                  fmaxf(26, fminf(FIELD_H - 26, ahead.y))};
+    wish = add(wish, scale(delta(safe, ahead), 1.0f / 28));
     drive(tank, wish);
-    ram_targets(tank, id);
     bool in_range = dist < (hard ? 255 : easy ? 170 : 220) / field_of_view(tank->build);
-    launch_shots(tank, id, in_range && (!easy || (frames / 45 + id) % 3));
+    return (rival || has_shape) && in_range && frames >= tank->lapse_until;
 }
 
 static bool already_hit(const Shot *shot, unsigned id)
@@ -629,7 +754,7 @@ static bool already_hit(const Shot *shot, unsigned id)
     return shot->hit[id / 32] & (1u << (id % 32));
 }
 
-static void damage_tank(unsigned id, unsigned owner, int power)
+static bool hurt_tank(unsigned id, int power)
 {
     Tank *hit = &tanks[id];
     hit->hp -= power;
@@ -637,7 +762,21 @@ static void damage_tank(unsigned id, unsigned owner, int power)
     hit->fade = 0;
     if (hit->hp <= 0) {
         hit->hp = 0;
-        tanks[owner].score += 64 + hit->score / 12;
+        if (!id) audio_play(SFX_LOSS);
+        return true;
+    }
+    if (!id && frames >= next_impact_sound) {
+        audio_play(SFX_HIT);
+        next_impact_sound = frames + 6;
+    }
+    return false;
+}
+
+static void damage_tank(unsigned id, unsigned owner, int power)
+{
+    if (hurt_tank(id, power)) {
+        tanks[owner].score += 64 + tanks[id].score / 12;
+        if (!owner) audio_play(SFX_POP);
     }
 }
 
@@ -649,6 +788,10 @@ static void damage_target(unsigned id, unsigned owner, int power)
         target->hp = 0;
         target->delay = 165 + (int)(random_unit() * 150);
         tanks[owner].score += target_score[target->kind];
+        if (!owner && frames >= next_impact_sound) {
+            audio_play(SFX_BREAK);
+            next_impact_sound = frames + 6;
+        }
     }
 }
 
@@ -667,14 +810,17 @@ static float impact_time(Point start, Point travel, float travel_sq, Point cente
     return t <= 1 ? t : 2;
 }
 
-static unsigned first_impact(const Shot *shot)
+typedef struct { Point start, travel; unsigned slot; } TrapPath;
+enum { TRAP_IMPACT = PILOTS + TARGETS, NO_IMPACT };
+
+static unsigned first_impact(const Shot *shot, const TrapPath *traps, unsigned trap_count)
 {
-    unsigned first = PILOTS + TARGETS;
+    unsigned first = NO_IMPACT;
     float earliest = 2;
     Point travel = shot->vel;
     float travel_sq = travel.x * travel.x + travel.y * travel.y;
     for (unsigned id = 0; id < PILOTS; ++id) {
-        if (!can_target_tank(id, shot->owner) || already_hit(shot, id)) continue;
+        if (!can_hit_tank(id, shot->owner) || already_hit(shot, id)) continue;
         float t = impact_time(shot->pos, travel, travel_sq, tanks[id].pos, 11 + shot->radius);
         if (t < earliest) {
             earliest = t;
@@ -694,16 +840,31 @@ static unsigned first_impact(const Shot *shot)
             first = id;
         }
     }
+    if (shot->mode != TRAP && !is_drone(shot->mode)) {
+        for (unsigned i = 0; i < trap_count; ++i) {
+            const TrapPath *path = &traps[i];
+            const Shot *trap = &shots[path->slot];
+            if (trap->mode != TRAP || trap->owner == shot->owner) continue;
+            float r = trap->radius + shot->radius;
+            Point relative = delta(travel, path->travel);
+            Point offset = delta(path->start, shot->pos);
+            if (fabsf(offset.x) > r + fabsf(relative.x) ||
+                fabsf(offset.y) > r + fabsf(relative.y)) continue;
+            float t = impact_time(shot->pos, relative, d2(relative, (Point){0, 0}), path->start, r);
+            if (t <= 1 && t <= earliest) return TRAP_IMPACT;
+        }
+    }
     return first;
 }
 
 static void move_shots(void)
 {
     /* List traps once so each bullet checks only those, not the whole pool. */
-    static uint16_t traps[SHOTS];
+    static TrapPath traps[SHOTS];
     unsigned trap_count = 0;
     for (unsigned i = 0; i < SHOTS; ++i)
-        if (shots[i].life > 0 && shots[i].mode == TRAP) traps[trap_count++] = (uint16_t)i;
+        if (shots[i].life > 0 && shots[i].mode == TRAP)
+            traps[trap_count++] = (TrapPath){shots[i].pos, scale(shots[i].vel, 0.9f), i};
     for (unsigned i = 0; i < SHOTS; ++i) {
         Shot *shot = &shots[i];
         if (shot->life <= 0) continue;
@@ -729,7 +890,7 @@ static void move_shots(void)
                 if (turret_target(shot->pos, shot->owner, &aim) && d2(aim, shot->pos) > 1) {
                     Point to = delta(aim, shot->pos);
                     add_shot((Shot){.pos = shot->pos, .vel = scale(to, 5.0f / sqrtf(d2(aim, shot->pos))),
-                                    .life = 45, .power = shot->power / 2 + 1, .owner = shot->owner, .radius = 3});
+                                    .life = 45, .power = shot->power / 2 + 1, .owner = shot->owner, .radius = 3}, shot);
                 }
             }
         } else if (shot->mode == TRAP) {
@@ -739,14 +900,6 @@ static void move_shots(void)
                 float now = sqrtf(shot->vel.x * shot->vel.x + shot->vel.y * shot->vel.y);
                 if (now > shot->cruise) shot->vel = scale(shot->vel, 0.985f);
             }
-            /* Enemy traps soak up bullets. */
-            for (unsigned j = 0; j < trap_count; ++j) {
-                Shot *wall = &shots[traps[j]];
-                if (wall->life <= 0 || wall->mode != TRAP || wall->owner == shot->owner) continue;
-                float r = wall->radius + shot->radius;
-                if (d2(wall->pos, shot->pos) < r * r) { shot->life = 0; break; }
-            }
-            if (!shot->life) continue;
             /* Missiles fire as they fly: Skimmer spins, Rocketeer thrusts. */
             if (shot->mode >= SKIMMER && ++shot->age % 5 == 0) {
                 float heading = atan2f(shot->vel.y, shot->vel.x);
@@ -754,12 +907,16 @@ static void move_shots(void)
                 for (int side = 0; side < (shot->mode == ROCKET ? 1 : 2); ++side) {
                     float angle = shot->mode == GLIDER && side ? heading - pi * 0.75f : a + side * pi;
                     add_shot((Shot){.pos = shot->pos, .vel = scale(forward(angle), 5.0f), .life = 22,
-                                    .power = shot->power / 4 + 1, .owner = shot->owner, .radius = 3});
+                                    .power = shot->power / 4 + 1, .owner = shot->owner, .radius = 3}, shot);
                 }
                 if (shot->mode != SKIMMER) shot->vel = scale(shot->vel, 1.06f);
             }
         }
-        for (unsigned id; (id = first_impact(shot)) < PILOTS + TARGETS;) {
+        for (unsigned id; (id = first_impact(shot, traps, trap_count)) != NO_IMPACT;) {
+            if (id == TRAP_IMPACT) {
+                shot->life = 0;
+                break;
+            }
             shot->hit[id / 32] |= 1u << (id % 32);
             float push = 0.025f * shot->radius * (shot->mode == TRAP ? 0.3f : 1.0f);
             if (id < PILOTS) tanks[id].vel = add(tanks[id].vel, scale(shot->vel, push * 0.4f));
@@ -773,7 +930,7 @@ static void move_shots(void)
                     Point at = target->pos;
                     damage_target(id - PILOTS, shot->owner, 1000);
                     add_shot((Shot){.pos = at, .life = 1 << 29, .power = shot->power, .owner = shot->owner,
-                                    .mode = DRONE, .pierces = 2, .radius = 5});
+                                    .mode = DRONE, .pierces = 2, .radius = 5}, shot);
                     continue;
                 }
                 damage_target(id - PILOTS, shot->owner, shot->power);
@@ -795,12 +952,18 @@ static void move_shots(void)
     }
 }
 
-/* Bodies bounce off each other and trade contact damage, for every class. */
-static void ram_targets(Tank *tank, unsigned owner)
+static int ram_damage(const Tank *tank)
 {
-    if (!tank->hp) return;
+    return (is_rammer(tank->build) ? 18 : 6) + (tank->build == T_SPIKE ? 8 : 0)
+           + 4 * tank->stats[BODY_DAMAGE];
+}
+
+static void ram_shapes(unsigned owner)
+{
+    Tank *tank = &tanks[owner];
+    if (tank->hp <= 0) return;
     bool rammer = is_rammer(tank->build);
-    int damage = (rammer ? 18 : 6) + (tank->build == T_SPIKE ? 8 : 0) + 4 * tank->stats[BODY_DAMAGE];
+    int damage = ram_damage(tank);
     bool ready = !tank->body_cooldown, struck = false;
     GridQuery query = grid_query(&target_grid, tank->pos.x, tank->pos.y, 34, 34);
     for (int i; (i = grid_next(&query)) >= 0;) {
@@ -815,27 +978,52 @@ static void ram_targets(Tank *tank, unsigned owner)
         if (ready) {
             int taken = 4 + 3 * (int)target->kind;
             damage_target((unsigned)i, owner, damage);
-            tank->hp -= rammer ? taken / 2 : taken;
-            tank->hit_delay = 125;
-            tank->fade = 0;
             struck = true;
-        }
-    }
-    for (unsigned id = 0; id < PILOTS; ++id) {
-        if (id == owner || !tanks[id].hp || (id == 0 && frames < 95)) continue;
-        Point apart = delta(tank->pos, tanks[id].pos);
-        float dist = apart.x * apart.x + apart.y * apart.y;
-        if (dist >= 26 * 26 || dist < 0.01f) continue;
-        Point away = scale(apart, 1 / sqrtf(dist));
-        tank->vel = add(tank->vel, scale(away, 0.3f));
-        tanks[id].vel = delta(tanks[id].vel, scale(away, 0.3f));
-        if (ready) {
-            damage_tank(id, owner, damage);
-            struck = true;
+            if (hurt_tank(owner, rammer ? taken / 2 : taken)) break;
         }
     }
     if (struck) tank->body_cooldown = 10;
-    if (tank->hp < 0) tank->hp = 0;
+}
+
+static void ram_tanks(void)
+{
+    int pending[PILOTS] = {0}, strongest[PILOTS] = {0};
+    unsigned attacker[PILOTS] = {0};
+    bool struck[PILOTS] = {false};
+    unsigned award[PILOTS] = {0};
+    for (unsigned a = 0; a < PILOTS; ++a) {
+        if (!tanks[a].hp) continue;
+        for (unsigned b = a + 1; b < PILOTS; ++b) {
+            if (!tanks[b].hp) continue;
+            Point apart = delta(tanks[a].pos, tanks[b].pos);
+            float dist = d2(apart, (Point){0, 0});
+            if (dist >= 26 * 26) continue;
+            Point push = dist < .01f ? (Point){.6f, 0} : scale(apart, .6f / sqrtf(dist));
+            tanks[a].vel = add(tanks[a].vel, push);
+            tanks[b].vel = delta(tanks[b].vel, push);
+            /* Collect both sides before applying any damage. */
+            unsigned from = a, to = b;
+            for (unsigned side = 0; side < 2; ++side) {
+                if (!tanks[from].body_cooldown && can_hit_tank(to, from)) {
+                    int damage = ram_damage(&tanks[from]);
+                    pending[to] += damage;
+                    struck[from] = true;
+                    if (damage > strongest[to]) {
+                        strongest[to] = damage;
+                        attacker[to] = from;
+                    }
+                }
+                from = b;
+                to = a;
+            }
+        }
+    }
+    for (unsigned id = 0; id < PILOTS; ++id) {
+        if (struck[id]) tanks[id].body_cooldown = 10;
+        if (pending[id] && hurt_tank(id, pending[id]))
+            award[attacker[id]] += 64 + tanks[id].score / 12;
+    }
+    for (unsigned id = 0; id < PILOTS; ++id) tanks[id].score += award[id];
 }
 
 static BuildId option_build(unsigned choice)
@@ -903,10 +1091,14 @@ static void navigate_refit(Input input)
 
 static void allocate_stat(Tank *tank)
 {
-    if (tank->stats[stat_selection] >= stat_cap(tank->build, stat_selection) || !available_points(tank)) return;
+    if (tank->stats[stat_selection] >= stat_cap(tank->build, stat_selection) || !available_points(tank)) {
+        audio_play(SFX_DENIED);
+        return;
+    }
     int old_max = max_hp(tank);
     ++tank->stats[stat_selection];
     tank->hp += max_hp(tank) - old_max;
+    audio_play(SFX_STAT_APPLIED);
 }
 
 static void open_refit(Input input, unsigned count)
@@ -915,6 +1107,7 @@ static void open_refit(Input input, unsigned count)
     selection = refit_column = 0;
     menu_stick_held = fmaxf(fabsf(input.analog_x), fabsf(input.analog_y)) >= 0.32f;
     refitting = true;
+    audio_play(SFX_PANEL);
 }
 
 static void step(Input input)
@@ -926,6 +1119,7 @@ static void step(Input input)
             return;
         }
         unsigned pressed = menu_direction(input);
+        if (pressed & (PSP_CTRL_UP | PSP_CTRL_DOWN)) audio_play(SFX_MENU);
         if (pressed & PSP_CTRL_UP) stat_selection = (stat_selection + STAT_COUNT - 1) % STAT_COUNT;
         else if (pressed & PSP_CTRL_DOWN) stat_selection = (stat_selection + 1) % STAT_COUNT;
         if (input.pressed & PSP_CTRL_CROSS) allocate_stat(player);
@@ -945,6 +1139,7 @@ static void step(Input input)
                     if (shots[i].owner == 0 && is_drone(shots[i].mode)) shots[i].life = 0;
                 player->hp = (int)fmaxf(1, player->hp + max_hp(player) - old_max);
                 shown_refit_options = 0;
+                audio_play(SFX_UPGRADE);
             }
             refitting = false;
         }
@@ -960,18 +1155,22 @@ static void step(Input input)
     }
     if (input.pressed & PSP_CTRL_TRIANGLE) {
         menu_stick_held = fmaxf(fabsf(input.analog_x), fabsf(input.analog_y)) >= 0.32f;
+        audio_play(SFX_PANEL);
         allocating = true;
         return;
     }
     if (paused) return;
+    unsigned previous_level = level(player);
     unsigned count = option_count();
     if (count > shown_refit_options || (count && (input.pressed & PSP_CTRL_SQUARE))) {
         open_refit(input, count);
         return;
     }
+    PERF_PLAY_STEP();
 
     if (input.pressed & PSP_CTRL_LTRIGGER) autofire = !autofire;
     if (input.pressed & PSP_CTRL_RTRIGGER) autospin = !autospin;
+    if (input.pressed & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER)) audio_play(SFX_CONFIRM);
     unsigned arrows = input.held & (PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_LEFT | PSP_CTRL_RIGHT);
     Point aim = {0, 0}, move = {input.analog_x, input.analog_y};
     if (arrows) {
@@ -987,10 +1186,15 @@ static void step(Input input)
     ++frames;
     drive(player, move);
     commanding = autofire || (input.held & PSP_CTRL_CROSS);
-    launch_shots(player, 0, commanding);
-    for (unsigned i = 0; i < PILOTS; ++i) necro_seed(i);
-    ram_targets(player, 0);
-    for (unsigned i = 1; i < PILOTS; ++i) rival_step(i);
+    bool firing[PILOTS] = {commanding};
+    for (unsigned i = 1; i < PILOTS; ++i) firing[i] = rival_step(i);
+    for (unsigned i = 0; i < PILOTS; ++i) ram_shapes(i);
+    ram_tanks();
+    for (unsigned i = 0; i < PILOTS; ++i) {
+        if (!tanks[i].hp) continue;
+        launch_shots(&tanks[i], i, firing[i]);
+        necro_seed(i);
+    }
     for (unsigned i = 0; i < TARGETS; ++i) {
         Target *target = &targets[i];
         if (target->hp) {
@@ -1004,12 +1208,13 @@ static void step(Input input)
         else if (target->delay && --target->delay == 0) spawn_target(target, random_pos());
     }
     move_shots();
+    if (level(player) > previous_level) audio_play(SFX_UPGRADE);
     if (player->score > best) best = player->score;
     Point focus = player->pos;
     if (player->build == T_PREDATOR && (input.held & PSP_CTRL_CIRCLE))
         focus = add(focus, scale(forward(player->aim), 220));
     camera = add(camera, scale(delta(focus, camera), 0.20f));
-    view += (field_of_view(player->build) - view) * 0.08f;
+    view += (camera_scale * field_of_view(player->build) - view) * 0.08f;
     count = option_count();
     if (player->hp && count > shown_refit_options) open_refit(input, count);
 }
@@ -1153,7 +1358,7 @@ static void draw_field(void)
         if (!visible(x, y, 40) || (i && hidden(tank))) continue;
         if (hidden(tank)) { regular(x, y, 5, 4, tank->aim, paper, blue); continue; }
         tank_icon(x, y, tank->aim, tank->build, i ? red : blue);
-        if (i) ui_center(x, y - 23, 1, ink, names[i]);
+        if (i) ui_center(x, y - 23, 1, ink, rivals[i].name);
         bar(x - 13, y + 16, 26, tank->hp, max_hp(tank), blue);
     }
 }
@@ -1169,15 +1374,13 @@ static void draw_hud(void)
     label(16, 29, 1, blue, text);
     bar(9, 43, 157, (int)(progress(player->score) * 100), 100, gold);
     unsigned points = available_points(player);
-    rect(9, 52, 157, 19, UI_CARD);
-    snprintf(text, sizeof(text), "STAT POINTS %u", points);
-    prompt(15, 55, BUTTON_TRIANGLE, points ? gold : white, text);
-    rect(9, 96, 157, 19, UI_CARD);
-    prompt(15, 99, BUTTON_R, autospin ? blue : UI_TEXT, autospin ? "Auto spin on" : "Auto spin off");
-    if (rigs[player->build].count) {
-        rect(9, 75, 157, 19, UI_CARD);
-        prompt(15, 78, BUTTON_L, autofire ? blue : UI_TEXT,
-               autofire ? "Autofire on" : "Autofire off");
+    bool armed = rigs[player->build].count != 0;
+    half_tint_rect(9, 49, armed ? 129 : 70, points ? 29 : 15, UI_CARD);
+    if (armed) prompt(12, 50, BUTTON_L, autofire ? blue : UI_MUTED, "Auto fire");
+    prompt(armed ? 77 : 12, 50, BUTTON_R, autospin ? blue : UI_MUTED, "Auto spin");
+    if (points) {
+        snprintf(text, sizeof(text), "Stats +%u", points);
+        prompt(12, 64, BUTTON_TRIANGLE, gold, text);
     }
 
     int leader[4] = {-1, -1, -1, -1};
@@ -1190,12 +1393,12 @@ static void draw_hud(void)
             break;
         }
     }
-    half_tint_rect(365, 9, 106, 65, UI_CARD);
-    label(374, 16, 1, UI_TEXT, "Arena rank");
+    half_tint_rect(330, 9, 141, 65, UI_CARD);
+    label(338, 16, 1, UI_TEXT, "Arena rank");
     for (int i = 0; i < 4 && leader[i] >= 0; ++i) {
         int id = leader[i];
-        snprintf(text, sizeof(text), "%d %-5s %u", i + 1, names[id], tanks[id].score);
-        label(374, 29 + i * 10, 1, id ? white : blue, text);
+        rival_rank_row(338, 29 + i * 10, 463, i + 1, rivals[id].name, tanks[id].score,
+                       id ? white : blue);
     }
 
     rect(413, 201, 58, 62, UI_CARD);
@@ -1206,10 +1409,10 @@ static void draw_hud(void)
              205 + (int)(tanks[i].pos.y * 53 / FIELD_H), i ? 1 : 2, i ? red : blue);
     }
     if (option_count()) {
-        control_guide(213, (const ControlHint[]){{BUTTON_SQUARE, "Refit ready"}}, 1);
+        gameplay_guide(228, (const ControlHint[]){{BUTTON_SQUARE, "Refit"}}, 1);
     }
     if (frames < 540) {
-        control_guide(247, (const ControlHint[]){
+        gameplay_guide(247, (const ControlHint[]){
             {BUTTON_STICK, "Move"}, {BUTTON_DPAD, "Aim"},
             {BUTTON_CONFIRM, "Fire"}, {BUTTON_START, "Pause"}
         }, 4);
@@ -1220,92 +1423,84 @@ static void draw_refit(void)
 {
     unsigned count = option_count();
     int footer = 49 + (int)((count + 1) / 2) * 51;
-    const Color surface = UI_CARD;
-    const Color card[] = {RGB(124, 191, 210), RGB(170, 205, 142),
-                         RGB(222, 161, 174), RGB(223, 190, 127)};
-    half_tint_rect(0, 0, WIDTH, HEIGHT, UI_CARD);
-    rect(9, 11, 216, footer + 46, UI_BG);
-    label(21, 22, 2, UI_TEXT, "Upgrades");
+    half_tint_rect(0, 0, WIDTH, HEIGHT, UI_BG);
+    ui_panel(12, 13, 210, footer + 44);
+    label(22, 22, 2, UI_TEXT, "Tank upgrades");
     char rank[16];
-    snprintf(rank, sizeof(rank), "LV %u", level(&tanks[0]));
-    label(161, 26, 1, UI_MUTED, rank);
+    snprintf(rank, sizeof(rank), "Level %u", level(&tanks[0]));
+    label(211 - label_width(1, rank), 26, 1, UI_MUTED, rank);
     for (unsigned i = 0; i < count; ++i) {
         int x = 20 + (int)(i % 2) * 100;
         int y = 45 + (int)(i / 2) * 51;
         unsigned build = option_build(i);
         const char *name = builds[build].name;
         ui_card(x, y, 94, 48, i == selection);
-        rect(x + 3, y + 3, 88, 42, card[i % 4]);
-        tank_icon(x + 44, y + 18, -0.27f, build, RGB(49, 166, 182));
-        rect(x + 3, y + 34, 88, 11, surface);
-        ui_center(x + 47, y + 36, 1, UI_TEXT, name);
+        rect(x + 5, y + 3, 84, 30, UI_BG);
+        tank_icon(x + 45, y + 17, -0.27f, build, RGB(107, 188, 187));
+        ui_center(x + 47, y + 36, 1, i == selection ? UI_TEXT : UI_MUTED, name);
     }
-    ui_card(70, footer, 94, 19, selection == count);
-    ui_center(117, footer + 6, 1, UI_TEXT, "Ignore");
-    const char *note = selection == count ? "REFIT LATER" : builds[option_build(selection)].note;
+    ui_card(65, footer, 104, 19, selection == count);
+    ui_center(117, footer + 5, 1, selection == count ? UI_TEXT : UI_MUTED, "Keep current");
+    const char *note = selection == count ? "Refit later with Square" : builds[option_build(selection)].note;
     ui_center(117, footer + 26, 1, UI_MUTED, note);
     button_icon(20, footer + 38, BUTTON_STICK, white);
-    prompt(39, footer + 38, BUTTON_DPAD, white, "PICK");
-    prompt(104, footer + 38, BUTTON_CONFIRM, white, "OK");
-    prompt(151, footer + 38, BUTTON_SQUARE, white, "BACK");
+    prompt(37, footer + 38, BUTTON_DPAD, UI_MUTED, "Choose");
+    prompt(104, footer + 38, BUTTON_CONFIRM, UI_TEXT, "Apply");
+    prompt(157, footer + 38, BUTTON_SQUARE, UI_MUTED, "Close");
 }
 
 static void draw_stats(void)
 {
     static const char *const labels[STAT_COUNT] = {
-        "HEALTH REGEN", "MAX HEALTH", "BODY DAMAGE", "BULLET SPEED",
-        "BULLET PENETRATION", "BULLET DAMAGE", "RELOAD", "MOVEMENT SPEED", "BULLET RANGE"
+        "Health regen", "Max health", "Body damage", "Bullet speed",
+        "Bullet penetration", "Bullet damage", "Reload", "Movement speed", "Bullet range"
     };
     static const char *const details[STAT_COUNT] = {
-        "RECOVER SOONER AND HEAL FASTER", "ADD 8 HP TO THE HULL",
-        "HIT HARDER ON CONTACT", "PROJECTILES TRAVEL FASTER",
-        "PROJECTILES CAN HIT ONE MORE TARGET", "ADD 2 DAMAGE PER PROJECTILE",
-        "SHORTEN TIME BETWEEN SHOTS", "MOVE FASTER", "PROJECTILES TRAVEL 10 PERCENT FARTHER PER POINT"
-    };
-    static const Color accents[STAT_COUNT] = {
-        RGB(255, 169, 108), RGB(240, 104, 199), RGB(185, 142, 247), RGB(99, 152, 255),
-        RGB(255, 218, 82), RGB(248, 111, 114), RGB(158, 227, 85), RGB(69, 222, 227),
-        RGB(191, 218, 255)
+        "Recover sooner and heal faster", "Add 8 HP to the hull",
+        "Hit harder on contact", "Projectiles travel faster",
+        "Projectiles can hit one more target", "Add 2 damage per projectile",
+        "Shorten time between shots", "Move faster", "Projectiles travel 10% farther per point"
     };
     const Tank *player = &tanks[0];
     unsigned points = available_points(player);
-    half_tint_rect(0, 0, WIDTH, HEIGHT, UI_CARD);
-    rect(73, 14, 334, 244, UI_BG);
+    half_tint_rect(0, 0, WIDTH, HEIGHT, UI_BG);
+    ui_panel(73, 14, 334, 244);
     label(87, 24, 2, UI_TEXT, "Stat build");
     char text[24];
-    snprintf(text, sizeof(text), "%u POINTS LEFT", points);
-    label(392 - label_width(1, text), 28, 1, points ? gold : white, text);
+    snprintf(text, sizeof(text), "Points left: %u", points);
+    label(392 - label_width(1, text), 28, 1, points ? UI_ACCENT : UI_MUTED, text);
     for (unsigned i = 0; i < STAT_COUNT; ++i) {
         int y = 48 + (int)i * 18;
         bool active = i == stat_selection;
         ui_card(85, y, 310, 17, active);
-        rect(88, y + 3, 2, 11, accents[i]);
-        label(95, y + 5, 1, white, labels[i]);
+        label(95, y + 4, 1, active ? UI_TEXT : UI_MUTED, labels[i]);
         unsigned cap = stat_cap(player->build, i);
         int pitch = cap > STAT_CAP ? 13 : 19;
         for (unsigned rank = 0; rank < cap; ++rank)
             rect(218 + (int)rank * pitch, y + 4, pitch - 4, 9,
-                 rank < player->stats[i] ? accents[i] : UI_BG);
+                 rank < player->stats[i] ? (active ? UI_ACCENT : UI_BORDER) : UI_BG);
         snprintf(text, sizeof(text), "%u / %u", player->stats[i], cap);
-        label(356, y + 5, 1, active ? accents[i] : white, text);
+        label(356, y + 5, 1, active ? UI_ACCENT : UI_MUTED, text);
     }
-    const char *detail = player->stats[stat_selection] >= stat_cap(player->build, stat_selection) ? "STAT MAXED" : details[stat_selection];
-    label(88, 214, 1, accents[stat_selection], detail);
+    const char *detail = player->stats[stat_selection] >= stat_cap(player->build, stat_selection) ? "Stat maxed" : details[stat_selection];
+    rect(87, 209, 306, 1, UI_BORDER);
+    label(88, 215, 1, UI_MUTED, detail);
     button_icon(88, 234, BUTTON_STICK, white);
-    prompt(106, 234, BUTTON_DPAD, white, "CHOOSE");
-    prompt(199, 234, BUTTON_CONFIRM, white, "ADD POINT");
-    prompt(314, 234, BUTTON_TRIANGLE, white, "CLOSE");
+    prompt(106, 234, BUTTON_DPAD_VERTICAL, UI_MUTED, "Choose");
+    prompt(199, 234, BUTTON_CONFIRM, UI_TEXT, "Add point");
+    prompt(314, 234, BUTTON_TRIANGLE, UI_MUTED, "Close");
 }
 
 static bool run_ended(void) { return !tanks[0].hp; }
 
-static void draw(void)
+static void draw(MenuAction focus)
 {
     if (!allocating && (paused || run_ended())) {
-        ui_game_menu("diep", paused ? "Paused" : "Hull disabled", paused,
-                     paused && tanks[0].hp);
+        ui_game_menu("Diep", paused ? "Paused" : "Hull disabled", paused,
+                     paused && tanks[0].hp, focus);
         return;
     }
+    if (!allocating && !refitting) PERF_PLAY_DRAW();
     draw_field();
     draw_hud();
     if (allocating) {
@@ -1318,4 +1513,4 @@ static void draw(void)
 static bool pause_menu_open(void) { return paused && !allocating && !refitting; }
 
 const Game tank_game = {"diep", "Tank arena", open_field, step, draw,
-                        pause_menu_open, run_ended};
+                        pause_menu_open, run_ended, NULL};

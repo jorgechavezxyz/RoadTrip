@@ -1,6 +1,6 @@
 # Pocket Arcade
 
-Pocket Arcade is a PSP homebrew launcher with three offline games. Use Up and Down to pick slither, agar, or diep. Use Left and Right to choose Easy, Normal, or Hard bots for that game, then press Cross to play. Each game remembers its difficulty for the current session and when you retry.
+Pocket Arcade is a PSP homebrew launcher with three offline games. Use Up and Down to pick slither, agar, or diep. Use Left and Right to set Easy, Normal, or Hard for all three games, then press Cross to play. This setting stays selected when you switch games or retry during the session.
 
 ## Play
 
@@ -8,12 +8,13 @@ Download `PocketArcade-PSP.zip` from [Releases](https://github.com/jorgechavezxy
 
 | PSP input | Action |
 | --- | --- |
-| Cross | Confirm or retry. Hold to boost in slither. Press to split in agar. |
+| Cross | Confirm the highlighted action. Hold to boost in slither. Press to split in agar. |
 | R trigger | Boost in slither |
 | Square | Eject mass in agar |
-| Analog nub or D-pad | Move |
-| Start | Pause or resume during play, or return to the game picker after a run ends |
-| Circle | Return to the game picker from the pause menu, or exit from the game picker |
+| D-pad | Browse menus. Use Up and Down to choose an action when paused or after a run ends. |
+| Analog nub or D-pad | Move during play |
+| Start | Pause or resume during play, or return to the title screen after a run ends |
+| Circle | Return to Title from a skin picker, pause menu, or end screen. Exit from the title screen. |
 
 Normal uses the standard bot behavior. On Easy, snakes focus on sparks, cells forage, and tanks aim less accurately and shoot less often. On Hard, snakes try harder to cut off rivals, cells pursue prey from farther away and split more readily, and tanks lead moving targets.
 
@@ -23,15 +24,17 @@ In the skin carousel, press left or right to browse 66 original skins, or up and
 
 Collect sparks to grow. Boost spends length and leaves sparks behind. Hitting an opponent or the arena wall ends your run and scatters sparks along your trail. You can cross your own trail. The arena ranking updates during play and your best length is tracked for the current session.
 
-The camera pulls back as your snake grows. Reaching 70 and 180 length opens two outer rings with fresh sparks. An unlocked ring stays open for the rest of the run.
+Slither checks the path your head travels each frame against the full body, including the tapered tail. Bots look ahead for walls and moving rivals. On Normal and Hard, they can save boost for valuable sparks or a reachable cut in front of another snake.
+
+The camera pulls back as your snake grows. Reaching 70 and 180 length opens two outer rings with fresh sparks. An unlocked ring stays open for the rest of the run. The length limit is 3,200.
 
 ### agar
 
-Use the D-pad to choose a skin, then press Cross to enter the pool. Your skin stays selected when you retry or return from the launcher during the same session.
+Use L and R to switch between Solid colors, Flags, Historical, and Arcade. Use the D-pad to browse skins and turn pages, then press Cross to enter the pool. Your skin stays selected when you retry or return from the title screen during the same session.
 
-The in-round control guide stays visible as you grow.
+The pool is a 4,200 × 4,200 arena with 17 offline opponents. The minimap shows where your pieces are in the pool, and the in-round control guide stays visible as you grow.
 
-Collect nutrients and absorb smaller rivals while avoiding larger ones. The stick sets a shared target for all your pieces. Press Cross to split a cell with at least 35 mass, or hold Square to eject mass toward the target. You can have up to 16 pieces, and they can rejoin after at least 15 seconds when brought close together. Green blooms are safe for smaller cells. A cell large enough to absorb a bloom bursts into pieces. Feed a bloom to make it launch another. The round ends when all your pieces are eaten.
+Collect nutrients and absorb rivals when your cell is at least 25% heavier and overlaps them far enough. The stick sets a shared target for all your pieces. Press Cross to split a cell with at least 35 mass, or hold Square to eject mass toward the target. You can have up to 16 pieces, and they can rejoin after at least 15 seconds when brought close together. Larger pieces take longer. Green blooms are safe for smaller cells. A cell large enough to absorb a bloom bursts into pieces. Feed a bloom seven pellets to make it launch another when there is room. The round ends when all your pieces are eaten.
 
 agar's arena grid and several rules are based on the MIT-licensed [staghuntrpg/agar reference](https://github.com/staghuntrpg/agar/tree/f9e5318de31e529789bc27697210edc0f876f7da). See `LICENSE-AGAR-REFERENCE`.
 
@@ -54,7 +57,9 @@ cmake --build build
 
 The build produces `build/EBOOT.PBP`. Put it in `PSP/GAME/PocketArcade/`.
 
-To profile, add `-DPERF_HUD=ON` when configuring. A strip along the bottom of the screen then shows the average and worst time, in microseconds, spent on game logic, drawing, and copying each frame to video memory over the last 30 frames. A frame at 60fps has 16,667 microseconds to spare.
+To profile, add `-DPERF_HUD=ON` when configuring. A strip along the bottom of the screen then shows the average and worst time, in microseconds, spent on game logic, drawing, and finishing each frame on the GPU over the last 30 frames. In slither the GPU draws the arena, so DRAW is the CPU recording sprites and GPU is the wait for the GPU to draw them. A frame at 60fps has 16,667 microseconds to spare.
+
+For a log on PSP hardware, build with `tools/timing_build.sh` and run **Pocket Arcade timing**. Play any of the three games, then use **Return to Title** to save `perf.txt`. Each gameplay sample identifies the game and reports missed vblanks. Slither also records its drawing and game logic splits and marks stress and spark burst samples. If the buffer fills, the HUD shows **LOG FULL** and the saved log reports how many frames were dropped.
 
 Each game supplies a `Game` descriptor with its name, description, and callbacks for starting, updating, drawing, and checking whether its pause menu is open. Register the descriptor in `src/main.c` and list the source in `CMakeLists.txt` to add a game to the launcher.
 
@@ -63,3 +68,9 @@ Source code and built-in artwork are available under the MIT license.
 The interface uses [Libre Bodoni](https://github.com/googlefonts/Libre-Bodoni) for headings and [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) for small text. See `LICENSE-LIBRE-BODONI` and `LICENSE-NOTO-SANS`. The PSP build includes pre-rendered glyphs, so it needs no font files at runtime.
 
 To regenerate the tables with Pillow installed, run `python tools/make_ui_fonts.py NotoSans.ttf LibreBodoni.ttf src/ui_font_data.h` with the variable fonts.
+
+### Audio credits
+
+The title screen uses [Game Music Loop 6 by XtremeFreddy](https://pixabay.com/sound-effects/musical-game-music-loop-6-144641/) under the [Pixabay Content License](https://pixabay.com/service/license-summary/). The in-game version is downmixed, trimmed for looping, and encoded for PSP playback. This recording is covered by its own license.
+
+Navigation, stat confirmation, denied actions, panel opening, and card draws use [Kenney Interface Sounds](https://kenney.nl/assets/interface-sounds) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The clips come from `click_001`, `confirmation_001`, `error_001`, `open_001`, and `drop_001`. The other tracks and synthesized cues are original to Pocket Arcade.
