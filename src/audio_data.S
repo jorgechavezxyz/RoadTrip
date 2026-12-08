@@ -15,3 +15,28 @@ audio_clip_\name\()_end:
     clip denied, audio_data/denied.ulaw
     clip open, audio_data/open.ulaw
     clip drop, audio_data/drop.ulaw
+    /* Made by tools/make_sounds.py */
+    clip chess_move, audio_data/chess_move.ulaw
+    clip chess_take, audio_data/chess_take.ulaw
+    clip checker_move, audio_data/checker_move.ulaw
+    clip checker_take, audio_data/checker_take.ulaw
+    clip go_place, audio_data/go_place.ulaw
+    clip go_capture, audio_data/go_capture.ulaw
+    clip reversi_place, audio_data/reversi_place.ulaw
+    clip shogi_move, audio_data/shogi_move.ulaw
+    clip shogi_take, audio_data/shogi_take.ulaw
+    clip xiangqi_move, audio_data/xiangqi_move.ulaw
+    clip xiangqi_take, audio_data/xiangqi_take.ulaw
+    clip lift, audio_data/lift.ulaw
+    clip card_deal, audio_data/card_deal.ulaw
+    clip card_play, audio_data/card_play.ulaw
+    clip card_shuffle, audio_data/card_shuffle.ulaw
+    clip chips, audio_data/chips.ulaw
+    clip call_out, audio_data/call_out.ulaw
+    clip challenge, audio_data/challenge.ulaw
+    clip cascade, audio_data/cascade.ulaw
+    clip slurp, audio_data/slurp.ulaw
+    clip gulp, audio_data/gulp.ulaw
+    clip shot, audio_data/shot.ulaw
+    clip hit, audio_data/hit.ulaw
+    clip shatter, audio_data/shatter.ulaw

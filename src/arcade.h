@@ -25,7 +25,17 @@ typedef struct {
 unsigned menu_dpad_press(Input input);
 
 typedef enum { DIFFICULTY_EASY, DIFFICULTY_NORMAL, DIFFICULTY_HARD, DIFFICULTY_COUNT } Difficulty;
-typedef enum { MENU_PRIMARY, MENU_STATS, MENU_PICKER, MENU_ACTION_COUNT } MenuAction;
+/* In-game menu rows. MENU_RESTART ("New match") only appears after an arena run ends;
+ * MENU_STATS only in the Diep pause menu. */
+typedef enum { MENU_PRIMARY, MENU_STATS, MENU_RESTART, MENU_PICKER, MENU_ACTION_COUNT } MenuAction;
+
+/* Player options from the launcher's Options panel, saved with the settings. */
+typedef struct {
+    bool fast_cards;     /* quicker card animations and bot turns */
+    bool board_warnings; /* check and threatened-piece marks in board games */
+    bool kill_feed;      /* "You ate ..." lines in the arena games */
+} ArcadeOptions;
+extern ArcadeOptions arcade_options;
 
 typedef struct {
     const char *name;
@@ -47,7 +57,7 @@ typedef enum {
     BUTTON_CONFIRM, BUTTON_BACK, BUTTON_START, BUTTON_STICK, BUTTON_DPAD, BUTTON_SQUARE,
     BUTTON_R, BUTTON_TRIANGLE, BUTTON_L, BUTTON_DIRECTION,
     BUTTON_DPAD_LEFT, BUTTON_DPAD_RIGHT, BUTTON_DPAD_UP, BUTTON_DPAD_DOWN,
-    BUTTON_DPAD_HORIZONTAL, BUTTON_DPAD_VERTICAL
+    BUTTON_DPAD_HORIZONTAL, BUTTON_DPAD_VERTICAL, BUTTON_SELECT
 } Button;
 
 typedef struct { Button button; const char *action; } ControlHint;
@@ -58,6 +68,8 @@ void present(void);
 void perf_split_mark(unsigned section);
 void perf_play_mark(unsigned flag);
 const char *coil_perf_phase(void);
+const char *mote_perf_phase(void);
+const char *tank_perf_phase(void);
 #define PERF_SPLIT(section) perf_split_mark(section)
 #define PERF_PLAY_STEP() perf_play_mark(1)
 #define PERF_PLAY_DRAW() perf_play_mark(2)
@@ -94,7 +106,16 @@ static inline DrawVertex draw_vertex(DrawPoint point, Color color)
     uint32_t rgba = 0xff000000u | (b << 3 | b >> 2) << 16 | (g << 2 | g >> 4) << 8 | (r << 3 | r >> 2);
     return (DrawVertex){rgba, point.x, point.y, 0};
 }
-typedef struct { const DrawTriangle *triangles; unsigned count; } DrawTriangleBatch;
+static inline DrawVertex draw_vertex_alpha(DrawPoint point, Color color, float alpha)
+{
+    DrawVertex v = draw_vertex(point, color);
+    unsigned a = alpha <= 0 ? 0 : alpha >= 1 ? 255 : (unsigned)(alpha * 255 + .5f);
+    v.color = (v.color & 0xffffffu) | (uint32_t)a << 24;
+    return v;
+}
+/* blend: 0 draws solid, BATCH_ALPHA blends by vertex alpha, BATCH_ADD adds light. */
+enum { BATCH_SOLID, BATCH_ALPHA, BATCH_ADD };
+typedef struct { const DrawTriangle *triangles; unsigned count; unsigned blend; } DrawTriangleBatch;
 void gpu_triangles(const DrawTriangleBatch *batches, unsigned count);
 typedef struct {
     DrawPoint corners[4];
@@ -109,6 +130,9 @@ void gpu_textured_quads(const void *texture, int width, int height,
 const void *make_disk_image(const Color *texels, int side);
 /* The GPU counterpart of disk_texture(), for images from make_disk_image(). */
 void disk_image(int x, int y, int radius, const void *image, int side);
+/* For this GPU frame only, smooth disks and disk images drawn magnified, so
+ * huge ones keep round edges. Costs GPU time on large sprites: opt in sparingly. */
+void gpu_filter_disks(bool on);
 /* Load a width x height texture (powers of two, each 8 to 512) into video
  * memory for texture_rect(). Texels must be word aligned. Returns NULL on
  * invalid input or when video memory is full. Load each texture once. */
@@ -117,16 +141,34 @@ const void *make_texture(const Color *texels, int width, int height);
  * repeating, with coordinates from (u0, v0) to (u1, v1) in texels. */
 void texture_rect(int x0, int y0, int x1, int y1, const void *texture, int width, int height,
                   float u0, float v0, float u1, float v1);
+/* Load a width x height 8-bit texture (powers of two, 16 aligned) whose
+ * texels index a 256-entry RGBA palette, for scene drawing. Load once. */
+const void *make_indexed_texture(const uint8_t *indices, int width, int height);
+/* 3D scenes, inside a GPU frame. Between gpu_scene_begin() and
+ * gpu_scene_end(), triangles go through the column-major projection and view
+ * matrices. There is no depth buffer: they are painted in call order.
+ * Texture coordinates run from 0 to 1 across the texture. */
+typedef struct { float u, v; uint32_t color; float x, y, z; } SceneVertex;
+/* With a palette, texels come from make_indexed_texture(); without one, from make_texture(). */
+typedef struct { const void *texels; const void *clut; int width, height; } SceneTexture;
+typedef enum { SCENE_OPAQUE, SCENE_BLEND, SCENE_ADD } SceneBlend;
+void gpu_scene_begin(const float projection[16], const float view[16]);
+/* Copies the vertices: they need not outlive the call. */
+void gpu_scene_triangles(SceneTexture texture, SceneBlend blend, const SceneVertex *vertices, unsigned count);
+void gpu_scene_end(void);
 void label(int x, int y, int scale, Color color, const char *text);
 int label_width(int scale, const char *text);
 int button_icon(int x, int y, Button button, Color color);
 void prompt(int x, int y, Button button, Color color, const char *action);
+int button_width(Button button);
 void control_guide(int y, const ControlHint *hints, unsigned count);
 void gameplay_guide(int y, const ControlHint *hints, unsigned count);
 void ui_center(int x, int y, int scale, Color color, const char *text);
+void ui_tabs(int y, int tab_width, const char *const *names, unsigned count, unsigned active);
 void ui_card(int x, int y, int width, int height, bool focused);
 void ui_panel(int x, int y, int width, int height);
 void ui_action(int x, int y, int width, int height, const char *text, Button button, bool focused);
-void ui_game_menu(const char *game, const char *title, bool paused, bool stats, MenuAction focus);
+void ui_game_menu(const char *game, const char *title, const char *detail, bool paused, bool stats,
+                  MenuAction focus);
 
 #endif

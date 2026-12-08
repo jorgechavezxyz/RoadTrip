@@ -22,6 +22,9 @@ const char *const mote_skin_names[MOTE_SKIN_COUNT] = {
     "Norway", "Iran", "Iraq", "Ukraine", "Portugal", "Taiwan", "Russia",
     "Switzerland", "Australia", "Nigeria", "Estonia", "Poland", "Spain", "Sweden",
     "German Empire", "Tsarist Russia", "Qing Dynasty",
+    "Roman Empire", "Sparta", "Ancient Egypt", "Byzantium", "Ottoman Empire", "Royal France",
+    "Great Union", "Betsy Ross", "Prussia", "Austria-Hungary", "Kingdom of Hawaii",
+    "Yugoslavia", "Soviet Union",
     "Mars", "Moon", "Earth", "Cat", "Dog", "Alien", "Clover", "Sunset",
     "Fish Hook", "Gentleman", "Prism"
 };
@@ -135,6 +138,141 @@ static Color union_colors(float x, float y)
     return diagonal <= 3 || other <= 3 ? white : navy;
 }
 
+/* Distance from (x, y) to the segment a-b. */
+static float segment_distance(float x, float y, float ax, float ay, float bx, float by)
+{
+    float dx = bx - ax, dy = by - ay;
+    float t = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy);
+    t = fmaxf(0, fminf(1, t));
+    float px = ax + dx * t - x, py = ay + dy * t - y;
+    return sqrtf(px * px + py * py);
+}
+
+static bool ring(float x, float y, float cx, float cy, float rx, float ry, float width)
+{
+    return oval(x, y, cx, cy, rx, ry) && !oval(x, y, cx, cy, rx - width, ry - width);
+}
+
+/* A fleur-de-lis scaled up around its centre. */
+static bool big_fleur(float x, float y, float cx, float cy, float size)
+{
+    return fleur(cx + (x - cx) / size, cy + (y - cy) / size, cx, cy);
+}
+
+static Color historical(MoteSkin skin, float x, float y)
+{
+    const Color crimson = RGB(156, 22, 36), bronze = RGB(226, 170, 62);
+    switch (skin) {
+    case MOTE_ROME: {
+        /* A laurel wreath of paired leaves, open at the top, around a gold star. */
+        float dx = x - 20, dy = y - 21, d = sqrtf(dx * dx + dy * dy);
+        float angle = atan2f(dy, dx);
+        if (fabsf(angle + 1.5708f) > 0.42f) {
+            if (fabsf(d - 11) < 0.55f) return gold;
+            for (int k = 0; k < 14; ++k) {
+                float a = -1.5708f + 0.5f + k * 0.4f;
+                for (int side = -1; side <= 1; side += 2) {
+                    float r = 11 + side * 1.7f, tilt = a + 1.5708f + side * 0.5f;
+                    float lx = x - (20 + r * cosf(a)), ly = y - (21 + r * sinf(a));
+                    float u = lx * cosf(tilt) + ly * sinf(tilt), v = -lx * sinf(tilt) + ly * cosf(tilt);
+                    if (u * u / 5.3f + v * v / 1.1f <= 1) return gold;
+                }
+            }
+        }
+        if (star(x, y, 20, 21, 5)) return gold;
+        return crimson;
+    }
+    case MOTE_SPARTA:
+        /* The lambda of Lacedaemon on a bronze-rimmed shield. */
+        if (!oval(x, y, 20, 20, 16.5f, 16.5f)) return bronze;
+        if (segment_distance(x, y, 20, 9, 11, 30) < 2.2f ||
+            segment_distance(x, y, 20, 9, 29, 30) < 2.2f) return bronze;
+        return crimson;
+    case MOTE_EGYPT: {
+        /* The eye of Horus in gold on lapis. */
+        const Color lapis = RGB(30, 58, 146);
+        if (ring(x, y, 20, 21, 10, 6.5f, 1.5f) && y < 20.5f) return gold;      /* upper lid */
+        if (ring(x, y, 20, 17, 9, 4, 1.2f) && y > 17.5f) return gold;          /* lower lid */
+        if (oval(x, y, 20, 18, 2.9f, 2.9f)) return gold;                       /* iris */
+        if (ring(x, y, 20, 15, 10.5f, 5, 1.3f) && y < 12.5f) return gold;      /* brow */
+        if (segment_distance(x, y, 16.5f, 21.5f, 15, 31) < 1.1f) return gold;  /* tear */
+        if (segment_distance(x, y, 23.5f, 21, 27.5f, 26.5f) < 1.1f) return gold;
+        if (ring(x, y, 25.6f, 28.6f, 2.6f, 2.6f, 1.1f) && y > 27) return gold; /* curl */
+        return lapis;
+    }
+    case MOTE_BYZANTIUM: {
+        /* The Palaiologan cross with four firesteels, each facing outward. */
+        if (cross(x, y, 20, 1.6f) && fabsf(x - 20) < 15 && fabsf(y - 20) < 15) return gold;
+        float side = x < 20 ? -1 : 1, qx = x < 20 ? 12.5f : 27.5f, qy = y < 20 ? 12.5f : 27.5f;
+        float stem = qx - side * 1.8f;
+        if (fabsf(x - stem) < 0.7f && fabsf(y - qy) < 3.6f) return gold;
+        if ((x - stem) * side >= 0 &&
+            (ring(x, y, stem, qy - 1.75f, 2.6f, 1.85f, 1.0f) ||
+             ring(x, y, stem, qy + 1.75f, 2.6f, 1.85f, 1.0f))) return gold;
+        return red;
+    }
+    case MOTE_OTTOMAN:
+        if (oval(x, y, 16, 20, 9, 9) && !oval(x, y, 18.6f, 20, 7.3f, 7.3f)) return white;
+        if (star(x, y, 25.5f, 20, 3.6f)) return white;
+        return RGB(210, 26, 44);
+    case MOTE_ROYAL_FRANCE:
+        if (big_fleur(x, y, 13, 14, 1.5f) || big_fleur(x, y, 27, 14, 1.5f) ||
+            big_fleur(x, y, 20, 27, 1.5f)) return gold;
+        return RGB(28, 56, 165);
+    case MOTE_GREAT_UNION: {
+        /* The 1606 flag: St Andrew's saltire under St George's cross. */
+        float diagonal = fabsf(x - y), other = fabsf(x + y - 39);
+        if (cross(x, y, 20, 2.5f)) return red;
+        if (cross(x, y, 20, 4.5f)) return white;
+        return diagonal <= 3 || other <= 3 ? white : navy;
+    }
+    case MOTE_BETSY_ROSS:
+        if (x < 19 && y < 20) {
+            /* Thirteen stars in a ring. */
+            for (int i = 0; i < 13; ++i) {
+                float a = i * 0.4833f;
+                if (oval(x, y, 9.5f + 5.6f * cosf(a), 10 + 5.6f * sinf(a), 0.95f, 0.95f)) return white;
+            }
+            return navy;
+        }
+        return (int)(y * (13.0f / 40.0f)) % 2 ? white : red;
+    case MOTE_PRUSSIA: {
+        static const ArtPoint eagle[] = {
+            {20, 8}, {22.5f, 10}, {22, 13.5f}, {31, 10.5f}, {34, 15}, {29, 18.5f}, {25, 19.5f},
+            {25.5f, 26}, {23.5f, 31.5f}, {20, 29}, {16.5f, 31.5f}, {14.5f, 26}, {15, 19.5f},
+            {11, 18.5f}, {6, 15}, {9, 10.5f}, {18, 13.5f}, {17.5f, 10}
+        };
+        if (y < 4 || y > 36) return black;
+        if (silhouette(x, y, eagle, sizeof(eagle) / sizeof(eagle[0])))
+            return oval(x, y, 21, 10.2f, 0.7f, 0.7f) ? gold : black;
+        return white;
+    }
+    case MOTE_AUSTRIA_HUNGARY:
+        /* The merchant ensign: Austria's red-white-red beside Hungary's tricolour. */
+        if (y < 13) return red;
+        if (y < 27) return white;
+        return x < 20 ? red : green;
+    case MOTE_HAWAII:
+        if (x < 20 && y < 20) return union_colors(2 * x, 2 * y);
+        return stripes((float)((int)(y / 5) % 3) * 13, white, red, navy);
+    case MOTE_YUGOSLAVIA:
+        if (star(x, y, 20, 20.5f, 8)) return star(x, y, 20, 20.8f, 6.6f) ? red : gold;
+        return stripes(y, navy, white, red);
+    case MOTE_SOVIET: {
+        /* The gold star above the hammer and sickle, centred for a round cell. */
+        const Color soviet = RGB(204, 0, 0);
+        if (star(x, y, 20, 8.5f, 3.6f)) return gold;
+        float dx = x - 19, dy = y - 22;
+        if (ring(x, y, 19, 22, 7.5f, 7.5f, 1.5f) && !(dx > 0 && dy < 0)) return gold; /* blade */
+        if (segment_distance(x, y, 14, 27.5f, 11, 30.5f) < 1.3f) return gold;      /* grip */
+        if (segment_distance(x, y, 13, 30, 23, 20) < 1.0f) return gold;           /* shaft */
+        if (segment_distance(x, y, 20.5f, 16.5f, 25.5f, 21.5f) < 1.7f) return gold; /* head */
+        return soviet;
+    }
+    default: return white;
+    }
+}
+
 static Color flag(MoteSkin skin, float x, float y)
 {
     switch (skin) {
@@ -214,6 +352,10 @@ static Color flag(MoteSkin skin, float x, float y)
     case MOTE_SWEDEN: return cross(x, y, 15, 2) ? gold : blue;
     case MOTE_GERMAN_EMPIRE: return stripes(y, black, white, red);
     case MOTE_TSARIST_RUSSIA: return stripes(y, black, gold, white);
+    case MOTE_ROME: case MOTE_SPARTA: case MOTE_EGYPT: case MOTE_BYZANTIUM:
+    case MOTE_OTTOMAN: case MOTE_ROYAL_FRANCE: case MOTE_GREAT_UNION: case MOTE_BETSY_ROSS:
+    case MOTE_PRUSSIA: case MOTE_AUSTRIA_HUNGARY: case MOTE_HAWAII: case MOTE_YUGOSLAVIA:
+    case MOTE_SOVIET: return historical(skin, x, y);
     case MOTE_QING:
         if (oval(x, y, 12, 12, 3, 3)) return red;
         if (oval(x, y, 24, 21, 9, 4) && !oval(x, y, 21, 18, 6, 4)) return blue;
@@ -409,4 +551,38 @@ void draw_mote_skin(int x, int y, int r, MoteSkin skin, Color fill, Color rim)
         disk_texture(x, y, r - ring, r < 20 ? thumbs[skin] : tiles[skin], r < 20 ? THUMB : TILE);
     else
         disk(x, y, r - ring, fill);
+}
+
+void draw_mote_skin_gpu(int x, int y, int r, MoteSkin skin, Color fill, Color rim)
+{
+    static const void *images[2][MOTE_SKIN_COUNT];
+    static bool loaded[2][MOTE_SKIN_COUNT];
+    int ring = r >= 28 ? 2 : 1;
+    bool textured = skin != MOTE_SOLID || fill == solid_colors[MOTE_SOLID];
+    if (textured) {
+        fill = base_colors[skin];
+        rim = edges[skin];
+    }
+    disk(x, y, r, rim);
+    if (textured && r >= 5) {
+        /* Small cells use the half-size texture, as the CPU path does, so they do not shimmer. */
+        int fine = r >= 20;
+        /* Video memory is never freed and the card table loads ~670 KB later,
+         * so Agar keeps to a budget: about 19 skins, enough for a match's
+         * bots and several player choices. Later skins fall back to their colour. */
+        enum { BUDGET = 192 * 1024 };
+        static unsigned spent;
+        unsigned bytes = fine ? TILE * TILE * 2 : THUMB * THUMB * 2;
+        if (!loaded[fine][skin] && spent + bytes <= BUDGET) {
+            loaded[fine][skin] = true;
+            images[fine][skin] = fine ? make_disk_image(tiles[skin], TILE)
+                                      : make_disk_image(thumbs[skin], THUMB);
+            if (images[fine][skin]) spent += bytes;
+        }
+        if (images[fine][skin]) {
+            disk_image(x, y, r - ring, images[fine][skin], fine ? TILE : THUMB);
+            return;
+        }
+    }
+    disk(x, y, r - ring, fill);
 }

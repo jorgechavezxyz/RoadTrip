@@ -6,7 +6,7 @@
 #include <string.h>
 
 enum { RATE = 22050, BLOCK = 2048, EFFECT_VOICES = 5, MUSIC_VOICES = 7, QUEUE_LENGTH = 32, MIX_SAMPLES = BLOCK / 2 };
-typedef enum { SINE, BELL, PLUCK, NOISE, DRUM, TIMBER } Wave;
+typedef enum { SINE, BELL, PLUCK, NOISE, DRUM, TIMBER, KOTO, EPIANO, HAT } Wave;
 typedef struct { const uint8_t *start, *end; } Clip;
 
 #define DECLARE_CLIP(name) extern const uint8_t audio_clip_##name[], audio_clip_##name##_end[]
@@ -17,12 +17,60 @@ DECLARE_CLIP(accept);
 DECLARE_CLIP(denied);
 DECLARE_CLIP(open);
 DECLARE_CLIP(drop);
+DECLARE_CLIP(chess_move);
+DECLARE_CLIP(chess_take);
+DECLARE_CLIP(checker_move);
+DECLARE_CLIP(checker_take);
+DECLARE_CLIP(go_place);
+DECLARE_CLIP(go_capture);
+DECLARE_CLIP(reversi_place);
+DECLARE_CLIP(shogi_move);
+DECLARE_CLIP(shogi_take);
+DECLARE_CLIP(xiangqi_move);
+DECLARE_CLIP(xiangqi_take);
+DECLARE_CLIP(lift);
+DECLARE_CLIP(card_deal);
+DECLARE_CLIP(card_play);
+DECLARE_CLIP(card_shuffle);
+DECLARE_CLIP(chips);
+DECLARE_CLIP(call_out);
+DECLARE_CLIP(challenge);
+DECLARE_CLIP(cascade);
+DECLARE_CLIP(slurp);
+DECLARE_CLIP(gulp);
+DECLARE_CLIP(shot);
+DECLARE_CLIP(hit);
+DECLARE_CLIP(shatter);
 static const Clip clips[SFX_COUNT] = {
     [SFX_MENU]         = CLIP(navigate),
     [SFX_STAT_APPLIED] = CLIP(accept),
     [SFX_DENIED]      = CLIP(denied),
     [SFX_PANEL]       = CLIP(open),
     [SFX_CARD_DRAW]   = CLIP(drop),
+    [SFX_PICK_UP]      = CLIP(lift),
+    [SFX_SPARK]        = CLIP(slurp),
+    [SFX_GULP]         = CLIP(gulp),
+    [SFX_SHOT]         = CLIP(shot),
+    [SFX_HIT]          = CLIP(hit),
+    [SFX_BREAK]        = CLIP(shatter),
+    [SFX_CHESS_MOVE]   = CLIP(chess_move),
+    [SFX_CHESS_TAKE]   = CLIP(chess_take),
+    [SFX_CHECKER_MOVE] = CLIP(checker_move),
+    [SFX_CHECKER_TAKE] = CLIP(checker_take),
+    [SFX_GO_PLACE]     = CLIP(go_place),
+    [SFX_GO_CAPTURE]   = CLIP(go_capture),
+    [SFX_REVERSI_PLACE] = CLIP(reversi_place),
+    [SFX_SHOGI_MOVE]   = CLIP(shogi_move),
+    [SFX_SHOGI_TAKE]   = CLIP(shogi_take),
+    [SFX_XIANGQI_MOVE] = CLIP(xiangqi_move),
+    [SFX_XIANGQI_TAKE] = CLIP(xiangqi_take),
+    [SFX_CARD_DEAL]    = CLIP(card_deal),
+    [SFX_CARD_PLAY]    = CLIP(card_play),
+    [SFX_CARD_SHUFFLE] = CLIP(card_shuffle),
+    [SFX_CHIPS]        = CLIP(chips),
+    [SFX_CALL_OUT]     = CLIP(call_out),
+    [SFX_CHALLENGE]    = CLIP(challenge),
+    [SFX_CASCADE]      = CLIP(cascade),
 };
 typedef struct {
     uint16_t frequency, end_frequency, milliseconds, volume;
@@ -48,7 +96,8 @@ static const Sound sounds[SFX_COUNT] = {
     [SFX_WOOD_TAKE] = {305,169,  96,4700, TIMBER, 3},
     [SFX_CHECK]     = {410,525, 225,2600, BELL,   2},
     [SFX_LOSS]      = {302,126, 400,3000, PLUCK,  1},
-    [SFX_DRAW]      = {440,392, 265,2250, SINE,   1}
+    [SFX_DRAW]      = {440,392, 265,2250, SINE,   1},
+    [SFX_NEAR_MISS] = {1150,330, 170,2400, NOISE,  2}  /* a falling whoosh */
 };
 
 typedef struct {
@@ -56,6 +105,8 @@ typedef struct {
     uint8_t root[8], minor_mask, lead[16];
     Wave voice;
     bool beat;
+    bool hat;          /* a light tick on the off-beats */
+    uint8_t lead_hold; /* lead note length in steps; 0 picks 3 or 5 */
 } Song;
 
 /* Original patterns. Lead notes are offsets above the current chord root. */
@@ -70,7 +121,34 @@ static const Song songs[MUSIC_COUNT] = {
     [MUSIC_CHESS]    = {254,{45,41,48,43,45,38,41,40},0x31,
         {19,REST,15,12,REST,17,REST,19,24,REST,22,REST,19,15,REST,12}, BELL,false},
     [MUSIC_CHECKERS] = {211,{48,43,45,41,48,40,41,43},0x24,
-        {12,16,19,REST,24,19,REST,21,16,REST,14,19,REST,16,12,REST}, PLUCK,false}
+        {12,16,19,REST,24,19,REST,21,16,REST,14,19,REST,16,12,REST}, PLUCK,false},
+    /* plucked strings over a five-note scale */
+    [MUSIC_XIANGQI]  = {232,{48,45,43,48,50,45,43,43},0x12,
+        {24,REST,21,19,REST,16,19,REST,21,24,REST,26,24,REST,19,REST}, KOTO,false,false,3},
+    /* slow and spacious, a bell now and then */
+    [MUSIC_GO]       = {330,{50,47,43,45,50,52,43,45},0x22,
+        {12,REST,REST,19,REST,REST,16,REST,REST,14,REST,REST,21,REST,REST,REST}, BELL,false,false,7},
+    /* a darker five-note mode on a plucked zither */
+    [MUSIC_SHOGI]    = {262,{52,52,57,52,48,52,57,59},0xff,
+        {12,13,REST,17,REST,19,20,REST,24,REST,20,19,REST,17,13,REST}, KOTO,false,false,3},
+    /* bouncy, for discs turning over */
+    [MUSIC_REVERSI]  = {168,{48,45,41,43,48,45,50,43},0x42,
+        {12,REST,16,19,REST,16,24,REST,19,REST,21,19,16,REST,14,REST}, BELL,true,true,2},
+    /* quiet keys for a game alone */
+    [MUSIC_SOLITAIRE]= {300,{48,45,41,43,48,40,41,43},0x22,
+        {16,REST,19,REST,23,REST,21,REST,19,REST,16,REST,14,REST,REST,REST}, EPIANO,false,false,4},
+    /* lounge keys and brushed ticks at the card table */
+    [MUSIC_CASINO]   = {196,{45,50,43,48,45,50,40,45},0x93,
+        {15,REST,19,22,REST,19,REST,17,15,REST,12,REST,14,15,REST,REST}, EPIANO,true,true,3},
+    /* a breezy little tune by the water */
+    [MUSIC_FISH]     = {205,{48,53,48,43,48,53,43,48},0x00,
+        {16,19,REST,21,19,REST,16,REST,12,14,16,REST,19,REST,REST,REST}, PLUCK,true,false,2},
+    /* quick and bright for the colour game */
+    [MUSIC_PARTY]    = {150,{48,43,45,41,48,43,41,43},0x04,
+        {24,REST,19,REST,16,19,24,REST,26,REST,24,19,REST,21,19,REST}, BELL,true,true,2},
+    /* sly steps for the bluffing game */
+    [MUSIC_SNEAK]    = {218,{45,45,41,40,45,45,41,40},0xbb,
+        {12,REST,REST,15,REST,12,REST,REST,11,REST,REST,12,REST,15,17,REST}, PLUCK,true,true,2}
 };
 
 typedef struct {
@@ -82,7 +160,7 @@ typedef struct {
     const uint8_t *sample;
 } Voice;
 
-static int16_t sine[256], pluck[256], bell[256], sample_values[256];
+static int16_t sine[256], pluck[256], bell[256], koto[256], epiano[256], sample_values[256];
 static int music_mix[MIX_SAMPLES], effects_mix[MIX_SAMPLES];
 static const uint8_t *title_sample;
 static uint32_t pitch[128], effect_pitch[SFX_COUNT][2];
@@ -90,6 +168,7 @@ static Voice effects[EFFECT_VOICES], music[MUSIC_VOICES];
 static int16_t pcm[2][BLOCK] __attribute__((aligned(64)));
 static volatile unsigned read_event, write_event;
 static volatile uint8_t queue[QUEUE_LENGTH];
+static volatile uint16_t queue_delay[QUEUE_LENGTH];
 static volatile bool ready, playing_music = true, playing_effects = true;
 static volatile MusicTrack requested = MUSIC_MENU;
 static MusicTrack song = MUSIC_COUNT;
@@ -110,6 +189,10 @@ static void initialize_tables(void)
         sine[i] = (int16_t)(sinf(phase) * 250);
         pluck[i] = (int16_t)(175 * sinf(phase) + 49 * sinf(2 * phase) + 23 * sinf(3 * phase));
         bell[i] = (int16_t)(160 * sinf(phase) + 59 * sinf(2 * phase) + 29 * sinf(5 * phase));
+        /* bright plucked string and soft electric keys */
+        koto[i] = (int16_t)(140 * sinf(phase) + 70 * sinf(2 * phase) + 45 * sinf(3 * phase) +
+                            28 * sinf(4 * phase) + 18 * sinf(6 * phase));
+        epiano[i] = (int16_t)(200 * sinf(phase) + 38 * sinf(2 * phase) + 16 * sinf(7 * phase));
         /* Expand G.711 mu-law once, rather than decoding in the audio deadline. */
         unsigned code = i ^ 255;
         int sample = (int)(((code & 15) * 8 + 132) << ((code >> 4) & 7)) - 132;
@@ -144,11 +227,12 @@ static Voice *effect_slot(void)
     return &effects[slot];
 }
 
-static void start_effect(SoundEffect effect)
+static void start_effect(SoundEffect effect, unsigned delay_ms)
 {
     const Clip *clip = &clips[effect];
+    uint32_t wait = delay_ms * RATE / 1000;
     if (clip->start) {
-        *effect_slot() = (Voice){.sample = clip->start,
+        *effect_slot() = (Voice){.sample = clip->start, .delay = wait,
             .remaining = (uint32_t)((uintptr_t)clip->end - (uintptr_t)clip->start)};
         return;
     }
@@ -159,13 +243,15 @@ static void start_effect(SoundEffect effect)
             Voice *voice = effect_slot();
             uint32_t key = pitch[(won ? win : loss)[i]];
             set_voice(voice, key, key, 235 + 43 * i, 2200, won ? BELL : PLUCK, 2, 8);
-            voice->delay = i * (won ? 1450 : 2030);
+            voice->delay = wait + i * (won ? 1450 : 2030);
         }
         return;
     }
     const Sound *s = &sounds[effect];
-    set_voice(effect_slot(), effect_pitch[effect][0], effect_pitch[effect][1],
+    Voice *voice = effect_slot();
+    set_voice(voice, effect_pitch[effect][0], effect_pitch[effect][1],
               s->milliseconds, s->volume, s->wave, s->decay, 3);
+    voice->delay = wait;
 }
 
 static void note(unsigned slot, unsigned key, unsigned ms, int volume, Wave wave, unsigned attack)
@@ -188,7 +274,12 @@ static void play_step(void)
     if (t->lead[tick] != REST) {
         unsigned semitone = t->lead[tick];
         if (semitone == 15 || semitone == 16) semitone = 12 + third;
-        note(4, root + semitone, ms * (t->beat ? 3 : 5), 1360, t->voice, 10);
+        unsigned hold = t->lead_hold ? t->lead_hold : t->beat ? 3 : 5;
+        note(4, root + semitone, ms * hold, t->voice == KOTO ? 1250 : 1360, t->voice, t->voice == KOTO ? 3 : 10);
+    }
+    if (t->hat && (tick & 3) == 2) {
+        uint32_t tick_pitch = frequency_step(7000);
+        set_voice(&music[5], tick_pitch, tick_pitch, 38, tick & 4 ? 420 : 300, HAT, 3, 1);
     }
     if (!t->beat && (tick % 4 == 1)) note(5, root + third + (tick & 4 ? 12 : 0), ms * 4, 650, PLUCK, 15);
     if (t->beat && tick % 4 == 0) {
@@ -206,6 +297,15 @@ static int voice_sample(Voice *voice)
     switch (voice->wave) {
     case PLUCK: sample = pluck[index]; break;
     case BELL: sample = bell[index]; break;
+    case KOTO: sample = koto[index]; break;
+    case EPIANO: sample = epiano[index]; break;
+    case HAT: {
+        noise ^= noise << 13;
+        noise ^= noise >> 17;
+        noise ^= noise << 5;
+        sample = (int)(noise >> 24) - 128;
+        break;
+    }
     case DRUM: case TIMBER: case NOISE: {
         noise ^= noise << 13;
         noise ^= noise >> 17;
@@ -290,8 +390,9 @@ static void mix_block(int16_t *output)
     while (read_event != write_event) {
         unsigned at = read_event;
         SoundEffect effect = queue[at];
+        unsigned delay = queue_delay[at];
         read_event = (at + 1) % QUEUE_LENGTH;
-        if (effects_on) start_effect(effect);
+        if (effects_on) start_effect(effect, delay);
     }
 
     if (music_on || music_gain) render_music();
@@ -363,14 +464,17 @@ void audio_music(MusicTrack track)
     if ((unsigned)track < MUSIC_COUNT) requested = track;
 }
 
-void audio_play(SoundEffect effect)
+void audio_play_after(SoundEffect effect, unsigned milliseconds)
 {
     if (!ready || !playing_effects || (unsigned)effect >= SFX_COUNT) return;
     unsigned at = write_event, next = (at + 1) % QUEUE_LENGTH;
     if (next == read_event) return;
     queue[at] = effect;
+    queue_delay[at] = (uint16_t)(milliseconds > 4000 ? 4000 : milliseconds);
     write_event = next;
 }
+
+void audio_play(SoundEffect effect) { audio_play_after(effect, 0); }
 
 void audio_toggle_music(void) { playing_music = !playing_music; }
 void audio_toggle_effects(void) { playing_effects = !playing_effects; }

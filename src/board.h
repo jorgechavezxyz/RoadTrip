@@ -8,12 +8,16 @@ typedef enum {
     BOARD_TITLE_GO, BOARD_TITLE_SHOGI, BOARD_TITLE_REVERSI, BOARD_TITLE_COUNT
 } BoardTitle;
 
-enum { BOARD_PANEL_X = 396, BOARD_PANEL_W = 78, BOARD_PANEL_TEXT = 403, BOARD_PANEL_INNER = 64 };
+/* A moved piece takes BOARD_HOP_FRAMES to land; its sound waits as long. */
+enum { BOARD_HOP_FRAMES = 15, BOARD_LAND_MS = BOARD_HOP_FRAMES * 1000 / 60 };
+enum { BOARD_PANEL_X = 392, BOARD_PANEL_W = 84, BOARD_PANEL_TEXT = 400, BOARD_PANEL_INNER = 70 };
 
 const char *board_title_name(BoardTitle choice);
 void board_select_game(BoardTitle game, unsigned level, bool two_players);
 void board_panel_header(const char *game, unsigned level);
 void board_panel_detail(int y, Color color, const char *text);
 void board_panel_result(const char *title, const char *detail, MenuAction focus);
+/* Button hints stacked evenly at the foot of the side panel. */
+void board_panel_hints(const ControlHint *hints, unsigned count);
 
 #endif

@@ -17,9 +17,8 @@ enum {
 _Static_assert(MAX_TAIL < TRAIL, "trail must cover the longest snake");
 static const float pi = 3.14159265f;
 static const float gap = 5.0f;
-static const unsigned sector_mass[] = {0, 90, 225};
-static const unsigned sector_food[] = {1800, 2580, FOOD};
-static const float sector_radius[] = {1900, 2360, 2900};
+/* The arena is always full size, with all its food. */
+static const float ARENA_RADIUS = 2900;
 
 typedef struct { float x, y; } Point;
 typedef struct { Point low, high; } BodyBounds;
@@ -32,8 +31,24 @@ typedef struct {
     float last_bot_heading, circling, escape_heading;
     unsigned newest, trail_count, length, body_step, tail, mass, age, boost_ticks;
     unsigned escape_until, risk_start, risk_end;
-    bool alive, boosting, boost_clear;
+    unsigned coil_until; /* encircling `prey` until this age */
+    int prey;
+    float coil_side;
+    bool alive, boosting;
 } Snake;
+/* One tick of control for one snake. Every snake, human or bot, is moved only
+ * through its command, so the simulation is a pure function of the seed and the
+ * stream of commands: the shape lockstep play over a link needs. */
+typedef struct {
+    float aim;
+    bool boost;
+} SnakeCommand;
+/* A recent death: its sparks are worth a detour, as they are for a player. */
+typedef struct {
+    Point pos;
+    unsigned value, until;
+} Feast;
+enum { FEASTS = 8 };
 typedef struct {
     Point pos;
     unsigned value;
@@ -49,6 +64,9 @@ typedef struct {
 enum { GULPS = 96, GULP_FRAMES = 6 };
 
 static Snake snakes[SNAKES];
+static SnakeCommand commands[SNAKES];
+static uint32_t humans = 1; /* snakes steered by people; bots think for the rest */
+static Feast feasts[FEASTS];
 static Rival rivals[SNAKES];
 static uint16_t snake_life[SNAKES];
 static Spark sparks[FOOD];
@@ -59,6 +77,10 @@ static Gulp gulps[GULPS];
 static unsigned gulp_next;
 static uint32_t rng;
 static unsigned ticks, best, last_spark_sound, last_burst_sound;
+/* The player's run: when it began and ended, snakes it brought down, the best
+ * rank it reached and its longest length, for the summary when it ends. */
+static unsigned run_start, run_end, run_kills, run_best_rank, run_peak;
+static unsigned near_miss_wait; /* no whoosh before this tick */
 static bool paused, in_workshop;
 #ifdef PERF_HUD
 static bool stress;
@@ -70,7 +92,7 @@ static Difficulty difficulty = DIFFICULTY_NORMAL;
 static unsigned livery;
 static Point camera;
 static float zoom, arena_radius;
-static unsigned sector, food_count;
+static unsigned food_count;
 static const Color ink = RGB(7, 12, 20);
 static const Color grid = RGB(46, 64, 86);
 static const Color cream = RGB(255, 240, 203);
@@ -156,7 +178,7 @@ static const Skin skins[] = {
 
 enum { SKIN_COUNT = sizeof(skins) / sizeof(skins[0]) };
 static const unsigned collections[] = {0, 12, 30, 42, 54, SKIN_COUNT};
-static const char *const collection_names[] = {"SOLIDS", "FLAG COLORS", "BANDS", "GRADIENTS", "ARCADE"};
+static const char *const collection_names[] = {"Solids", "Flags", "Bands", "Gradients", "Arcade"};
 enum { COLLECTION_COUNT = sizeof(collection_names) / sizeof(collection_names[0]) };
 
 static unsigned workshop_collection(void)
@@ -253,22 +275,6 @@ static void spawn_food(Spark *spark)
                      .hue = (uint8_t)(rng % (MAGENTA + 1))};
 }
 
-static void expand_arena(unsigned mass)
-{
-    if (sector + 1 >= sizeof(sector_mass) / sizeof(sector_mass[0])
-        || mass < sector_mass[sector + 1]) return;
-    float inner = sector_radius[sector];
-    ++sector;
-    float outer = sector_radius[sector] - 15;
-    for (; food_count < sector_food[sector]; ++food_count) {
-        spawn_food(&sparks[food_count]);
-        float angle = random_unit() * 2 * pi;
-        float r = sqrtf(inner * inner + random_unit() * (outer * outer - inner * inner));
-        sparks[food_count].pos = (Point){cosf(angle) * r, sinf(angle) * r};
-        grid_place(&food_grid, food_count, sparks[food_count].pos.x, sparks[food_count].pos.y);
-    }
-}
-
 static float preferred_zoom(unsigned mass)
 {
     float extra = mass > OLD_MAX_MASS ? (mass - OLD_MAX_MASS) / (float)(MAX_MASS - OLD_MAX_MASS) : 0;
@@ -347,13 +353,14 @@ static inline bool overlaps(BodyBounds bounds, BodyBounds path, float reach)
 static void place_snake(Snake *snake, Point head, float heading, unsigned mass)
 {
     snake->alive = true;
-    snake->boosting = snake->boost_clear = false;
+    snake->boosting = false;
     snake->newest = snake->trail_count = snake->age = snake->boost_ticks = 0;
     snake->trail_offset = 0;
     snake->aim = snake->heading = heading;
     snake->last_bot_heading = heading;
     snake->circling = 0;
-    snake->escape_until = snake->risk_end = 0;
+    snake->escape_until = snake->risk_end = snake->coil_until = 0;
+    snake->prey = -1;
     snake->risk_start = 120;
     snake->speed = 1.8f;
     snake->mass = mass;
@@ -368,14 +375,22 @@ static void spawn_snake(int id)
     Snake *snake = &snakes[id];
     Point head = {0, 0};
     float heading = 0;
-    unsigned mass = id ? 12 + (unsigned)(random_unit() * 66) : 12;
+    bool human = humans & (1u << id);
+    unsigned mass = human ? 12 : 12 + (unsigned)(random_unit() * 66);
     unsigned tail_offset = tail_from_mass(mass);
     float dx = gap, dy = 0;
-    if (id) {
+    /* At the start of a match the local player begins in the middle. */
+    if (id || ticks) {
         float wall = arena_radius - 30;
         for (int attempt = 0;; ++attempt) {
             if (attempt == 50) return;
             head = random_position(175);
+            if (!ticks && !human && attempt < 40) {
+                /* the opening bots start within reach of the middle, not
+                 * scattered across the whole arena, so a run starts lively */
+                float angle = random_unit() * 2 * pi, reach = 380 + random_unit() * 1050;
+                head = (Point){cosf(angle) * reach, sinf(angle) * reach};
+            }
             heading = random_unit() * 2 * pi - pi;
             dx = cosf(heading) * gap;
             dy = sinf(heading) * gap;
@@ -385,6 +400,13 @@ static void spawn_snake(int id)
         }
     }
     place_snake(snake, head, heading, mass);
+    commands[id] = (SnakeCommand){heading, false};
+    if (id == 0) {
+        run_start = ticks;
+        run_kills = 0;
+        run_best_rank = SNAKES;
+        run_peak = mass;
+    }
 }
 
 static void drop_food(Point point, unsigned value, unsigned hue);
@@ -402,6 +424,13 @@ static void burst(Snake *snake)
     }
     snake->alive = false;
     ++snake_life[id];
+    if (snake->mass >= 40) {
+        /* Remember where the remains lie; the oldest record gives way. */
+        Feast *slot = &feasts[0];
+        for (unsigned i = 1; i < FEASTS; ++i)
+            if (feasts[i].until < slot->until) slot = &feasts[i];
+        *slot = (Feast){snake->body[snake->length / 3], snake->mass, ticks + 420};
+    }
     unsigned spark_mass = 7 + 3 * (snake->body_step - 1);
     for (unsigned j = 0; j < snake->length; j += 2)
         if (distance_sq(snake->body[j], (Point){0, 0}) < arena_radius * arena_radius)
@@ -413,7 +442,6 @@ static void burst(Snake *snake)
  * out in parallel rows across the screen, spaced so no head touches a body. */
 static void stress_arena(void)
 {
-    arena_radius = sector_radius[sizeof(sector_radius) / sizeof(sector_radius[0]) - 1];
     for (int id = 0; id < SNAKES; ++id) {
         int row = (id + SNAKES / 2) % SNAKES - SNAKES / 2; /* the player gets the middle row */
         Point head = {MAX_TAIL * gap * 0.5f, row * 84.0f};
@@ -427,12 +455,13 @@ static void start(uint32_t seed)
     audio_music(MUSIC_SLITHER);
     rng = seed ? seed : 1;
     rival_roster(rivals, SNAKES, rng);
+    feed_reset();
+    near_miss_wait = 0;
     ticks = last_spark_sound = last_burst_sound = 0;
     camera = (Point){0, 0};
     zoom = preferred_zoom(12);
-    sector = 0;
-    arena_radius = sector_radius[0];
-    food_count = sector_food[0];
+    arena_radius = ARENA_RADIUS;
+    food_count = FOOD;
     paused = false;
 #ifdef PERF_HUD
     stress = false;
@@ -441,6 +470,7 @@ static void start(uint32_t seed)
     burst_frames = 0;
 #endif
     memset(snakes, 0, sizeof(snakes));
+    memset(feasts, 0, sizeof(feasts));
     for (unsigned i = 0; i < GULPS; ++i) gulps[i].age = GULP_FRAMES;
     for (int i = 0; i < SNAKES; ++i) spawn_snake(i);
     for (unsigned i = 0; i < food_count; ++i) spawn_food(&sparks[i]);
@@ -566,11 +596,11 @@ static bool intercept_target(int id, float turn_limit, Point *target)
         const Snake *rival = &snakes[i];
         if (i == id || !rival->alive) continue;
         Point offset = subtract(head, rival->body[0]);
-        if (dot(offset, offset) > 190 * 190) continue;
+        if (dot(offset, offset) > 230 * 230) continue;
         Point forward = {rival->velocity.x / rival->speed, rival->velocity.y / rival->speed};
         float ahead = dot(offset, forward);
         float clearance = snake_radius(bot) + snake_radius(rival) + 8;
-        if (ahead < 12 || ahead > 112 || fabsf(cross(offset, forward)) < clearance) continue;
+        if (ahead < 12 || ahead > 150 || fabsf(cross(offset, forward)) < clearance) continue;
         float lead = ahead + clearance;
         Point cut = {rival->body[0].x + forward.x * lead, rival->body[0].y + forward.y * lead};
         Point path = subtract(cut, head);
@@ -681,6 +711,73 @@ static bool nearby_rival_heading(int id, const RivalProfile *profile, float *hea
     return true;
 }
 
+/* The nearest fresh kill worth a detour, as a player would race to one. */
+static bool feast_target(int id, const RivalProfile *profile, Point *target, float *distance)
+{
+    const Snake *snake = &snakes[id];
+    float reach = 430 + 380 * (1 - profile->caution) + (rivals[id].style == RIVAL_SCAVENGER ? 220 : 0);
+    float best = reach * reach;
+    bool found = false;
+    float wall = arena_radius - 60;
+    for (unsigned i = 0; i < FEASTS; ++i) {
+        const Feast *feast = &feasts[i];
+        if (feast->until <= ticks || feast->value < snake->mass / 3) continue;
+        float d = distance_sq(feast->pos, snake->body[0]);
+        /* Close by, the spark search already sees the remains. */
+        if (d < 120 * 120 || d >= best || dot(feast->pos, feast->pos) >= wall * wall) continue;
+        best = d;
+        *target = feast->pos;
+        found = true;
+    }
+    if (found) *distance = sqrtf(best);
+    return found;
+}
+
+/* A long snake can circle a much smaller one and close the loop on it. The circle
+ * must be wider than the snake can turn and shorter than its body. */
+static float coil_radius(const Snake *snake, const Snake *prey)
+{
+    float turning = snake->speed / snake_turn_limit(snake_scale(snake));
+    float body = snake->tail * gap;
+    float radius = fmaxf(turning * 1.15f, snake_radius(snake) + snake_radius(prey) + 14);
+    return radius * 2 * pi < body * 0.85f ? radius : 0;
+}
+
+static bool coil_heading(int id, const RivalProfile *profile, float *heading)
+{
+    Snake *snake = &snakes[id];
+    if (snake->prey >= 0 && (snake->age >= snake->coil_until || !snakes[snake->prey].alive))
+        snake->prey = -1;
+    if (snake->prey < 0) {
+        if (snake->mass < 220 || profile->attack < 0.35f) return false;
+        float best = 170 * 170;
+        for (int i = 0; i < SNAKES; ++i) {
+            const Snake *other = &snakes[i];
+            if (i == id || !other->alive || other->mass * 3 > snake->mass) continue;
+            float d = distance_sq(other->body[0], snake->body[0]);
+            if (d >= best || !coil_radius(snake, other)) continue;
+            best = d;
+            snake->prey = i;
+        }
+        if (snake->prey < 0) return false;
+        Point offset = subtract(snake->body[0], snakes[snake->prey].body[0]);
+        snake->coil_side = cross(offset, snake->velocity) >= 0 ? 1.0f : -1.0f;
+        snake->coil_until = snake->age + 180 + (unsigned)(profile->focus * 160);
+    }
+    const Snake *prey = &snakes[snake->prey];
+    float radius = coil_radius(snake, prey);
+    Point offset = subtract(snake->body[0], prey->body[0]);
+    float distance = sqrtf(dot(offset, offset));
+    if (!radius || distance > radius * 2.6f) {
+        snake->prey = -1;
+        return false;
+    }
+    /* Follow the tangent, leaning in or out to hold the circle. */
+    float lean = fmaxf(-0.7f, fminf(0.9f, 1.4f * (distance - radius) / radius));
+    *heading = atan2f(offset.y, offset.x) + snake->coil_side * (pi * 0.5f + lean);
+    return true;
+}
+
 static float bot_heading(int id, float turn_limit, bool hard, bool *chase)
 {
     Snake *snake = &snakes[id];
@@ -689,6 +786,8 @@ static float bot_heading(int id, float turn_limit, bool hard, bool *chase)
     float change = turn_delta(snake->heading, snake->last_bot_heading);
     snake->last_bot_heading = snake->heading;
     snake->circling = snake->circling * (difficulty == DIFFICULTY_EASY ? 0.98f : 0.987f) + change;
+    /* Circling is the point while encircling prey, not a loop to break out of. */
+    if (snake->prey >= 0) snake->circling = 0;
     if (snake->age >= snake->escape_until && fabsf(snake->circling) > 2.6f) {
         /* Break a sustained turn and hold an exit course long enough to leave the loop. */
         snake->escape_heading = snake->heading - copysignf(0.55f, snake->circling);
@@ -730,7 +829,12 @@ static float bot_heading(int id, float turn_limit, bool hard, bool *chase)
             target = spark->pos;
             rich_food = spark->dropped && spark->value >= 7 && d > 40 * 40 && d < 135 * 135;
         }
-        float attack_threshold = hard ? 0.52f : difficulty == DIFFICULTY_EASY ? 0.92f : 0.67f;
+        float attack_threshold = hard ? 0.34f : difficulty == DIFFICULTY_EASY ? 0.85f : 0.5f;
+        if (difficulty != DIFFICULTY_EASY) {
+            float coil;
+            if (coil_heading(id, profile, &coil) && route_cost(id, coil, turn_limit, hard, false) == 0)
+                return coil;
+        }
         if (profile->attack >= attack_threshold && snake->mass >= 28) {
             Point cut;
             if (intercept_target(id, turn_limit, &cut)) {
@@ -739,6 +843,15 @@ static float bot_heading(int id, float turn_limit, bool hard, bool *chase)
                     *chase = true;
                     return attack;
                 }
+            }
+        }
+        Point feast;
+        float feast_distance;
+        if (!rich_food && feast_target(id, profile, &feast, &feast_distance)) {
+            float rush = atan2f(feast.y - head.y, feast.x - head.x);
+            if (route_cost(id, rush, turn_limit, hard, false) == 0) {
+                *chase = feast_distance > 200;
+                return rush;
             }
         }
     }
@@ -800,8 +913,36 @@ static void move_snake(Snake *snake, bool boost)
     ++snake->age;
 }
 
+static int crash_killer[SNAKES];
+
+/* The player's head brushing past another snake without touching: a whoosh,
+ * at most every couple of seconds. */
+static void check_near_miss(void)
+{
+    const Snake *me = &snakes[0];
+    if (!me->alive || ticks < near_miss_wait || ticks < 120) return;
+    Point head = me->body[0];
+    float size = snake_radius(me);
+    for (int i = 1; i < SNAKES; ++i) {
+        const Snake *other = &snakes[i];
+        if (!other->alive) continue;
+        float touch = size + snake_radius(other), reach = touch + 12;
+        if (head.x < other->bounds.low.x - reach || head.x > other->bounds.high.x + reach ||
+            head.y < other->bounds.low.y - reach || head.y > other->bounds.high.y + reach) continue;
+        for (unsigned j = 0; j < other->length; ++j) {
+            float d = distance_sq(head, other->body[j]);
+            if (d < reach * reach && d > touch * touch) {
+                audio_play(SFX_NEAR_MISS);
+                near_miss_wait = ticks + 150;
+                return;
+            }
+        }
+    }
+}
+
 static bool crashed(int id)
 {
+    crash_killer[id] = -1;
     const Snake *snake = &snakes[id];
     Point from = snake->prev_head, head = snake->body[0];
     float size = snake_radius(snake);
@@ -817,8 +958,8 @@ static bool crashed(int id)
         /* Relative motion makes a head-on hit symmetric at any speed. */
         if (overlaps(path_bounds(other->prev_head, other->body[0]), path, reach) &&
             hits_link((Point){0, 0}, subtract(from, other->prev_head),
-                      subtract(head, other->body[0]), reach, reach)) return true;
-        if (hits_body(other, from, head, path, size - 1, radius)) return true;
+                      subtract(head, other->body[0]), reach, reach)) { crash_killer[id] = i; return true; }
+        if (hits_body(other, from, head, path, size - 1, radius)) { crash_killer[id] = i; return true; }
     }
     return false;
 }
@@ -853,6 +994,73 @@ static void eat_food(Snake *snake)
     }
 }
 
+/* One tick of the arena from the snakes' commands. Bots fill in their own
+ * commands first; human commands come from the caller. */
+static void simulate(void)
+{
+    PERF_SPLIT(4);
+    unsigned think_interval = difficulty == DIFFICULTY_EASY ? 7 : 4;
+    for (int i = 0; i < SNAKES; ++i) {
+        Snake *bot = &snakes[i];
+        if (humans & (1u << i)) continue;
+        if (!bot->alive) {
+            spawn_snake(i);
+            continue;
+        }
+        if ((ticks + (unsigned)i) % think_interval == 0) {
+            bool hard = difficulty == DIFFICULTY_HARD, chase;
+            float turn_limit = snake_turn_limit(snake_scale(bot));
+            float aim = bot_heading(i, turn_limit, hard, &chase);
+            unsigned reserve = hard ? 24 : 40;
+            commands[i].aim = aim;
+            commands[i].boost = chase && difficulty != DIFFICULTY_EASY && bot->mass >= reserve &&
+                fabsf(turn_delta(aim, bot->heading)) < 0.42f &&
+                route_cost(i, aim, turn_limit, hard, true) == 0;
+        }
+    }
+    for (int i = 0; i < SNAKES; ++i) {
+        Snake *snake = &snakes[i];
+        if (!snake->alive) continue;
+        snake->aim = commands[i].aim;
+        /* Bots keep a reserve of mass rather than boost themselves tiny. */
+        move_snake(snake, commands[i].boost && ((humans & (1u << i)) || snake->mass >= 24));
+    }
+
+    PERF_SPLIT(5);
+    bool hit[SNAKES] = {false};
+    for (int i = 0; i < SNAKES; ++i)
+        if (snakes[i].alive) hit[i] = crashed(i);
+
+    for (int i = 0; i < SNAKES; ++i) {
+        Snake *snake = &snakes[i];
+        if (hit[i]) {
+            if (i && crash_killer[i] == 0 && snakes[0].alive) {
+                ++run_kills;
+                feed_push(RGB(255, 214, 110), "You took out %s", rivals[i].name);
+            } else if (i && crash_killer[i] > 0 && snake->mass >= 150) {
+                /* bot on bot: only the big ones, so the feed stays quiet */
+                feed_push(UI_MUTED, "%s took out %s", rivals[crash_killer[i]].name, rivals[i].name);
+            }
+            if (i == 0) run_end = ticks;
+            burst(snake);
+        }
+    }
+    check_near_miss();
+    if (snakes[0].alive) {
+        unsigned rank = 1;
+        for (int i = 1; i < SNAKES; ++i) rank += snakes[i].alive && snakes[i].mass > snakes[0].mass;
+        if (rank < run_best_rank) run_best_rank = rank;
+        if (snakes[0].mass > run_peak) run_peak = snakes[0].mass;
+    }
+    PERF_SPLIT(6);
+    for (int i = 0; i < SNAKES; ++i)
+        if (snakes[i].alive) eat_food(&snakes[i]);
+    PERF_SPLIT(7);
+    for (unsigned i = 0; i < GULPS; ++i)
+        if (gulps[i].age < GULP_FRAMES) ++gulps[i].age;
+    ++ticks;
+}
+
 static void step(Input input)
 {
     if (input.pressed & PSP_CTRL_START) {
@@ -863,9 +1071,10 @@ static void step(Input input)
     if (in_workshop) {
         if (input.pressed & PSP_CTRL_LEFT) livery = (livery + SKIN_COUNT - 1) % SKIN_COUNT;
         if (input.pressed & PSP_CTRL_RIGHT) livery = (livery + 1) % SKIN_COUNT;
-        if (input.pressed & PSP_CTRL_UP)
+        /* L / R (or up / down) jump between collections. */
+        if (input.pressed & (PSP_CTRL_UP | PSP_CTRL_LTRIGGER))
             livery = collections[(workshop_collection() + COLLECTION_COUNT - 1) % COLLECTION_COUNT];
-        if (input.pressed & PSP_CTRL_DOWN)
+        if (input.pressed & (PSP_CTRL_DOWN | PSP_CTRL_RTRIGGER))
             livery = collections[(workshop_collection() + 1) % COLLECTION_COUNT];
         if (input.pressed & PSP_CTRL_CROSS) {
             start(rng);
@@ -876,8 +1085,19 @@ static void step(Input input)
     }
     Snake *player = &snakes[0];
     if (!player->alive) {
-        if (input.pressed & PSP_CTRL_CROSS) start(rng);
-        return;
+        /* The arena plays on behind the menu: respawn into it, or start over. */
+        if (input.pressed & PSP_CTRL_SQUARE) {
+            start(rng);
+            return;
+        }
+        if (input.pressed & PSP_CTRL_CROSS) {
+            spawn_snake(0);
+            if (player->alive) {
+                camera = player->body[0];
+                zoom = preferred_zoom(player->mass);
+                audio_play(SFX_CONFIRM);
+            }
+        }
     }
 #ifdef PERF_HUD
     if (input.pressed & PSP_CTRL_SELECT) {
@@ -893,50 +1113,15 @@ static void step(Input input)
     }
     if (stress) stress_arena();
 #endif
-    if (input.x || input.y) player->aim = atan2f(input.y, input.x);
-    PERF_SPLIT(4);
-    unsigned think_interval = difficulty == DIFFICULTY_EASY ? 7 : 4;
-    for (int i = 1; i < SNAKES; ++i) {
-        Snake *bot = &snakes[i];
-        if (!bot->alive) {
-            spawn_snake(i);
-            continue;
-        }
-        if ((ticks + (unsigned)i) % think_interval == 0) {
-            bool hard = difficulty == DIFFICULTY_HARD, chase;
-            float turn_limit = snake_turn_limit(snake_scale(bot));
-            bot->aim = bot_heading(i, turn_limit, hard, &chase);
-            unsigned reserve = hard ? 24 : 40;
-            bot->boost_clear = chase && difficulty != DIFFICULTY_EASY && bot->mass >= reserve &&
-                fabsf(turn_delta(bot->aim, bot->heading)) < 0.42f &&
-                route_cost(i, bot->aim, turn_limit, hard, true) == 0;
-        }
+    if (player->alive) {
+        if (input.x || input.y) commands[0].aim = atan2f(input.y, input.x);
+        commands[0].boost = (input.held & (PSP_CTRL_CROSS | PSP_CTRL_RTRIGGER)) != 0;
     }
-    bool was_boosting = player->boosting;
-    move_snake(player, input.held & (PSP_CTRL_CROSS | PSP_CTRL_RTRIGGER));
-    if (!was_boosting && player->boosting) audio_play(SFX_BOOST);
-    for (int i = 1; i < SNAKES; ++i)
-        if (snakes[i].alive)
-            move_snake(&snakes[i], snakes[i].boost_clear && snakes[i].mass >= 24);
-
-    PERF_SPLIT(5);
-    bool hit[SNAKES] = {false};
-    for (int i = 0; i < SNAKES; ++i)
-        if (snakes[i].alive) hit[i] = crashed(i);
-
-    for (int i = 0; i < SNAKES; ++i) {
-        Snake *snake = &snakes[i];
-        if (hit[i]) {
-            burst(snake);
-        }
-    }
-    PERF_SPLIT(6);
-    for (int i = 0; i < SNAKES; ++i)
-        if (snakes[i].alive) eat_food(&snakes[i]);
-    PERF_SPLIT(7);
+    bool was_boosting = player->alive && player->boosting;
+    simulate();
+    if (!was_boosting && player->alive && player->boosting) audio_play(SFX_BOOST);
+    if (!player->alive) return;
     if (player->mass > best) best = player->mass;
-    if (player->alive) expand_arena(player->mass);
-    arena_radius += (sector_radius[sector] - arena_radius) * 0.025f;
     float lead = 20.0f / zoom;
     Point focus = {player->body[0].x + cosf(player->heading) * lead,
                    player->body[0].y + sinf(player->heading) * lead};
@@ -945,10 +1130,7 @@ static void step(Input input)
      * exactly: while the scale creeps every frame, the floor shimmers. */
     float target = roundf(preferred_zoom(player->mass) * 64) / 64;
     zoom += (target - zoom) * 0.04f;
-    for (unsigned i = 0; i < GULPS; ++i)
-        if (gulps[i].age < GULP_FRAMES) ++gulps[i].age;
     if (fabsf(target - zoom) < 0.001f) zoom = target;
-    ++ticks;
 }
 
 static bool on_screen(int x, int y, int margin)
@@ -1213,6 +1395,24 @@ static void draw_snake(int id)
         }
         if (i == last) break;
     }
+    if (snake->boosting && last >= 3) {
+        /* a short glowing wake streaming off the tail, shrinking as it goes */
+        Point tail = snake->body[last], before = snake->body[last - 3];
+        float dx = tail.x - before.x, dy = tail.y - before.y, length = sqrtf(dx * dx + dy * dy);
+        if (length > 0.01f) {
+            dx /= length;
+            dy /= length;
+            Color glow = tint(snake_color(id), ink, 3);
+            float step = world_size * 0.9f;
+            unsigned flicker = (ticks + (unsigned)id) % 2;
+            for (int k = 1; k <= 4; ++k) {
+                int x = screen_x(tail.x + dx * step * (k + 0.4f * flicker));
+                int y = screen_y(tail.y + dy * step * (k + 0.4f * flicker));
+                int r = (int)(size * (1.0f - 0.2f * k)) + 2;
+                if (on_screen(x, y, r)) light_disk(x, y, r, glow);
+            }
+        }
+    }
     for (unsigned i = 0; i < count; ++i) {
         int x = parts[i].x, y = parts[i].y, r = parts[i].r;
         if (on_screen(x, y, r + 2)) disk(x, y + 1, r + 1, edge);
@@ -1230,63 +1430,89 @@ static void draw_snake(int id)
 
 static void workshop_arrow(int x, int y, int direction)
 {
-    disk(x, y, 13, UI_FOCUS);
+    disk(x, y, 11, UI_FOCUS);
     for (int i = -4; i <= 4; ++i)
         rect(x + direction * (3 - (i < 0 ? -i : i)) - 1, y + i, 2, 1, UI_TEXT);
 }
 
+static unsigned skin_coat(const Skin *skin, unsigned index)
+{
+    return skin->hues[index / skin->width % skin->count];
+}
+
 static void draw_workshop(void)
 {
+    static unsigned frame;
+    ++frame;
     unsigned group = workshop_collection();
     unsigned first = collections[group], end = collections[group + 1];
+    const Skin *skin = &skins[livery];
     rect(0, 0, WIDTH, HEIGHT, UI_BG);
-
-    const char *title = skins[livery].name;
-    label(20, 14, 2, UI_TEXT, "Slither skins");
+    label(16, 8, 2, UI_TEXT, "Slither skins");
     char index[24];
-    snprintf(index, sizeof(index), "%u / %u", livery + 1, (unsigned)SKIN_COUNT);
-    label(460 - label_width(1, index), 20, 1, UI_MUTED, index);
-    ui_panel(16, 45, 448, 135);
+    snprintf(index, sizeof(index), "%u of %u", livery - first + 1, end - first);
+    label(464 - label_width(1, index), 13, 1, UI_MUTED, index);
+    ui_tabs(34, 76, collection_names, COLLECTION_COUNT, group);
 
-    for (int i = 47; i >= 0; --i) {
-        int x = 369 - (i * 11) / 2;
-        int y = 123 + (int)(20 * sinf(i * 0.103f));
-        int r = 10 + (47 - i) / 16;
-        disk(x, y + 2, r + 1, ink);
+    /* A live preview: the snake slithers in place across the panel. */
+    ui_panel(16, 64, 448, 110);
+    ui_center(WIDTH / 2, 72, 2, UI_TEXT, skin->name);
+    enum { SEGMENTS = 46 };
+    float phase = frame * 0.085f;
+    int xs[SEGMENTS], ys[SEGMENTS];
+    for (int i = 0; i < SEGMENTS; ++i) {
+        xs[i] = 372 - i * 6;
+        ys[i] = 134 + (int)roundf(15 * sinf(i * 0.19f - phase) * fminf(1, 0.35f + i * 0.05f));
     }
-    for (int i = 47; i >= 0; --i) {
-        int x = 369 - (i * 11) / 2;
-        int y = 123 + (int)(20 * sinf(i * 0.103f));
-        int r = 10 + (47 - i) / 16;
-        unsigned coat = coat_index(0, (unsigned)i);
-        disk_texture(x, y, r, segment_texture[coat][0], SEGMENT_SIZE);
-    }
-    draw_eyes(369, 123, 12, 0.94f, -0.34f);
-    workshop_arrow(77, 136, -1);
-    workshop_arrow(404, 136, 1);
+    for (int i = SEGMENTS - 1; i >= 0; --i)
+        disk(xs[i], ys[i] + 2, 11 - i / 18 + 1, ink);
+    for (int i = SEGMENTS - 1; i >= 0; --i)
+        disk_texture(xs[i], ys[i], 11 - i / 18, segment_texture[skin_coat(skin, (unsigned)i)][0], SEGMENT_SIZE);
+    float dx = (float)(xs[0] - xs[2]), dy = (float)(ys[0] - ys[2]);
+    float length = sqrtf(dx * dx + dy * dy);
+    draw_eyes(xs[0], ys[0], 12, dx / length, dy / length);
+    workshop_arrow(36, 134, -1);
+    workshop_arrow(444, 134, 1);
 
-    ui_center(WIDTH / 2, 60, 2, UI_TEXT, title);
-    label(20, 197, 1, UI_MUTED, collection_names[group]);
-    int dot_x = 448 - (int)(end - first - 1) * 10;
-    for (unsigned i = first; i < end; ++i, dot_x += 10) {
-        Color color = colors[skins[i].hues[skins[i].count / 2]];
-        if (i == livery) disk(dot_x, 201, 5, UI_ACCENT);
-        disk(dot_x, 201, i == livery ? 3 : 2, i == livery ? color : tint(color, ink, 5));
+    /* Every skin in the collection, as swatches; the strip scrolls with the cursor. */
+    enum { VISIBLE = 10, PITCH = 38 };
+    unsigned count = end - first, start = 0, shown = count < VISIBLE ? count : VISIBLE;
+    unsigned cursor = livery - first;
+    if (count > VISIBLE) {
+        start = cursor > VISIBLE / 2 ? cursor - VISIBLE / 2 : 0;
+        if (start + VISIBLE > count) start = count - VISIBLE;
     }
+    int x0 = WIDTH / 2 - (int)(shown * PITCH) / 2;
+    for (unsigned n = 0; n < shown; ++n) {
+        unsigned id = first + start + n;
+        const Skin *chip = &skins[id];
+        int x = x0 + (int)n * PITCH, y = 184;
+        bool active = id == livery;
+        if (active) {
+            rect(x - 2, y - 2, 37, 37, RGB(178, 219, 249));
+        }
+        rect(x, y, 33, 33, active ? UI_FOCUS : UI_CARD);
+        for (int k = 2; k >= 0; --k)
+            disk_texture(x + 9 + k * 8, y + 24 - k * 7, 7,
+                         segment_texture[skin_coat(chip, (unsigned)k * chip->width)][0], SEGMENT_SIZE);
+    }
+    if (start) workshop_arrow(x0 - 18, 200, -1);
+    if (start + shown < count) workshop_arrow(x0 + (int)shown * PITCH + 14, 200, 1);
 
-    control_guide(236, (const ControlHint[]){
-        {BUTTON_DPAD, "Skin / collection"}, {BUTTON_CONFIRM, "Play"},
+    control_guide(246, (const ControlHint[]){
+        {BUTTON_DPAD_HORIZONTAL, "Skin"}, {BUTTON_R, "Collection"}, {BUTTON_CONFIRM, "Play"},
         {BUTTON_BACK, UI_RETURN_TO_TITLE}
-    }, 3);
+    }, 4);
 }
 
 static void draw_ranking(void)
 {
-    enum { LEADERS = 4 };
-    int leaders[LEADERS] = {-1, -1, -1, -1};
-    unsigned rank = 1;
+    enum { LEADERS = 5 };
+    int leaders[LEADERS] = {-1, -1, -1, -1, -1};
+    unsigned rank = 1, alive = 0;
     for (int id = 0; id < SNAKES; ++id) {
         if (!snakes[id].alive) continue;
+        ++alive;
         if (snakes[id].mass > snakes[0].mass) ++rank;
         for (int row = 0; row < LEADERS; ++row) {
             if (leaders[row] >= 0 && snakes[id].mass <= snakes[leaders[row]].mass) continue;
@@ -1295,28 +1521,24 @@ static void draw_ranking(void)
             break;
         }
     }
+    RankEntry rows[LEADERS];
+    unsigned count = 0;
+    for (; count < LEADERS && leaders[count] >= 0; ++count) {
+        int id = leaders[count];
+        rows[count] = (RankEntry){rivals[id].name, snakes[id].mass, snake_color(id), id == 0};
+    }
+    rank_board(WIDTH - RANK_BOARD_W - 8, 8, "Arena rank", rows, count,
+               snakes[0].alive ? rank : 0, snakes[0].mass, snake_color(0));
 
-    char text[32];
-    half_tint_rect(326, 10, 144, 79, UI_CARD);
-    rect(334, 30, 128, 1, UI_BORDER);
-    label(334, 19, 1, UI_TEXT, "Arena rank");
-    for (int row = 0; row < LEADERS && leaders[row] >= 0; ++row) {
-        int id = leaders[row];
-        rival_rank_row(334, 37 + row * 12, 462, row + 1, rivals[id].name,
-                       snakes[id].mass, snake_color(id));
-    }
-    half_tint_rect(10, 10, 150, 54, UI_CARD);
-    snprintf(text, sizeof(text), "LENGTH %u   BEST %u", snakes[0].mass, best);
-    label(17, 18, 1, cream, text);
+    char text[40];
+    hud_panel(8, 8, 150, snakes[0].alive ? 36 : 22);
+    snprintf(text, sizeof(text), "Length %u   Best %u", snakes[0].mass, best);
+    label(16, 14, 1, cream, text);
     if (snakes[0].alive) {
-        snprintf(text, sizeof(text), "RANK %u", rank);
-        label(17, 32, 1, amber, text);
-        if (sector + 1 < sizeof(sector_mass) / sizeof(sector_mass[0]))
-            snprintf(text, sizeof(text), "RING %u / 3  NEXT %u", sector + 1, sector_mass[sector + 1]);
-        else
-            snprintf(text, sizeof(text), "RING 3 / 3");
-        label(17, 47, 1, cream, text);
+        snprintf(text, sizeof(text), "Rank %u of %u", rank, alive);
+        label(16, 28, 1, amber, text);
     }
+    if (snakes[0].alive) feed_draw(8, 50);
 }
 
 static void draw_scene(void)
@@ -1364,10 +1586,14 @@ static bool setup_menu_open(void) { return in_workshop; }
 
 static void draw(MenuAction focus)
 {
+    draw_scene();
     if (paused || run_ended()) {
-        ui_game_menu("Slither", paused ? "Paused" : "Run ended", paused, false, focus);
-    } else {
-        draw_scene();
+        char detail[96];
+        unsigned seconds = (run_end - run_start) / 60;
+        if (paused) detail[0] = 0;
+        else snprintf(detail, sizeof(detail), "Longest %u   Best ever %u\nTime %u:%02u   Kills %u   Top rank %u",
+                      run_peak, best, seconds / 60, seconds % 60, run_kills, run_best_rank);
+        ui_game_menu("Slither", paused ? "Paused" : "Run ended", paused ? NULL : detail, paused, false, focus);
     }
 }
 

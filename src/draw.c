@@ -19,6 +19,7 @@ typedef struct {
 } UiGlyph;
 
 #include "ui_font_data.h"
+#include "ui_icon_data.h"
 
 typedef struct {
     const UiGlyph *glyphs;
@@ -62,6 +63,8 @@ static unsigned gpu_buffer, gpu_used, gpu_drawn;
 static GpuVertex *gpu_vertices;
 /* gpu_pending: a frame has gone to the GPU but is not on screen yet. */
 static bool gpu_open, gpu_pending;
+/* Filter magnified disks this frame (off at the start of every frame). */
+static bool filter_disks;
 
 /* Textures live in video memory after the two frames, in the GPU's swizzled
  * layout, where it reads them several times faster than from main memory. */
@@ -69,11 +72,41 @@ static unsigned vram_used = 2 * FRAME_BYTES;
 static uint32_t texture_scratch[64 * 64] __attribute__((aligned(16)));
 static const void *disk_mask, *glow_mask, *white, *atlas;
 static uint16_t glyph_u[3][95], glyph_v[3][95];
+enum { ICON_ATLAS_W = 256, ICON_ATLAS_H = 128 };
+static const void *icon_atlas;
+static uint16_t icon_u[ICON_COUNT], icon_v[ICON_COUNT];
+
+static unsigned icon_alpha(const UiIconMask *m, unsigned i)
+{
+    const uint8_t *p = ui_icon_coverage + m->offset;
+    return i % 2 ? p[i / 2] & 15 : p[i / 2] >> 4;
+}
+
+/* Shelf-pack the icon masks, white with coverage as alpha. False if they do not fit. */
+static bool build_icon_atlas(uint16_t *texels)
+{
+    int x = 0, y = 0, shelf = 0;
+    memset(texels, 0, ICON_ATLAS_W * ICON_ATLAS_H * sizeof(*texels));
+    for (unsigned id = 0; id < ICON_COUNT; ++id) {
+        const UiIconMask *m = &ui_icon_masks[id];
+        if (x + m->width > ICON_ATLAS_W) { x = 0; y += shelf; shelf = 0; }
+        if (y + m->height > ICON_ATLAS_H) return false;
+        icon_u[id] = (uint16_t)x;
+        icon_v[id] = (uint16_t)y;
+        for (int row = 0; row < m->height; ++row)
+            for (int col = 0; col < m->width; ++col)
+                texels[(y + row) * ICON_ATLAS_W + x + col] =
+                    (uint16_t)(icon_alpha(m, (unsigned)(row * m->width + col)) << 12 | 0x0fff);
+        x += m->width + 1;
+        if (m->height + 1 > shelf) shelf = m->height + 1;
+    }
+    return true;
+}
 
 /* Solid sprites cover what their texture's alpha keeps, blended ones mix by
  * it, and glows add light. */
 typedef enum { MODE_SOLID, MODE_BLEND, MODE_GLOW, MODE_UNSET } GpuMode;
-typedef struct { const void *texels; int psm, width, height; bool smooth; } GpuTexture;
+typedef struct { const void *texels; int psm, width, height; bool smooth; const void *clut; } GpuTexture;
 static GpuTexture gpu_texture;
 static GpuMode gpu_mode;
 
@@ -170,6 +203,7 @@ void draw_init(void)
     /* The frame buffer is free until the first frame: build the atlas there. */
     build_atlas(pixels);
     atlas = upload(pixels, ATLAS_W * 2, ATLAS_H);
+    if (build_icon_atlas(pixels)) icon_atlas = upload(pixels, ICON_ATLAS_W * 2, ICON_ATLAS_H);
 
     sceGuInit();
 #ifdef PERF_HUD
@@ -215,6 +249,14 @@ const void *make_texture(const Color *texels, int width, int height)
     return upload(texels, (unsigned)width * 2, (unsigned)height);
 }
 
+const void *make_indexed_texture(const uint8_t *indices, int width, int height)
+{
+    if (!indices || ((uintptr_t)indices & 15) || width < 16 || width > 512 ||
+        height < 8 || height > 512 || (width & (width - 1)) ||
+        (height & (height - 1))) return NULL;
+    return upload(indices, (unsigned)width, (unsigned)height);
+}
+
 static void gpu_flush(void)
 {
     if (gpu_used == gpu_drawn) return;
@@ -231,14 +273,19 @@ void gpu_begin(void)
     gpu_used = gpu_drawn = 0;
     gpu_texture.texels = 0;
     gpu_mode = MODE_UNSET;
+    filter_disks = false;
     gpu_open = true;
 }
 
 static void gpu_use(GpuTexture texture, GpuMode mode)
 {
-    if (texture.texels != gpu_texture.texels) {
+    if (texture.texels != gpu_texture.texels || texture.smooth != gpu_texture.smooth) {
         gpu_flush();
         gpu_texture = texture;
+        if (texture.clut) {
+            sceGuClutMode(GU_PSM_8888, 0, 0xff, 0);
+            sceGuClutLoad(256 / 8, texture.clut);
+        }
         sceGuTexMode(texture.psm, 0, 0, 1);
         sceGuTexImage(0, texture.width, texture.height, texture.width, texture.texels);
         sceGuTexFilter(texture.smooth ? GU_LINEAR : GU_NEAREST, texture.smooth ? GU_LINEAR : GU_NEAREST);
@@ -278,15 +325,34 @@ static void gpu_sprite(float x0, float y0, float x1, float y1,
 
 void gpu_triangles(const DrawTriangleBatch *batches, unsigned count)
 {
-    if (!gpu_open || !count) return;
-    gpu_use((GpuTexture){white, GU_PSM_4444, WHITE_SIZE, WHITE_SIZE, false}, MODE_SOLID);
+    /* Each batch adds a few commands: stop short of overflowing the list. */
+    if (!gpu_open || !count || sceGuCheckList() > LIST_BYTES - 1024 - 64 * (int)count) return;
+    gpu_use((GpuTexture){white, GU_PSM_4444, WHITE_SIZE, WHITE_SIZE, false, NULL}, MODE_SOLID);
     gpu_flush();
     sceGuDisable(GU_TEXTURE_2D);
     sceGuShadeModel(GU_SMOOTH);
+    unsigned blend = BATCH_SOLID;
     for (unsigned i = 0; i < count; ++i) {
         if (!batches[i].count) continue;
+        if (batches[i].blend != blend) {
+            blend = batches[i].blend;
+            if (blend == BATCH_SOLID) {
+                sceGuDisable(GU_BLEND);
+                sceGuAlphaFunc(GU_GREATER, 0x7f, 0xff);
+            } else {
+                sceGuEnable(GU_BLEND);
+                sceGuAlphaFunc(GU_GREATER, 0, 0xff);
+                sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, blend == BATCH_ADD ? GU_FIX : GU_ONE_MINUS_SRC_ALPHA,
+                               0, 0xffffff);
+            }
+        }
         sceGuDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D,
                        (int)(batches[i].count * 3), 0, batches[i].triangles);
+    }
+    if (blend != BATCH_SOLID) {
+        /* leave the state as gpu_use() set it for solid drawing */
+        sceGuDisable(GU_BLEND);
+        sceGuAlphaFunc(GU_GREATER, 0x7f, 0xff);
     }
     sceGuEnable(GU_TEXTURE_2D);
     sceGuShadeModel(GU_FLAT);
@@ -297,7 +363,7 @@ void gpu_textured_quads(const void *texture, int width, int height,
 {
     if (!gpu_open || !texture || !count || count > (MAX_VERTICES - gpu_used) / 6 ||
         sceGuCheckList() > LIST_BYTES - 1024) return;
-    gpu_use((GpuTexture){texture, GU_PSM_5650, width, height, true}, MODE_SOLID);
+    gpu_use((GpuTexture){texture, GU_PSM_5650, width, height, true, NULL}, MODE_SOLID);
     gpu_flush();
     unsigned first = gpu_used;
     static const uint8_t corners[] = {0, 1, 2, 0, 2, 3};
@@ -316,6 +382,54 @@ void gpu_textured_quads(const void *texture, int width, int height,
     gpu_drawn = gpu_used;
 }
 
+static ScePspFMatrix4 scene_matrix(const float m[16])
+{
+    ScePspFMatrix4 out;
+    memcpy(&out, m, sizeof(out));
+    return out;
+}
+
+void gpu_scene_begin(const float projection[16], const float view[16])
+{
+    if (!gpu_open) return;
+    gpu_flush();
+    ScePspFMatrix4 p = scene_matrix(projection), v = scene_matrix(view);
+    static const float identity[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    ScePspFMatrix4 m = scene_matrix(identity);
+    sceGuSetMatrix(GU_PROJECTION, &p);
+    sceGuSetMatrix(GU_VIEW, &v);
+    sceGuSetMatrix(GU_MODEL, &m);
+    sceGuDepthRange(65535, 0);
+    sceGuTexScale(1.0f, 1.0f);
+    sceGuTexOffset(0.0f, 0.0f);
+    sceGuEnable(GU_CLIP_PLANES);
+    sceGuShadeModel(GU_SMOOTH);
+}
+
+void gpu_scene_triangles(SceneTexture texture, SceneBlend blend, const SceneVertex *vertices, unsigned count)
+{
+    if (!gpu_open || !texture.texels || !count || count > MAX_VERTICES - gpu_used ||
+        sceGuCheckList() > LIST_BYTES - 1024) return;
+    gpu_use((GpuTexture){texture.texels, texture.clut ? GU_PSM_T8 : GU_PSM_5650, texture.width,
+                         texture.height, true, texture.clut},
+            blend == SCENE_ADD ? MODE_GLOW : blend == SCENE_BLEND ? MODE_BLEND : MODE_SOLID);
+    gpu_flush();
+    _Static_assert(sizeof(SceneVertex) == sizeof(GpuVertex), "scene vertices match the pool");
+    memcpy(&gpu_vertices[gpu_used], vertices, count * sizeof(*vertices));
+    sceGuDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D,
+                   (int)count, 0, &gpu_vertices[gpu_used]);
+    gpu_used += count;
+    gpu_drawn = gpu_used;
+}
+
+void gpu_scene_end(void)
+{
+    if (!gpu_open) return;
+    gpu_flush();
+    sceGuShadeModel(GU_FLAT);
+    sceGuDisable(GU_CLIP_PLANES);
+}
+
 /* Cover the pixels of a disk of the given radius centred on pixel (x, y) with
  * the current texture, whose inscribed circle lands on a radius of reach. */
 static void gpu_disk_sprite(int x, int y, int radius, float reach, int side, uint32_t color)
@@ -325,10 +439,12 @@ static void gpu_disk_sprite(int x, int y, int radius, float reach, int side, uin
                side * 0.5f - half, side * 0.5f - half, side * 0.5f + half, side * 0.5f + half, color);
 }
 
+void gpu_filter_disks(bool on) { filter_disks = on; }
+
 void disk_image(int x, int y, int radius, const void *image, int side)
 {
     if (!gpu_open || !image || radius < 1) return;
-    gpu_use((GpuTexture){image, GU_PSM_5551, side, side, false}, MODE_SOLID);
+    gpu_use((GpuTexture){image, GU_PSM_5551, side, side, filter_disks && radius > side * 5 / 8, NULL}, MODE_SOLID);
     gpu_disk_sprite(x, y, radius, radius + 0.3f, side, 0xffffffffu);
 }
 
@@ -336,7 +452,7 @@ void texture_rect(int x0, int y0, int x1, int y1, const void *texture, int width
                   float u0, float v0, float u1, float v1)
 {
     if (!gpu_open || !texture) return;
-    gpu_use((GpuTexture){texture, GU_PSM_5650, width, height, false}, MODE_SOLID);
+    gpu_use((GpuTexture){texture, GU_PSM_5650, width, height, false, NULL}, MODE_SOLID);
     gpu_sprite(x0, y0, x1, y1, u0, v0, u1, v1, 0xffffffffu);
 }
 
@@ -428,7 +544,7 @@ static void span(int x0, int x1, int y, Color color)
 void rect(int x, int y, int w, int h, Color color)
 {
     if (gpu_open) {
-        gpu_use((GpuTexture){white, GU_PSM_4444, WHITE_SIZE, WHITE_SIZE, false}, MODE_SOLID);
+        gpu_use((GpuTexture){white, GU_PSM_4444, WHITE_SIZE, WHITE_SIZE, false, NULL}, MODE_SOLID);
         gpu_sprite(x, y, x + w, y + h, 0, 0, 1, 1, gpu_color(color));
         return;
     }
@@ -456,7 +572,7 @@ static Color half_tint(Color pixel, Color half)
 void half_tint_rect(int x, int y, int w, int h, Color color)
 {
     if (gpu_open) {
-        gpu_use((GpuTexture){white, GU_PSM_4444, WHITE_SIZE, WHITE_SIZE, false}, MODE_BLEND);
+        gpu_use((GpuTexture){white, GU_PSM_4444, WHITE_SIZE, WHITE_SIZE, false, NULL}, MODE_BLEND);
         gpu_sprite(x, y, x + w, y + h, 0, 0, 1, 1, (gpu_color(color) & 0xffffff) | 0x80000000u);
         return;
     }
@@ -485,7 +601,9 @@ void disk(int x, int y, int radius, Color color)
 {
     if (gpu_open) {
         if (radius < 0) return;
-        gpu_use((GpuTexture){disk_mask, GU_PSM_5551, MASK_SIZE, MASK_SIZE, false}, MODE_SOLID);
+        /* Magnified, nearest sampling shows stair steps. Filtered,
+         * the mask's alpha ramps across the edge and the alpha test cuts a smooth circle. */
+        gpu_use((GpuTexture){disk_mask, GU_PSM_5551, MASK_SIZE, MASK_SIZE, filter_disks && radius > MASK_SIZE * 5 / 8, NULL}, MODE_SOLID);
         gpu_disk_sprite(x, y, radius, radius + 0.3f, MASK_SIZE, gpu_color(color));
         return;
     }
@@ -527,7 +645,7 @@ void light_disk(int x, int y, int radius, Color light)
 {
     if (gpu_open) {
         if (radius < 1) return;
-        gpu_use((GpuTexture){glow_mask, GU_PSM_8888, GLOW_SIZE, GLOW_SIZE, true}, MODE_GLOW);
+        gpu_use((GpuTexture){glow_mask, GU_PSM_8888, GLOW_SIZE, GLOW_SIZE, true, NULL}, MODE_GLOW);
         gpu_disk_sprite(x, y, radius, (float)radius, GLOW_SIZE, gpu_color(light));
         return;
     }
@@ -588,7 +706,7 @@ void label(int x, int y, int scale, Color color, const char *text)
     if (gpu_open) {
         int f = scale <= 1 ? 0 : scale == 2 ? 1 : 2;
         uint32_t tint = gpu_color(color);
-        gpu_use((GpuTexture){atlas, GU_PSM_4444, ATLAS_W, ATLAS_H, false}, MODE_BLEND);
+        gpu_use((GpuTexture){atlas, GU_PSM_4444, ATLAS_W, ATLAS_H, false, NULL}, MODE_BLEND);
         for (; *text; ++text) {
             unsigned g = glyph_index((unsigned char)*text);
             const UiGlyph *glyph = &font.glyphs[g];
@@ -628,64 +746,119 @@ void outline(int x, int y, int w, int h, Color color)
     rect(x + w - 1, y + 1, 1, h - 2, color);
 }
 
-static int button_width(Button button)
+/* ---- Button prompt icons ----
+ * Each icon is a stack of antialiased masks from ui_icon_data.h (made by
+ * tools/make_ui_icons.swift), tinted here: a dark disc with a rim and a
+ * coloured symbol for the face buttons, and likewise for the rest. */
+
+#define ICON(large, name) ((large) ? ICON_L_##name : ICON_S_##name)
+
+static const Color icon_rim = RGB(104, 114, 130), icon_fill = RGB(32, 37, 46), icon_ink = RGB(232, 236, 242);
+
+static void icon_layer(int x, int y, unsigned id, Color color)
 {
-    if (button == BUTTON_START) return 35;
-    if (button == BUTTON_DIRECTION) return 29;
-    return 13;
+    const UiIconMask *m = &ui_icon_masks[id];
+    if (gpu_open) {
+        if (!icon_atlas) return;
+        gpu_use((GpuTexture){icon_atlas, GU_PSM_4444, ICON_ATLAS_W, ICON_ATLAS_H, false, NULL}, MODE_BLEND);
+        gpu_sprite(x, y, x + m->width, y + m->height, icon_u[id], icon_v[id],
+                   icon_u[id] + m->width, icon_v[id] + m->height, gpu_color(color));
+        return;
+    }
+    for (int row = 0; row < m->height; ++row) {
+        int py = y + row;
+        if (py < 0 || py >= HEIGHT) continue;
+        Color *dest = pixels + py * STRIDE;
+        for (int col = 0; col < m->width; ++col) {
+            int px = x + col;
+            if (px < 0 || px >= WIDTH) continue;
+            unsigned alpha = icon_alpha(m, (unsigned)(row * m->width + col));
+            if (alpha == 15) dest[px] = color;
+            else if (alpha) dest[px] = blend_glyph(color, dest[px], alpha);
+        }
+    }
 }
 
-static void button_symbol(int x, int y, Button button, Color color, int scale)
+static int button_width_sized(Button button, bool large)
 {
-    static const uint16_t shapes[][11] = {
-        [BUTTON_CONFIRM] = {0,0,0x303,0x186,0x0cc,0x078,0x078,0x0cc,0x186,0x303,0},
-        [BUTTON_BACK] = {0,0,0x0f8,0x18c,0x306,0x202,0x202,0x306,0x18c,0x0f8,0},
-        [BUTTON_STICK] = {0,0x0f8,0x104,0x202,0x272,0x2fa,0x2fa,0x272,0x202,0x104,0x0f8},
-        [BUTTON_DPAD] = {0x0f8,0x088,0x088,0x38e,0x202,0x202,0x202,0x38e,0x088,0x088,0x0f8},
-        [BUTTON_SQUARE] = {0,0x1fc,0x104,0x104,0x104,0x104,0x104,0x104,0x104,0x1fc,0},
-        [BUTTON_TRIANGLE] = {0,0x020,0x020,0x050,0x050,0x088,0x088,0x104,0x104,0x3fe,0}
+    if (button == BUTTON_START) return ui_icon_masks[ICON_S_PILL_RIM].width;
+    if (button == BUTTON_SELECT) return label_width(1, "SELECT") + 4;
+    if (button == BUTTON_R || button == BUTTON_L) return ui_icon_masks[ICON(large, SHOULDER_RIM)].width;
+    int side = ui_icon_masks[ICON(large, FACE_RIM)].width;
+    if (button == BUTTON_DIRECTION) return side * 2 + 3;
+    return side;
+}
+
+int button_width(Button button) { return button_width_sized(button, false); }
+
+/* Draw a button at (x, y), top left; returns its width. */
+static int draw_button(int x, int y, Button button, bool large)
+{
+    static const Color symbols[] = {
+        [BUTTON_CONFIRM] = RGB(126, 180, 255), [BUTTON_BACK] = RGB(255, 112, 128),
+        [BUTTON_SQUARE] = RGB(240, 152, 214), [BUTTON_TRIANGLE] = RGB(102, 224, 166),
     };
-
-    unsigned arms = 0;
-    if (button >= BUTTON_DPAD_LEFT) {
-        static const unsigned directions[] = {1, 2, 4, 8, 3, 12};
-        arms = directions[button - BUTTON_DPAD_LEFT];
-        button = BUTTON_DPAD;
+    switch (button) {
+    case BUTTON_CONFIRM: case BUTTON_BACK: case BUTTON_SQUARE: case BUTTON_TRIANGLE: {
+        unsigned symbol = button == BUTTON_CONFIRM ? ICON(large, CROSS) : button == BUTTON_BACK ? ICON(large, CIRCLE) :
+                          button == BUTTON_SQUARE ? ICON(large, SQUARE) : ICON(large, TRIANGLE);
+        icon_layer(x, y, ICON(large, FACE_RIM), icon_rim);
+        icon_layer(x, y, ICON(large, FACE_FILL), icon_fill);
+        icon_layer(x, y, symbol, symbols[button]);
+        break;
     }
-    if (button == BUTTON_DPAD) {
-        Color highlight = RGB(112,174,255);
-        if (arms & 1) rect(x + scale, y + 4 * scale, 3 * scale, 3 * scale, highlight);
-        if (arms & 2) rect(x + 7 * scale, y + 4 * scale, 3 * scale, 3 * scale, highlight);
-        if (arms & 4) rect(x + 4 * scale, y + scale, 3 * scale, 3 * scale, highlight);
-        if (arms & 8) rect(x + 4 * scale, y + 7 * scale, 3 * scale, 3 * scale, highlight);
+    case BUTTON_START: {
+        int w = ui_icon_masks[ICON_S_PILL_RIM].width, h = ui_icon_masks[ICON_S_PILL_RIM].height;
+        if (large) y += (ui_icon_masks[ICON_L_FACE_RIM].height - h) / 2;
+        icon_layer(x, y, ICON_S_PILL_RIM, icon_rim);
+        icon_layer(x, y, ICON_S_PILL_FILL, icon_fill);
+        label(x + (w - label_width(1, "START")) / 2, y + 3, 1, icon_ink, "START");
+        return w;
     }
-
-    if (button == BUTTON_CONFIRM) color = RGB(112, 174, 255);
-    if (button == BUTTON_BACK) color = RGB(255, 102, 122);
-    if (button == BUTTON_SQUARE) color = RGB(243, 146, 218);
-    if (button == BUTTON_TRIANGLE) color = RGB(105, 231, 161);
-
-    for (int row = 0; row < 11; ++row)
-        for (int col = 0; col < 11; ++col)
-            if (shapes[button][row] & (1 << (10 - col)))
-                rect(x + col * scale, y + row * scale, scale, scale, color);
+    case BUTTON_SELECT: {
+        /* a pill like START's, drawn to fit the longer word */
+        int w = label_width(1, "SELECT") + 4, h = ui_icon_masks[ICON_S_PILL_RIM].height;
+        if (large) y += (ui_icon_masks[ICON_L_FACE_RIM].height - h) / 2;
+        rect(x + 2, y, w - 4, h, icon_rim);
+        rect(x, y + 2, w, h - 4, icon_rim);
+        rect(x + 1, y + 1, w - 2, h - 2, icon_rim);
+        rect(x + 2, y + 1, w - 4, h - 2, icon_fill);
+        rect(x + 1, y + 2, w - 2, h - 4, icon_fill);
+        label(x + 2, y + 3, 1, icon_ink, "SELECT");
+        return w;
+    }
+    case BUTTON_L: case BUTTON_R:
+        icon_layer(x, y, ICON(large, SHOULDER_RIM), icon_rim);
+        icon_layer(x, y, ICON(large, SHOULDER_FILL), icon_fill);
+        icon_layer(x, y, button == BUTTON_L ? ICON(large, LETTER_L) : ICON(large, LETTER_R), icon_ink);
+        break;
+    case BUTTON_STICK:
+        icon_layer(x, y, ICON(large, STICK), RGB(58, 66, 78));
+        icon_layer(x, y, ICON(large, STICK_CAP), RGB(178, 186, 200));
+        break;
+    case BUTTON_DIRECTION: {
+        int side = draw_button(x, y, BUTTON_STICK, large);
+        draw_button(x + side + 3, y, BUTTON_DPAD, large);
+        break;
+    }
+    default: {
+        /* the d-pad, with the arms in use lit */
+        static const unsigned arms[] = {1, 2, 4, 8, 3, 12};
+        unsigned lit = button >= BUTTON_DPAD_LEFT ? arms[button - BUTTON_DPAD_LEFT] : 0;
+        icon_layer(x, y, ICON(large, DPAD), lit ? RGB(84, 94, 110) : RGB(196, 203, 214));
+        for (unsigned i = 0; i < 4; ++i)
+            if (lit & (1u << i)) icon_layer(x, y, ICON(large, ARM_LEFT) + i, icon_ink);
+        if (large) icon_layer(x, y, ICON_L_DPAD_MARKS, RGB(30, 34, 42));
+        break;
+    }
+    }
+    return button_width_sized(button, large);
 }
 
 int button_icon(int x, int y, Button button, Color color)
 {
-    if (button == BUTTON_DIRECTION) {
-        button_icon(x, y, BUTTON_STICK, color);
-        button_icon(x + 16, y, BUTTON_DPAD, color);
-    } else if (button == BUTTON_START) {
-        outline(x, y, 35, 13, color);
-        label(x + 3, y + 3, 1, color, "START");
-    } else if (button == BUTTON_R || button == BUTTON_L) {
-        outline(x, y, 13, 13, color);
-        label(x + 4, y + 3, 1, color, button == BUTTON_R ? "R" : "L");
-    } else {
-        button_symbol(x + 1, y + 1, button, color, 1);
-    }
-    return button_width(button);
+    (void)color; /* buttons keep their own colours */
+    return draw_button(x, y, button, false);
 }
 
 void prompt(int x, int y, Button button, Color color, const char *action)
@@ -694,16 +867,18 @@ void prompt(int x, int y, Button button, Color color, const char *action)
     label(x + width + 5, y + 3, 1, color, action);
 }
 
+enum { GUIDE_GAP = 5, GUIDE_SPACING = 17 };
+
 void control_guide(int y, const ControlHint *hints, unsigned count)
 {
-    int width = 0;
+    int width = -GUIDE_SPACING;
     for (unsigned i = 0; i < count; ++i)
-        width += button_width(hints[i].button) + 5 + label_width(1, hints[i].action) + 18;
-    int x = (WIDTH - width + 18) / 2;
-    rect(16, y - 6, WIDTH - 32, 1, UI_BORDER);
+        width += button_width(hints[i].button) + GUIDE_GAP + label_width(1, hints[i].action) + GUIDE_SPACING;
+    int x = (WIDTH - width) / 2;
+    rect(16, y - 7, WIDTH - 32, 1, UI_BORDER);
     for (unsigned i = 0; i < count; ++i) {
-        prompt(x, y, hints[i].button, UI_MUTED, hints[i].action);
-        x += button_width(hints[i].button) + 5 + label_width(1, hints[i].action) + 18;
+        prompt(x, y, hints[i].button, UI_TEXT, hints[i].action);
+        x += button_width(hints[i].button) + GUIDE_GAP + label_width(1, hints[i].action) + GUIDE_SPACING;
     }
 }
 
@@ -712,13 +887,38 @@ void gameplay_guide(int y, const ControlHint *hints, unsigned count)
     int width = 6;
     for (unsigned i = 0; i < count; ++i)
         width += button_width(hints[i].button) + label_width(1, hints[i].action) + 7;
-    half_tint_rect(8, y, width, 15, RGB(12, 13, 15));
-    int x = 12;
+    width += 4 * (int)count;
+    half_tint_rect(9, y, width - 2, 18, RGB(12, 13, 15));
+    half_tint_rect(8, y + 1, 1, 16, RGB(12, 13, 15));
+    half_tint_rect(width + 7, y + 1, 1, 16, RGB(12, 13, 15));
+    int x = 13;
     for (unsigned i = 0; i < count; ++i) {
-        int icon = button_icon(x, y + 1, hints[i].button, UI_TEXT);
-        label(x + icon + 2, y + 4, 1, UI_TEXT, hints[i].action);
-        x += icon + label_width(1, hints[i].action) + 7;
+        int icon = button_icon(x, y + 2, hints[i].button, UI_TEXT);
+        label(x + icon + 4, y + 5, 1, UI_TEXT, hints[i].action);
+        x += icon + label_width(1, hints[i].action) + 11;
     }
+}
+
+/* Segmented L / R tabs, centred on the screen. */
+void ui_tabs(int y, int tab_width, const char *const *names, unsigned count, unsigned active)
+{
+    const int h = 21, x0 = (WIDTH - tab_width * (int)count) / 2;
+    const Color well = RGB(13, 20, 29), lit = RGB(56, 92, 124), edge = RGB(178, 219, 249);
+    rect(x0 + 1, y, tab_width * (int)count - 2, h, well);
+    rect(x0, y + 1, tab_width * (int)count, h - 2, well);
+    for (unsigned i = 0; i < count; ++i) {
+        int x = x0 + (int)i * tab_width;
+        if (i == active) {
+            rect(x + 3, y + 2, tab_width - 6, h - 4, lit);
+            rect(x + 2, y + 3, tab_width - 4, h - 6, lit);
+            rect(x + 8, y + h - 3, tab_width - 16, 1, edge);
+        } else if (i && i != active + 1) {
+            rect(x, y + 6, 1, h - 12, RGB(72, 98, 123));
+        }
+        ui_center(x + tab_width / 2, y + 6, 1, i == active ? UI_TEXT : UI_MUTED, names[i]);
+    }
+    button_icon(x0 - 25, y + 3, BUTTON_L, UI_MUTED);
+    button_icon(x0 + tab_width * (int)count + 6, y + 3, BUTTON_R, UI_MUTED);
 }
 
 void ui_center(int x, int y, int scale, Color color, const char *text)
@@ -727,21 +927,31 @@ void ui_center(int x, int y, int scale, Color color, const char *text)
     label(x - width / 2, y, scale, color, text);
 }
 
+/* A raised panel: a soft shadow below, a fine frame and a lit top edge. */
 void ui_panel(int x, int y, int width, int height)
 {
-    rect(x + 1, y, width - 2, height, UI_CARD);
-    rect(x, y + 1, width, height - 2, UI_CARD);
-    rect(x + 2, y, width - 4, 1, UI_BORDER);
+    half_tint_rect(x + 3, y + height, width - 4, 3, RGB(0, 0, 0));
+    half_tint_rect(x + width, y + 3, 3, height - 2, RGB(0, 0, 0));
+    rect(x + 1, y, width - 2, height, UI_BORDER);
+    rect(x, y + 1, width, height - 2, UI_BORDER);
+    rect(x + 1, y + 1, width - 2, height - 2, UI_CARD);
+    rect(x + 3, y + 1, width - 6, 1, RGB(88, 104, 112));
 }
 
+/* A row or tile. Focused: lit fill, accent bar on the left and a bright frame,
+ * so the choice is clear at a glance even on a dim screen. */
 void ui_card(int x, int y, int width, int height, bool focused)
 {
-    Color fill = focused ? UI_FOCUS : UI_CARD;
-    rect(x + 1, y, width - 2, height, fill);
-    rect(x, y + 1, width, height - 2, fill);
     if (focused) {
-        rect(x + 2, y, width - 4, 1, UI_BORDER);
-        rect(x + 1, y + 2, 2, height - 4, UI_ACCENT);
+        rect(x + 1, y, width - 2, height, UI_ACCENT);
+        rect(x, y + 1, width, height - 2, UI_ACCENT);
+        rect(x + 1, y + 1, width - 2, height - 2, UI_FOCUS);
+        rect(x + 1, y + 1, 4, height - 2, UI_ACCENT);
+        rect(x + 6, y + 1, width - 8, 1, RGB(74, 96, 100));
+    } else {
+        rect(x + 1, y, width - 2, height, RGB(24, 30, 36));
+        rect(x, y + 1, width, height - 2, RGB(24, 30, 36));
+        rect(x + 2, y + height - 1, width - 4, 1, RGB(40, 49, 56));
     }
 }
 
@@ -753,32 +963,63 @@ void ui_action(int x, int y, int width, int height, const char *text, Button but
     int badge_x = x + width - badge_width - 8;
     int badge_y = y + (height - badge_height) / 2;
     ui_card(x, y, width, height, focused);
-    label(x + 10, y + (height - (large ? 16 : 8)) / 2, large ? 2 : 1,
-          focused ? UI_TEXT : UI_MUTED, text);
-    rect(badge_x, badge_y, badge_width, badge_height, UI_BG);
-    if (large && button != BUTTON_START) {
-        int glyph_y = badge_y + (badge_height - 22) / 2;
-        if (button == BUTTON_CONFIRM) --glyph_y;
-        button_symbol(badge_x + (badge_width - 22) / 2, glyph_y, button, UI_TEXT, 2);
-    } else {
-        button_icon(badge_x + (badge_width - button_width(button)) / 2,
-                    badge_y + (badge_height - 13) / 2, button, UI_TEXT);
-    }
+    int text_y = y + (height - (large ? 16 : 8)) / 2;
+    if (focused) label(x + 10, text_y + (large ? 4 : 0), 1, UI_ACCENT, ">");
+    label(x + (focused ? 20 : 12), text_y, large ? 2 : 1, focused ? UI_TEXT : UI_MUTED, text);
+    int icon_w = button_width_sized(button, large), icon_h = large ? 24 : 14;
+    draw_button(badge_x + badge_width - icon_w, badge_y + (badge_height - icon_h) / 2, button, large);
 }
 
-void ui_game_menu(const char *game, const char *title, bool paused, bool stats, MenuAction focus)
+/* Drawn over the frozen game: the scene stays visible, darkened, behind a
+ * centred panel. `detail` is an optional line such as the run's score. */
+void ui_game_menu(const char *game, const char *title, const char *detail, bool paused, bool stats,
+                  MenuAction focus)
 {
-    const int x = 115, width = 250;
-    rect(0, 0, WIDTH, HEIGHT, UI_BG);
-    ui_center(WIDTH / 2, 27, 1, UI_MUTED, game);
-    ui_center(WIDTH / 2, 44, 3, UI_TEXT, title);
-    rect(WIDTH / 2 - 12, 84, 24, 2, UI_ACCENT);
-    ui_action(x, 103, width, 34, paused ? "Resume" : "Retry",
+    const int x = 117, width = 246, row_h = 32, row_gap = 6;
+    int rows = 1 + (stats ? 1 : 0) + (!paused ? 1 : 0) + 1;
+    /* a detail may carry a second line after a newline (a run summary) */
+    char first[64] = "";
+    const char *second = NULL;
+    if (detail) {
+        const char *cut = strchr(detail, '\n');
+        size_t length = cut ? (size_t)(cut - detail) : strlen(detail);
+        if (length >= sizeof(first)) length = sizeof(first) - 1;
+        memcpy(first, detail, length);
+        first[length] = 0;
+        if (cut) second = cut + 1;
+    }
+    int header = detail ? (second ? 80 : 66) : 52;
+    int height = header + rows * (row_h + row_gap) + 8;
+    int y = (240 - height) / 2;
+    if (y < 4) y = 4;
+    /* darken the game strongly, so the menu is the only thing that reads */
+    half_tint_rect(0, 0, WIDTH, HEIGHT, RGB(4, 6, 9));
+    half_tint_rect(0, 0, WIDTH, HEIGHT, RGB(4, 6, 9));
+    half_tint_rect(0, 0, WIDTH, HEIGHT, RGB(4, 6, 9));
+    ui_panel(x - 12, y, width + 24, height);
+    /* header: the game in small accent capitals, the state large */
+    rect(x - 11, y + 1, width + 22, 3, UI_ACCENT);
+    ui_center(WIDTH / 2, y + 11, 1, UI_ACCENT, game);
+    ui_center(WIDTH / 2, y + 24, 2, UI_TEXT, title);
+    if (detail) ui_center(WIDTH / 2, y + 47, 1, RGB(236, 200, 112), first);
+    if (second) ui_center(WIDTH / 2, y + 61, 1, UI_MUTED, second);
+    rect(x + 10, y + header - 7, width - 20, 1, UI_BORDER);
+    int row = y + header;
+    /* After a run ends: respawn into the same arena, or start a fresh one. */
+    ui_action(x, row, width, row_h, paused ? "Resume" : "Respawn",
               paused ? BUTTON_START : BUTTON_CONFIRM, focus == MENU_PRIMARY);
-    if (stats) ui_action(x, 142, width, 34, "Stat build", BUTTON_TRIANGLE, focus == MENU_STATS);
-    ui_action(x, stats ? 181 : 142, width, 34, UI_RETURN_TO_TITLE,
-              BUTTON_BACK, focus == MENU_PICKER);
-    control_guide(237, (const ControlHint[]){
+    row += row_h + row_gap;
+    if (stats) {
+        ui_action(x, row, width, row_h, "Stat build", BUTTON_TRIANGLE, focus == MENU_STATS);
+        row += row_h + row_gap;
+    }
+    if (!paused) {
+        ui_action(x, row, width, row_h, "New match", BUTTON_SQUARE, focus == MENU_RESTART);
+        row += row_h + row_gap;
+    }
+    ui_action(x, row, width, row_h, UI_RETURN_TO_TITLE, BUTTON_BACK, focus == MENU_PICKER);
+    rect(0, 240, WIDTH, HEIGHT - 240, UI_BG);
+    control_guide(246, (const ControlHint[]){
         {BUTTON_DPAD_VERTICAL, "Choose"}, {BUTTON_CONFIRM, "Select"}
     }, 2);
 }

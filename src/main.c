@@ -4,6 +4,8 @@
 #include "board_bot.h"
 #include <math.h>
 #include <stddef.h>
+#include <stdio.h>
+#include <string.h>
 #include <pspctrl.h>
 #include <pspkernel.h>
 #include <psppower.h>
@@ -124,15 +126,36 @@ static void perf_read_splits(uint32_t out[6])
     }
 }
 
+/* Each arena game times three drawing and three simulation sections. */
+static const char *const *split_names(const Game *game)
+{
+    static const char *const coil[] = {"floor", "spark", "snake", "bots", "hit", "eat"};
+    static const char *const mote[] = {"pool", "cells", "hud", "bots", "move", "eat"};
+    static const char *const tank[] = {"shapes", "shots", "tanks", "bots", "ram", "hits"};
+    return game == &coil_game ? coil : game == &mote_game ? mote : game == &tank_game ? tank : NULL;
+}
+
+static void perf_format_splits(char *out, size_t size, const Game *game, const uint32_t split[6],
+                               const char *gap)
+{
+    const char *const *names = split_names(game);
+    if (!names) {
+        *out = 0;
+        return;
+    }
+    snprintf(out, size, "%s %u %s %u %s %u%s%s %u %s %u %s %u",
+             names[0], (unsigned)split[0], names[1], (unsigned)split[1], names[2], (unsigned)split[2], gap,
+             names[3], (unsigned)split[3], names[4], (unsigned)split[4], names[5], (unsigned)split[5]);
+}
+
 static void perf_flush_window(void)
 {
     if (!log_frames) return;
     enum { TRUNCATION_NOTE_SPACE = 96 };
     char line[240], splits[112] = "";
-    if (log_game == &coil_game) {
-        snprintf(splits, sizeof(splits), "floor %u spark %u snake %u bots %u hit %u eat %u | ",
-                 (unsigned)log_split[0], (unsigned)log_split[1], (unsigned)log_split[2],
-                 (unsigned)log_split[3], (unsigned)log_split[4], (unsigned)log_split[5]);
+    if (split_names(log_game)) {
+        perf_format_splits(splits, sizeof(splits) - 3, log_game, log_split, " ");
+        strcat(splits, " | ");
     }
     int n = snprintf(line, sizeof(line),
         "step %u/%u draw %u/%u gpu %u/%u missed %u | %sgame %s phase %s frames %u\n",
@@ -167,7 +190,7 @@ static void perf_record(const Game *game, const char *phase, uint32_t step_us, u
         if (sample[i] > log_peak[i]) log_peak[i] = sample[i];
     }
     if (elapsed_vblanks > 1) log_missed += elapsed_vblanks - 1;
-    if (game == &coil_game) perf_read_splits(log_split);
+    if (split_mask == 0xff) perf_read_splits(log_split);
     if (++log_frames == 120) perf_flush_window();
 }
 
@@ -196,8 +219,9 @@ static void perf_save(void)
 /* Debug overlay: average and worst step/draw/present time in microseconds over
  * each 30-frame window, and how many vblanks went by without a new frame.
  * Build with -DPERF_HUD=ON. */
-static void perf_hud(uint32_t step_us, uint32_t draw_us)
+static void perf_hud(const Game *current, uint32_t step_us, uint32_t draw_us)
 {
+    (void)current;
     enum { WINDOW = 30 };
     static uint32_t sum[3], peak[3], shown_avg[3], shown_peak[3], frames;
     static unsigned last_vblank, missed, shown_missed;
@@ -219,7 +243,7 @@ static void perf_hud(uint32_t step_us, uint32_t draw_us)
         missed = 0;
         frames = 0;
     }
-    char text[64];
+    char text[96];
     snprintf(text, sizeof(text), "STEP %u/%u  DRAW %u/%u  GPU %u/%u us  MISSED %u",
              (unsigned)shown_avg[0], (unsigned)shown_peak[0], (unsigned)shown_avg[1],
              (unsigned)shown_peak[1], (unsigned)shown_avg[2], (unsigned)shown_peak[2],
@@ -232,9 +256,7 @@ static void perf_hud(uint32_t step_us, uint32_t draw_us)
     if (split_mask == 0xff) {
         uint32_t split[6];
         perf_read_splits(split);
-        snprintf(text, sizeof(text), "FLOOR %u SPARK %u SNAKE %u | BOTS %u HIT %u EAT %u",
-                 (unsigned)split[0], (unsigned)split[1], (unsigned)split[2],
-                 (unsigned)split[3], (unsigned)split[4], (unsigned)split[5]);
+        perf_format_splits(text, sizeof(text), current, split, " |");
         rect(0, HEIGHT - 24, WIDTH, 12, RGB(0, 0, 0));
         label(4, HEIGHT - 22, 1, RGB(0, 255, 255), text);
     }
@@ -248,9 +270,55 @@ static void adjust_title_option(TitleOption option, Difficulty *difficulty, int 
         *difficulty = (*difficulty + DIFFICULTY_COUNT + change) % DIFFICULTY_COUNT;
     } else if (option == TITLE_MUSIC) {
         audio_toggle_music();
-    } else {
+    } else if (option == TITLE_EFFECTS) {
         audio_toggle_effects();
+    } else if (option == TITLE_CARD_SPEED) {
+        arcade_options.fast_cards = !arcade_options.fast_cards;
+    } else if (option == TITLE_BOARD_WARNINGS) {
+        arcade_options.board_warnings = !arcade_options.board_warnings;
+    } else {
+        arcade_options.kill_feed = !arcade_options.kill_feed;
     }
+}
+
+enum { FADE_FRAMES = 11 };
+static unsigned screen_fade;
+
+/* Launcher choices kept in settings.dat next to the EBOOT. */
+typedef struct {
+    uint32_t magic;
+    uint8_t music, effects, difficulty, tab, arena, board, card, two_players, card_two_players;
+    uint8_t color_level, color_low_score;
+    uint8_t board_levels[BOARD_TITLE_COUNT], card_bots[CARD_TITLE_COUNT];
+    /* added later: an older, shorter file keeps the defaults for these */
+    uint8_t fast_cards, board_warnings, kill_feed, extras_present;
+} Settings;
+
+ArcadeOptions arcade_options = {.fast_cards = false, .board_warnings = true, .kill_feed = true};
+#define SETTINGS_MAGIC 0x50415331u /* "PAS1" */
+
+static bool load_settings(Settings *settings)
+{
+    FILE *file = fopen("settings.dat", "rb");
+    if (!file) return false;
+    Settings loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    size_t got = fread(&loaded, 1, sizeof(loaded), file);
+    bool ok = got >= offsetof(Settings, fast_cards) && loaded.magic == SETTINGS_MAGIC;
+    if (got < sizeof(loaded)) loaded.extras_present = 0;
+    fclose(file);
+    if (ok) *settings = loaded;
+    return ok;
+}
+
+static void save_settings(const Settings *settings)
+{
+    static Settings saved;
+    if (!memcmp(&saved, settings, sizeof(saved))) return;
+    FILE *file = fopen("settings.dat", "wb");
+    if (!file) return;
+    if (fwrite(settings, sizeof(*settings), 1, file) == 1) saved = *settings;
+    fclose(file);
 }
 
 static BoardTitle move_board_focus(BoardTitle board, unsigned direction)
@@ -291,13 +359,14 @@ static BoardSetup move_setup_focus(BoardSetup setup, int step, unsigned tab, Car
     return step > 0 && second_row ? BOARD_SETUP_DIFFICULTY : BOARD_SETUP_MODE;
 }
 
-static MenuAction move_menu_focus(MenuAction focus, unsigned direction, bool stats)
+static MenuAction move_menu_focus(MenuAction focus, unsigned direction, bool stats, bool restart)
 {
-    int offset = !!(direction & PSP_CTRL_DOWN) - !!(direction & PSP_CTRL_UP);
+    /* Left/right also move, for menus whose buttons sit side by side. */
+    int offset = !!(direction & (PSP_CTRL_DOWN | PSP_CTRL_RIGHT)) - !!(direction & (PSP_CTRL_UP | PSP_CTRL_LEFT));
     if (!offset) return focus;
     do {
         focus = (focus + MENU_ACTION_COUNT + offset) % MENU_ACTION_COUNT;
-    } while (!stats && focus == MENU_STATS);
+    } while ((!stats && focus == MENU_STATS) || (!restart && focus == MENU_RESTART));
     return focus;
 }
 
@@ -319,7 +388,8 @@ int main(void)
     CardTitle card = CARD_SOLITAIRE;
     unsigned card_bots[CARD_TITLE_COUNT] = {0, 0, 2, 2, 2, 2};
     unsigned tab = 0;
-    bool confirm_quit = false, two_players = false, card_two_players = false;
+    QuitPrompt quit = QUIT_CLOSED;
+    bool two_players = false, card_two_players = false;
     TitleOption options = TITLE_OPTIONS_CLOSED;
     BoardSetup setup = BOARD_SETUP_CLOSED;
     bool setup_two_players = false;
@@ -329,6 +399,45 @@ int main(void)
     MenuAction menu_focus = MENU_PRIMARY;
     bool stick_held = false;
     unsigned dpad_latched = 0;
+    Settings settings;
+    memset(&settings, 0, sizeof(settings));
+    if (load_settings(&settings)) {
+        if (!settings.music == audio_music_enabled()) audio_toggle_music();
+        if (!settings.effects == audio_effects_enabled()) audio_toggle_effects();
+        if (settings.difficulty < DIFFICULTY_COUNT) difficulty = settings.difficulty;
+        if (settings.tab <= 2) tab = settings.tab;
+        if (settings.arena <= TITLE_DIEP) arena = settings.arena;
+        if (settings.board < BOARD_TITLE_COUNT) board = settings.board;
+        if (settings.card < CARD_TITLE_COUNT) card = settings.card;
+        two_players = settings.two_players;
+        if (settings.extras_present) {
+            arcade_options.fast_cards = settings.fast_cards;
+            arcade_options.board_warnings = settings.board_warnings;
+            arcade_options.kill_feed = settings.kill_feed;
+        }
+        card_two_players = settings.card_two_players;
+        if (settings.color_level >= 1 && settings.color_level <= 10) color_level = settings.color_level;
+        color_low_score = settings.color_low_score;
+        for (int i = 0; i < BOARD_TITLE_COUNT; ++i)
+            if (settings.board_levels[i] >= BOARD_LEVEL_MIN && settings.board_levels[i] <= BOARD_LEVEL_MAX)
+                board_levels[i] = settings.board_levels[i];
+        for (int i = 0; i < CARD_TITLE_COUNT; ++i)
+            if (settings.card_bots[i] <= 4) card_bots[i] = settings.card_bots[i];
+    }
+#define SAVE_SETTINGS() do { \
+        settings.magic = SETTINGS_MAGIC; \
+        settings.music = audio_music_enabled(); settings.effects = audio_effects_enabled(); \
+        settings.difficulty = difficulty; settings.tab = tab; settings.arena = arena; \
+        settings.board = board; settings.card = card; settings.two_players = two_players; \
+        settings.card_two_players = card_two_players; settings.color_level = color_level; \
+        settings.color_low_score = color_low_score; \
+        settings.fast_cards = arcade_options.fast_cards; \
+        settings.board_warnings = arcade_options.board_warnings; \
+        settings.kill_feed = arcade_options.kill_feed; settings.extras_present = 1; \
+        for (int i = 0; i < BOARD_TITLE_COUNT; ++i) settings.board_levels[i] = board_levels[i]; \
+        for (int i = 0; i < CARD_TITLE_COUNT; ++i) settings.card_bots[i] = card_bots[i]; \
+        save_settings(&settings); \
+    } while (0)
 #ifdef PERF_LOG
     unsigned last_present_vblank = (unsigned)sceDisplayGetVcount();
 #endif
@@ -338,15 +447,19 @@ int main(void)
         bool paused = current && current->pause_menu_open();
         bool ended = current && current->run_ended();
         bool in_setup = current && current->setup_menu_open && current->setup_menu_open();
+        /* Only Circle (or the menu's own row) leaves a game; Start on a
+         * game-over screen used to as well, with nothing on screen saying so. */
         bool returned_to_launcher =
-            ((paused || ended || in_setup) && (input.pressed & PSP_CTRL_CIRCLE)) ||
-            (ended && (input.pressed & PSP_CTRL_START));
+            (paused || ended || in_setup) && (input.pressed & PSP_CTRL_CIRCLE);
         if (paused || ended) {
+            bool arena = current == &coil_game || current == &mote_game || current == &tank_game;
             menu_focus = move_menu_focus(menu_focus, menu_dpad_press(input),
-                                        paused && !ended && current == &tank_game);
+                                        paused && !ended && current == &tank_game,
+                                        ended && !paused && arena);
             if ((input.pressed & PSP_CTRL_CROSS) && !returned_to_launcher) {
                 if (menu_focus == MENU_PICKER) returned_to_launcher = true;
                 else if (menu_focus == MENU_STATS) input.pressed = PSP_CTRL_TRIANGLE;
+                else if (menu_focus == MENU_RESTART) input.pressed = PSP_CTRL_SQUARE;
                 else if (paused) input.pressed = PSP_CTRL_START;
             }
         } else {
@@ -362,11 +475,17 @@ int main(void)
         } else if (!current) {
             unsigned direction = launcher_direction(input, &stick_held, &dpad_latched);
             const Game *launch = NULL;
-            if (confirm_quit) {
-                if (input.pressed & PSP_CTRL_CIRCLE) {
-                    confirm_quit = false;
+            if (quit != QUIT_CLOSED) {
+                if (direction == PSP_CTRL_LEFT || direction == PSP_CTRL_RIGHT) {
+                    QuitPrompt next = direction == PSP_CTRL_LEFT ? QUIT_FOCUS_CLOSE : QUIT_FOCUS_BACK;
+                    if (quit != next) audio_play(SFX_MENU);
+                    quit = next;
+                } else if ((input.pressed & PSP_CTRL_CIRCLE) ||
+                           ((input.pressed & PSP_CTRL_CROSS) && quit == QUIT_FOCUS_BACK)) {
+                    quit = QUIT_CLOSED;
                     audio_play(SFX_CANCEL);
-                } else if (input.pressed & PSP_CTRL_CROSS) {
+                } else if (input.pressed & (PSP_CTRL_CROSS | PSP_CTRL_START)) {
+                    SAVE_SETTINGS();
 #ifdef PERF_LOG
                     perf_save();
 #endif
@@ -428,13 +547,15 @@ int main(void)
                     }
                 }
             } else if (options == TITLE_OPTIONS_CLOSED && (input.pressed & PSP_CTRL_CIRCLE)) {
-                confirm_quit = true;
+                quit = QUIT_FOCUS_BACK; /* a stray second press must not close the app */
                 audio_play(SFX_MENU);
             } else if (input.pressed & PSP_CTRL_TRIANGLE) {
+                if (options != TITLE_OPTIONS_CLOSED) SAVE_SETTINGS();
                 options = options == TITLE_OPTIONS_CLOSED ? TITLE_DIFFICULTY : TITLE_OPTIONS_CLOSED;
                 audio_play(SFX_MENU);
             } else if (options != TITLE_OPTIONS_CLOSED) {
                 if (input.pressed & PSP_CTRL_CIRCLE) {
+                    SAVE_SETTINGS();
                     options = TITLE_OPTIONS_CLOSED;
                     audio_play(SFX_CANCEL);
                 } else if (direction & (PSP_CTRL_UP | PSP_CTRL_DOWN)) {
@@ -480,6 +601,7 @@ int main(void)
                 }
             }
             if (launch) {
+                SAVE_SETTINGS();
                 audio_play(SFX_CONFIRM);
                 current = launch;
                 current->start(sceKernelGetSystemTimeLow(), difficulty);
@@ -496,18 +618,39 @@ int main(void)
 #ifdef PERF_HUD
         uint32_t t1 = sceKernelGetSystemTimeLow();
 #endif
+        /* A short fade from black whenever the screen changes: into or out of
+         * a game, or between the launcher's pages. Stacked half tints, so it
+         * costs almost nothing. */
+        {
+            static unsigned last_screen = ~0u;
+            unsigned screen = current ? (unsigned)(uintptr_t)current
+                                      : 1u + (setup != BOARD_SETUP_CLOSED ? 2u : 0u) + (options != TITLE_OPTIONS_CLOSED ? 4u : 0u);
+            if (screen != last_screen) {
+                if (last_screen != ~0u) screen_fade = FADE_FRAMES;
+                last_screen = screen;
+            }
+        }
         if (current) current->draw(menu_focus);
         else launcher_draw(tab == 2 ? TITLE_CARDS : tab == 1 ? TITLE_BOARDS : arena, board, card, setup_level,
-                           difficulty, options, confirm_quit, setup, setup_two_players, setup_color_level, setup_low_score);
+                           difficulty, options, quit, setup, setup_two_players, setup_color_level, setup_low_score);
+        if (screen_fade) {
+            /* black, then 7/8, 3/4 and 1/2 dark over the new screen */
+            unsigned layers = screen_fade > FADE_FRAMES - 2 ? 4 : (screen_fade + 2) / 3;
+            if (layers >= 4) rect(0, 0, WIDTH, HEIGHT, RGB(0, 0, 0));
+            else for (unsigned i = 0; i < layers; ++i) half_tint_rect(0, 0, WIDTH, HEIGHT, RGB(0, 0, 0));
+            --screen_fade;
+        }
 #ifdef PERF_HUD
         uint32_t t2 = sceKernelGetSystemTimeLow();
-        perf_hud(t1 - t0, t2 - t1);
+        perf_hud(current, t1 - t0, t2 - t1);
 #endif
         present();
 #ifdef PERF_LOG
         unsigned vblank = (unsigned)sceDisplayGetVcount();
         const char *phase = NULL;
         if (current == &coil_game && split_mask == 0xff) phase = coil_perf_phase();
+        else if (current == &mote_game && play_marks == 3) phase = mote_perf_phase();
+        else if (current == &tank_game && play_marks == 3) phase = tank_perf_phase();
         else if (current && play_marks == 3) phase = "play";
         perf_record(current, phase, t1 - t0, t2 - t1, vblank - last_present_vblank);
         last_present_vblank = vblank;

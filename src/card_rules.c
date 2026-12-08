@@ -578,8 +578,10 @@ static void start_round(CardRound *round, CardTitle game, unsigned humans, unsig
     round->humans = humans == 2 ? 2 : 1;
     round->seats = round->humans + (bots > 4 ? 4 : bots);
     round->random = seed ? seed : 1;
-    round->deck.count = game == CARD_COLOR ? COLOR_DECK : CARD_DECK;
-    for (unsigned i = 0; i < round->deck.count; ++i) round->deck.cards[i] = i;
+    /* The colour deck is the usual 108: the colour-shift ids stay unused. */
+    round->deck.count = 0;
+    for (unsigned i = 0; i < (game == CARD_COLOR ? COLOR_DECK : CARD_DECK); ++i)
+        if (game != CARD_COLOR || color_kind(i) != COLOR_SHIFT) round->deck.cards[round->deck.count++] = (uint8_t)i;
     shuffle(round);
     round->direction = 1;
     round->claim_rank = 1;

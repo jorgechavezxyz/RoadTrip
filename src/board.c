@@ -27,6 +27,70 @@ static BoardTitle game_choice;
 static bool local_players, handoff, flipped;
 static bool recent_squares[BOARD_SQUARES];
 
+/* Replay of the last move (L): the board as it stood before, then the piece
+ * gliding (or dropping) onto its square, then the board as it is now. */
+enum { REPLAY_BEFORE = 45, REPLAY_MOVE = 50, REPLAY_AFTER = 45,
+       REPLAY_FRAMES = REPLAY_BEFORE + REPLAY_MOVE + REPLAY_AFTER };
+static int8_t replay_before[TABLE_MAX], replay_cells[TABLE_MAX];
+static int replay_from = -1, replay_to = -1;
+static bool replay_ready;
+static unsigned replay_t; /* frames into the replay; 0 when not replaying */
+/* Warnings for the side to move (when it is a person): pieces an opponent
+ * could take for profit, and the king in check. */
+static bool threatened[TABLE_MAX];
+static int check_square = -1;
+static int8_t warned_cells[TABLE_MAX];
+static int warned_side;
+static bool warnings_valid;
+
+/* Every move of the match as short text, for the move list (Select). */
+enum { LOG_MAX = 512 };
+static struct { char text[14]; int8_t side; } move_log[LOG_MAX];
+static unsigned log_count, log_scroll;
+static bool log_open;
+
+static void log_move(int side, const char *text)
+{
+    if (log_count == LOG_MAX) {
+        memmove(move_log, move_log + 1, sizeof(move_log[0]) * (LOG_MAX - 1));
+        --log_count;
+    }
+    snprintf(move_log[log_count].text, sizeof(move_log[0].text), "%s", text);
+    move_log[log_count++].side = (int8_t)side;
+    log_scroll = 0;
+}
+
+/* What the piece meshes show this frame, and pieces in flight if any (the
+ * second is a castling rook). */
+static const int8_t *shown_cells;
+static int float_piece, float_piece2;
+static Point3 float_at, float_at2;
+
+/* Move animation: the board as it stood, the mover hopping along an arc to
+ * its square, anything taken bursting into sparks as it lands, then (in
+ * Reversi) the outflanked discs turning over one after another. */
+enum { HOP_FRAMES = BOARD_HOP_FRAMES, FLIP_GAP = 3, FLIP_FRAMES = 10, LIFT_FRAMES = 7,
+       SPARK_MAX = 48, RIPPLE_MAX = 4, RIPPLE_FRAMES = 24 };
+static int8_t anim_before[TABLE_MAX], anim_cells[TABLE_MAX];
+static bool anim_taken[TABLE_MAX];
+static uint8_t flip_order[TABLE_MAX];
+static int anim_from = -1, anim_to = -1, rook_from = -1, rook_to = -1;
+static unsigned anim_t, anim_length;
+static float anim_arc;
+static bool anim_burst;
+/* Per-cell lift and squash this frame: the selected piece raised, and
+ * discs part way through turning over. */
+static float cell_lift[TABLE_MAX], cell_squash[TABLE_MAX];
+static float lift_amount;
+static int lift_square = -1;
+static unsigned frame_clock;
+/* Sparks are drawn flat on the screen over the board. */
+static struct { float x, y, vx, vy; unsigned life, age; Color color; } sparks[SPARK_MAX];
+static struct { Point3 at; unsigned age; Color color; } ripples[RIPPLE_MAX];
+static void start_move_animation(const int8_t *before, const int8_t *after, int from, int to,
+                                 int castle_from, int castle_to);
+static void clear_animation(void);
+
 void board_select_game(BoardTitle game, unsigned level, bool two_players)
 {
     game_choice = game;
@@ -41,7 +105,7 @@ static unsigned repeated_direction, repeat_wait, bot_frames;
 static bool bot_started, in_check;
 static bool paused, overhead, have_last, mesh_dirty;
 static uint32_t random_state;
-enum { SURFACE_TRIANGLES = 1024, SHADOW_TRIANGLES = 1280, MARK_TRIANGLES = 3200 };
+enum { SURFACE_TRIANGLES = 1024, SHADOW_TRIANGLES = 4096, MARK_TRIANGLES = 3200 };
 typedef struct {
     DrawTriangle *buffers[2];
     unsigned capacity, count, slot;
@@ -54,6 +118,9 @@ static BoardMesh surface_mesh = {{surface_triangles[0], surface_triangles[1]}, S
 static BoardMesh shadow_mesh = {{shadow_triangles[0], shadow_triangles[1]}, SHADOW_TRIANGLES, 0, 0};
 static BoardMesh mark_mesh = {{mark_triangles[0], mark_triangles[1]}, MARK_TRIANGLES, 0, 0};
 static BoardMesh piece_mesh = {{piece_triangles[0], piece_triangles[1]}, MAX_BOARD_TRIANGLES, 0, 0};
+enum { GLOW_TRIANGLES = 2400 };
+static DrawTriangle glow_triangles[2][GLOW_TRIANGLES] __attribute__((aligned(16)));
+static BoardMesh glow_mesh = {{glow_triangles[0], glow_triangles[1]}, GLOW_TRIANGLES, 0, 0};
 static BoardMesh *mesh;
 static int8_t drawn_cells[TABLE_MAX];
 static bool drawn_dead[TABLE_MAX], camera_dirty;
@@ -67,6 +134,57 @@ static const Color gold = RGB(240, 192, 100);
 static const Color muted = RGB(181, 166, 141);
 static const Color move_color = RGB(115, 216, 185);
 static const Color capture_color = RGB(255, 128, 87);
+
+static int chess_value(int piece)
+{
+    static const int values[] = {0, 1, 3, 3, 5, 9, 100, 1, 2};
+    return values[abs(piece)];
+}
+
+/* Mark the mover's pieces that the other side could take: undefended ones,
+ * and ones a cheaper piece attacks. Only chess and checkers; kings are shown
+ * as check instead. */
+static void classic_warnings(void)
+{
+    memset(threatened, 0, sizeof(threatened));
+    check_square = -1;
+    if (!arcade_options.board_warnings || result != PLAYING || position.chain >= 0) return;
+    int side = position.side;
+    if (!(local_players || side == BOARD_LIGHT)) return;
+    if (in_check)
+        for (int at = 0; at < 64; ++at)
+            if (position.squares[at] == side * KING) check_square = at;
+    BoardPosition other = position;
+    other.side = (int8_t)-side;
+    other.passant = -1;
+    static BoardMove theirs[BOARD_MOVE_MAX], ours[BOARD_MOVE_MAX];
+    unsigned count = board_moves(&other, mode, theirs);
+    int cheapest[64];
+    for (int at = 0; at < 64; ++at) cheapest[at] = 1000;
+    for (unsigned i = 0; i < count; ++i) {
+        int victim = theirs[i].to;
+        if (theirs[i].flags & MOVE_JUMP) victim = (theirs[i].from + theirs[i].to) / 2;
+        int piece = position.squares[victim];
+        if (!piece || (piece > 0) != (side > 0) || abs(piece) == KING) continue;
+        int value = chess_value(position.squares[theirs[i].from]);
+        if (value < cheapest[victim]) cheapest[victim] = value;
+    }
+    for (int at = 0; at < 64; ++at) {
+        if (cheapest[at] == 1000) continue;
+        if (mode == BOARD_CHECKERS || cheapest[at] < chess_value(position.squares[at])) {
+            threatened[at] = true;
+            continue;
+        }
+        /* defended? turn the piece into an enemy one and see if we could take it */
+        BoardPosition test = position;
+        test.squares[at] = (int8_t)-test.squares[at];
+        test.passant = -1;
+        unsigned own = board_moves(&test, mode, ours);
+        bool defended = false;
+        for (unsigned i = 0; i < own && !defended; ++i) defended = ours[i].to == at;
+        threatened[at] = !defended;
+    }
+}
 
 static void prepare_turn(void)
 {
@@ -82,6 +200,7 @@ static void prepare_turn(void)
     } else if (position.quiet >= (mode == BOARD_CHESS ? 100u : 80u)) {
         result = DRAW_QUIET;
     }
+    classic_warnings();
 
     if (position.chain < 0 && result == PLAYING) {
         uint64_t key = board_position_key(&position);
@@ -107,6 +226,11 @@ static void start_match(void)
     repeated_direction = repeat_wait = 0;
     result = PLAYING;
     have_last = paused = false;
+    replay_ready = false;
+    log_count = log_scroll = 0;
+    log_open = false;
+    replay_t = 0;
+    clear_animation();
     memset(recent_squares, 0, sizeof(recent_squares));
     mesh_dirty = true;
     prepare_turn();
@@ -129,7 +253,47 @@ static void play_move(BoardMove move)
         int rook = move.from + (short_side ? 3 : -4);
         recent_squares[rook] = recent_squares[move.from + (short_side ? 1 : -1)] = true;
     }
+    if (!continuation) memcpy(replay_before, position.squares, sizeof(position.squares));
+    int8_t before[BOARD_SQUARES];
+    memcpy(before, position.squares, sizeof(before));
+    int castle_from = -1, castle_to = -1;
+    if (move.flags & MOVE_CASTLE) {
+        bool short_side = move.to > move.from;
+        castle_from = move.from + (short_side ? 3 : -4);
+        castle_to = move.from + (short_side ? 1 : -1);
+    }
+    {
+        /* short algebraic-style text: piece, from, x or -, to */
+        static const char *const letters[] = {"", "", "N", "B", "R", "Q", "K", "", "K"};
+        char text[14];
+        int piece = abs(position.squares[move.from]);
+        if (move.flags & MOVE_CASTLE) {
+            snprintf(text, sizeof(text), "%s", move.to > move.from ? "O-O" : "O-O-O");
+        } else {
+            const char *letter = mode == BOARD_CHESS ? letters[piece] : "";
+            snprintf(text, sizeof(text), "%s%c%d%c%c%d", letter, 'a' + move.from % 8, 8 - move.from / 8,
+                     capture ? 'x' : '-', 'a' + move.to % 8, 8 - move.to / 8);
+            if (move.promote) {
+                size_t n = strlen(text);
+                snprintf(text + n, sizeof(text) - n, "=%s", letters[move.promote]);
+            }
+        }
+        if (continuation && log_count) {
+            /* a further jump in the same turn extends the entry */
+            char *entry = move_log[log_count - 1].text;
+            size_t n = strlen(entry);
+            if (n + 3 < sizeof(move_log[0].text))
+                snprintf(entry + n, sizeof(move_log[0].text) - n, "x%c%d", 'a' + move.to % 8, 8 - move.to / 8);
+        } else {
+            log_move(previous_side, text);
+        }
+    }
+    replay_from = first_square;
+    replay_to = move.to;
+    replay_ready = true;
+    replay_t = 0;
     board_play(&position, mode, move);
+    start_move_animation(before, position.squares, move.from, move.to, castle_from, castle_to);
     last_move = move;
     last_move.from = first_square;
     have_last = true;
@@ -139,14 +303,17 @@ static void play_move(BoardMove move)
     if (selected >= 0) cursor = selected;
     mesh_dirty = true;
     prepare_turn();
-    audio_play(capture ? SFX_WOOD_TAKE : SFX_WOOD_MOVE);
+    /* the sounds wait for the piece to land */
+    SoundEffect touch = mode == BOARD_CHESS ? (capture ? SFX_CHESS_TAKE : SFX_CHESS_MOVE)
+                                           : (capture ? SFX_CHECKER_TAKE : SFX_CHECKER_MOVE);
+    audio_play_after(touch, BOARD_LAND_MS);
     if (result != PLAYING)
-        audio_play(result == PLAYER_WON || (local_players && result == BOT_WON) ? SFX_BOARD_WIN :
-                   result == BOT_WON ? SFX_BOARD_LOSS : SFX_DRAW);
+        audio_play_after(result == PLAYER_WON || (local_players && result == BOT_WON) ? SFX_BOARD_WIN :
+                         result == BOT_WON ? SFX_BOARD_LOSS : SFX_DRAW, BOARD_LAND_MS + 150);
     else if (move.promote)
-        audio_play(SFX_UPGRADE);
+        audio_play_after(SFX_UPGRADE, BOARD_LAND_MS + 60);
     else if (in_check)
-        audio_play(SFX_CHECK);
+        audio_play_after(SFX_CHECK, BOARD_LAND_MS + 60);
 }
 
 static void place_bot_move(void)
@@ -261,6 +428,11 @@ static void begin_selected(void)
         random_state = random_state * 1664525u + 1013904223u;
         table_match_start((TableGame)(game_choice - BOARD_TITLE_XIANGQI), bot_level,
                           random_state, local_players);
+        log_count = log_scroll = 0;
+        log_open = false;
+        replay_ready = false;
+        replay_t = 0;
+        clear_animation();
     } else {
         mode = game_choice == BOARD_TITLE_CHESS ? BOARD_CHESS : BOARD_CHECKERS;
         start_match();
@@ -321,6 +493,35 @@ static void step(Input input)
     }
     PERF_PLAY_STEP();
 
+    if (replay_t) {
+        /* any button skips the replay; it never eats a move */
+        if (++replay_t > REPLAY_FRAMES || (input.pressed & ~PSP_CTRL_LTRIGGER)) replay_t = 0;
+        mesh_dirty = true;
+        if (replay_t) return;
+    }
+    if (input.pressed & PSP_CTRL_SELECT) {
+        log_open = !log_open;
+        log_scroll = 0;
+        audio_play(SFX_MENU);
+        return;
+    }
+    if (log_open) {
+        unsigned direction = cursor_direction(input);
+        unsigned visible = 13;
+        if ((direction & PSP_CTRL_UP) && log_scroll + visible < log_count) ++log_scroll;
+        if ((direction & PSP_CTRL_DOWN) && log_scroll) --log_scroll;
+        if (input.pressed & PSP_CTRL_CIRCLE) { log_open = false; audio_play(SFX_CANCEL); }
+        if (!(input.pressed & PSP_CTRL_LTRIGGER)) return;
+        log_open = false;
+    }
+    if ((input.pressed & PSP_CTRL_LTRIGGER) && replay_ready) {
+        clear_animation();
+        replay_t = 1;
+        mesh_dirty = true;
+        audio_play(SFX_MENU);
+        return;
+    }
+
     if (input.pressed & PSP_CTRL_TRIANGLE) {
         overhead = !overhead;
         camera_dirty = true;
@@ -328,7 +529,42 @@ static void step(Input input)
     }
     if (extended()) {
         int previous_side = active_side();
+        const TableView *view = table_view();
+        int8_t before[TABLE_MAX];
+        memcpy(before, view->position.cells, sizeof(before));
+        bool had_last = view->have_last;
+        TableMove previous_last = view->last;
+        int mover = view->position.side;
         if (table_match_step(input, board_direction(cursor_direction(input)))) mesh_dirty = true;
+        if (view->have_last && (!had_last || memcmp(&previous_last, &view->last, sizeof(TableMove)) ||
+                                memcmp(before, view->position.cells, sizeof(before)))) {
+            TableGame game = view->game;
+            int w = table_width(game), h = table_height(game);
+            TableMove m = view->last;
+            char text[14];
+            if (m.to >= TABLE_MAX) snprintf(text, sizeof(text), "Pass");
+            else if (m.from == TABLE_DROP)
+                snprintf(text, sizeof(text), "%s*%c%d", table_piece_symbol(game, m.piece ? m.piece : view->position.cells[m.to]),
+                         'a' + m.to % w, h - m.to / w);
+            else if (m.from >= TABLE_MAX)
+                snprintf(text, sizeof(text), "%c%d", 'a' + m.to % w, h - m.to / w);
+            else
+                snprintf(text, sizeof(text), "%s%c%d%c%c%d",
+                         game == XIANGQI || game == SHOGI ? table_piece_symbol(game, before[m.from]) : "",
+                         'a' + m.from % w, h - m.from / w, before[m.to] ? 'x' : '-', 'a' + m.to % w, h - m.to / w);
+            log_move(mover, text);
+        }
+        bool moved = view->have_last && view->last.to < TABLE_MAX &&
+                     (!had_last || memcmp(&previous_last, &view->last, sizeof(TableMove)) ||
+                      memcmp(before, view->position.cells, sizeof(before)));
+        if (moved && memcmp(before, view->position.cells, sizeof(before))) {
+            start_move_animation(before, view->position.cells,
+                                 view->last.from < TABLE_MAX ? view->last.from : -1, view->last.to, -1, -1);
+            memcpy(replay_before, before, sizeof(before));
+            replay_from = view->last.from < TABLE_MAX ? view->last.from : -1;
+            replay_to = view->last.to;
+            replay_ready = true;
+        }
         if (local_players && active_side() != previous_side) handoff = true;
         return;
     }
@@ -448,10 +684,134 @@ static const float circle[RING_SIDES][2] = {
     {.383f,-.924f}, {.707f,-.707f}, {.924f,-.383f}
 };
 
+/* 1 normally; a disc turning over is drawn narrower, edge-on at 0. */
+static float ring_squash = 1;
+
 static Point3 ring_point(Point3 center, Ring ring, unsigned index)
 {
-    return (Point3){center.x + ring.radius * circle[index][0], center.y + ring.height,
+    return (Point3){center.x + ring.radius * ring_squash * circle[index][0], center.y + ring.height,
                     center.z + ring.radius * circle[index][1]};
+}
+
+/* ---- blended marks: glows, soft shadows, halos ---- */
+
+static void blend_triangle(BoardMesh *layer, DrawPoint a, DrawPoint b, DrawPoint c,
+                           Color ca, float aa, Color cb, float ab, Color cc, float ac)
+{
+    if (layer->count < layer->capacity)
+        layer->buffers[layer->slot][layer->count++] = (DrawTriangle){{draw_vertex_alpha(a, ca, aa),
+            draw_vertex_alpha(b, cb, ab), draw_vertex_alpha(c, cc, ac)}};
+}
+
+/* An ellipse lying on the board at height y, fading from `inner` alpha at
+ * the centre to `outer` at the rim. stretch lengthens it along (dx, dz). */
+static void glow_disk(BoardMesh *layer, Point3 c, float radius, Color color, float inner, float outer,
+                      float dx, float dz, float stretch)
+{
+    DrawPoint mid = project(c), first = {0, 0}, previous = {0, 0};
+    for (unsigned i = 0; i <= RING_SIDES; ++i) {
+        unsigned k = i % RING_SIDES;
+        float u = circle[k][0], v = circle[k][1];
+        float along = u * dx + v * dz;
+        float grow = along > 0 ? 1 + stretch * along : 1;
+        DrawPoint p = project((Point3){c.x + u * radius * grow, c.y, c.z + v * radius * grow});
+        if (i) blend_triangle(layer, mid, previous, p, color, inner, color, outer, color, outer);
+        else first = p;
+        previous = p;
+    }
+    (void)first;
+}
+
+/* A ring on the board, brightest midway between its edges. */
+static void glow_ring(BoardMesh *layer, Point3 c, float inner, float outer, Color color, float alpha)
+{
+    float middle = (inner + outer) * .5f;
+    for (unsigned i = 0; i < RING_SIDES; ++i) {
+        unsigned j = (i + 1) % RING_SIDES;
+        DrawPoint in_i = project((Point3){c.x + inner * circle[i][0], c.y, c.z + inner * circle[i][1]});
+        DrawPoint in_j = project((Point3){c.x + inner * circle[j][0], c.y, c.z + inner * circle[j][1]});
+        DrawPoint mid_i = project((Point3){c.x + middle * circle[i][0], c.y, c.z + middle * circle[i][1]});
+        DrawPoint mid_j = project((Point3){c.x + middle * circle[j][0], c.y, c.z + middle * circle[j][1]});
+        DrawPoint out_i = project((Point3){c.x + outer * circle[i][0], c.y, c.z + outer * circle[i][1]});
+        DrawPoint out_j = project((Point3){c.x + outer * circle[j][0], c.y, c.z + outer * circle[j][1]});
+        blend_triangle(layer, in_i, mid_i, mid_j, color, 0, color, alpha, color, alpha);
+        blend_triangle(layer, in_i, mid_j, in_j, color, 0, color, alpha, color, 0);
+        blend_triangle(layer, mid_i, out_i, out_j, color, alpha, color, 0, color, 0);
+        blend_triangle(layer, mid_i, out_j, mid_j, color, alpha, color, 0, color, alpha);
+    }
+}
+
+/* A flat rectangle on the board with one alpha. */
+static void blend_rect(BoardMesh *layer, float x0, float z0, float x1, float z1, Color color, float alpha)
+{
+    DrawPoint a = project((Point3){x0, 0, z0}), b = project((Point3){x1, 0, z0});
+    DrawPoint c = project((Point3){x1, 0, z1}), d = project((Point3){x0, 0, z1});
+    blend_triangle(layer, a, b, c, color, alpha, color, alpha, color, alpha);
+    blend_triangle(layer, a, c, d, color, alpha, color, alpha, color, alpha);
+}
+
+/* Corner brackets around a cell of half-size (hx, hz). */
+static void corner_brackets(BoardMesh *layer, Point3 c, float hx, float hz, float arm, float t,
+                            Color color, float alpha)
+{
+    for (int sx = -1; sx <= 1; sx += 2) {
+        for (int sz = -1; sz <= 1; sz += 2) {
+            float x = c.x + sx * hx, z = c.z + sz * hz;
+            float x0 = sx < 0 ? x : x - arm, z0 = sz < 0 ? z : z - t;
+            blend_rect(layer, x0, z0, x0 + arm, z0 + t, color, alpha);
+            x0 = sx < 0 ? x : x - t;
+            z0 = sz < 0 ? z + t : z - arm;
+            blend_rect(layer, x0, z0, x0 + t, sz < 0 ? z + arm : z - t, color, alpha);
+        }
+    }
+}
+
+/* Where the light comes from: shadows fall away from it, to the right and
+ * back of the board as the player sees it. */
+static void shadow_direction(float *dx, float *dz)
+{
+    /* to the right and a little toward the player, where the pieces do
+     * not hide it */
+    *dx = flipped ? -.93f : .93f;
+    *dz = flipped ? .36f : -.36f;
+}
+
+/* A shadow blob: dense through most of its body, softening at the rim. */
+static void shadow_blob(BoardMesh *layer, Point3 c, float radius, Color color, float alpha,
+                        float dx, float dz, float stretch)
+{
+    DrawPoint mid = project(c), inner_prev = {0, 0}, outer_prev = {0, 0};
+    for (unsigned i = 0; i <= RING_SIDES; ++i) {
+        unsigned k = i % RING_SIDES;
+        float u = circle[k][0], v = circle[k][1];
+        float along = u * dx + v * dz;
+        float grow = radius * (along > 0 ? 1 + stretch * along : 1);
+        DrawPoint in = project((Point3){c.x + u * grow * .55f, c.y, c.z + v * grow * .55f});
+        DrawPoint out = project((Point3){c.x + u * grow, c.y, c.z + v * grow});
+        if (i) {
+            blend_triangle(layer, mid, inner_prev, in, color, alpha, color, alpha * .85f, color, alpha * .85f);
+            blend_triangle(layer, inner_prev, outer_prev, out, color, alpha * .85f, color, 0, color, 0);
+            blend_triangle(layer, inner_prev, out, in, color, alpha * .85f, color, 0, color, alpha * .85f);
+        }
+        inner_prev = in;
+        outer_prev = out;
+    }
+}
+
+/* A soft shadow under a piece of the given radius and height: dark and
+ * tight at the foot, with a fainter cast shadow trailing away from the
+ * light. lift raises the piece, which spreads and fades the shadow. */
+static void soft_shadow(BoardMesh *layer, Point3 c, float radius, float height, float lift)
+{
+    static const Color ink = RGB(18, 10, 4);
+    float dx, dz;
+    shadow_direction(&dx, &dz);
+    float fade = 1 / (1 + lift * 3.2f), spread = 1 + lift * .7f;
+    float reach = .1f + .3f * height + lift * .35f;
+    Point3 cast = {c.x + dx * reach * .5f, 0, c.z + dz * reach * .5f};
+    shadow_blob(layer, cast, radius * 1.02f * spread, ink, .5f * fade, dx, dz, reach * 1.5f);
+    /* tall pieces also darken the board right at their foot */
+    if (lift < .02f && height > .5f) shadow_blob(layer, (Point3){c.x, 0, c.z}, radius * 1.04f, ink, .38f, 0, 0, 0);
 }
 
 static void round_top(Point3 center, Ring ring, Color color)
@@ -544,9 +904,16 @@ static void turned(Point3 center, const Ring *rings, unsigned count, int side)
     for (unsigned row = 0; row < count; ++row) {
         float radial, up;
         ring_normal(rings, count, row, &radial, &up);
+        /* the foot sits in its own shade */
+        float foot = rings[row].height < .08f ? .42f * (1 - rings[row].height / .08f) : 0;
         for (unsigned i = 0; i < RING_SIDES; ++i) {
             float light = ring_light(i, radial, up);
-            upper[i] = turned_color(side, row == 0 ? light * .57f : light);
+            Color c = turned_color(side, row == 0 ? light * .57f : light);
+            /* a glossy highlight where the surface faces the light */
+            float gloss = light > .6f ? (light - .6f) * 2.5f : 0;
+            if (gloss > 0) c = mix(c, side == BOARD_LIGHT ? RGB(255,252,238) : RGB(214,200,186), gloss * gloss * .7f);
+            if (foot > 0) c = mix(c, piece_color(side, 0), foot);
+            upper[i] = c;
             high[i] = project(ring_point(center, rings[row], i));
         }
         if (row) ring_band(low, high, lower, upper);
@@ -581,7 +948,7 @@ static void knight(Point3 center, int side)
     enum { POINTS = sizeof(silhouette) / sizeof(silhouette[0]) };
     Point3 front[POINTS], back[POINTS];
     for (unsigned i = 0; i < POINTS; ++i) {
-        front[i] = (Point3){center.x + silhouette[i][0], silhouette[i][1], center.z + (flipped ? .13f : -.13f)};
+        front[i] = (Point3){center.x + silhouette[i][0], center.y + silhouette[i][1], center.z + (flipped ? .13f : -.13f)};
         back[i] = front[i];
         back[i].z = center.z + (flipped ? -.13f : .13f);
     }
@@ -589,12 +956,12 @@ static void knight(Point3 center, int side)
         unsigned j = (i + 1) % POINTS;
         quad(front[j], front[i], back[i], back[j], piece_color(side, 3), false);
     }
-    DrawPoint middle = project((Point3){center.x + .06f, .63f, center.z + (flipped ? .13f : -.13f)});
+    DrawPoint middle = project((Point3){center.x + .06f, center.y + .63f, center.z + (flipped ? .13f : -.13f)});
     for (unsigned i = 0; i < POINTS; ++i) {
         unsigned j = (i + 1) % POINTS;
         triangle(middle, project(front[i]), project(front[j]), piece_color(side, 2 + (i >= 5 && i <= 9)), false);
     }
-    DrawPoint eye = project((Point3){center.x - .12f, .76f, center.z + (flipped ? .131f : -.131f)});
+    DrawPoint eye = project((Point3){center.x - .12f, center.y + .76f, center.z + (flipped ? .131f : -.131f)});
     triangle((DrawPoint){eye.x-1,eye.y}, (DrawPoint){eye.x+2,eye.y-1},
              (DrawPoint){eye.x+1,eye.y+1}, piece_color(side, 0), false);
 }
@@ -643,8 +1010,8 @@ static void miniature(int piece, Point3 center)
     case KNIGHT: knight(center, side); break;
     case BISHOP: {
         turned(center, bishop, sizeof(bishop) / sizeof(*bishop), side);
-        DrawPoint a = project((Point3){center.x - .02f, .87f, center.z + (flipped ? .157f : -.157f)});
-        DrawPoint b = project((Point3){center.x + .102f, .97f, center.z + (flipped ? .085f : -.085f)});
+        DrawPoint a = project((Point3){center.x - .02f, center.y + .87f, center.z + (flipped ? .157f : -.157f)});
+        DrawPoint b = project((Point3){center.x + .102f, center.y + .97f, center.z + (flipped ? .085f : -.085f)});
         triangle(a, b, (DrawPoint){b.x + 1.5f,b.y + 1}, piece_color(side, 0), false);
         break;
     }
@@ -652,7 +1019,7 @@ static void miniature(int piece, Point3 center)
         turned(center, rook, sizeof(rook) / sizeof(*rook), side);
         for (int x = -1; x <= 1; x += 2)
             for (int z = -1; z <= 1; z += 2)
-                block((Point3){center.x + x*.178f,.77f,center.z + z*.178f}, .071f, .072f, .12f, side);
+                block((Point3){center.x + x*.178f,center.y + .77f,center.z + z*.178f}, .071f, .072f, .12f, side);
         break;
     case QUEEN:
         turned(center, queen, sizeof(queen) / sizeof(*queen), side);
@@ -663,8 +1030,8 @@ static void miniature(int piece, Point3 center)
         break;
     case KING:
         turned(center, king, sizeof(king) / sizeof(*king), side);
-        block((Point3){center.x,1.01f,center.z}, .055f, .066f, .25f, side);
-        block((Point3){center.x,1.14f,center.z}, .156f, .060f, .062f, side);
+        block((Point3){center.x,center.y + 1.01f,center.z}, .055f, .066f, .25f, side);
+        block((Point3){center.x,center.y + 1.14f,center.z}, .156f, .060f, .062f, side);
         break;
     }
 }
@@ -679,13 +1046,17 @@ static void ring_mark(Point3 center, float inner, float outer, Color color)
     }
 }
 
-static void floor_outline(float x, float z, float inset, float width, Color color)
+static const Color warn_color = RGB(255, 64, 72);
+
+/* The varnish catches the light toward the far left of the board as the
+ * player sees it, and the near edge falls into shade. */
+static Color sheen(Color c, float x, float z)
 {
-    float low = inset, high = 1 - inset;
-    surface(x+low,z+low,x+high,z+low+width,0,color);
-    surface(x+low,z+high-width,x+high,z+high,0,color);
-    surface(x+low,z+low+width,x+low+width,z+high-width,0,color);
-    surface(x+high-width,z+low+width,x+high,z+high-width,0,color);
+    if (flipped) { x = -x; z = -z; }
+    float dx = x + 2.4f, dz = z - 2.8f;
+    float glow = .2f / (1 + (dx * dx + dz * dz) * .1f);
+    float shade = z < -1 ? (-1 - z) * .035f : 0;
+    return mix(mix(c, RGB(255,242,214), glow), RGB(30,18,10), shade);
 }
 
 static void wood_square(int at, Color base)
@@ -696,7 +1067,10 @@ static void wood_square(int at, Color base)
     Color near = mix(base, shade, .07f + (grain >> 29) * .009f);
     Color far = mix(base, light, .075f + (grain >> 29) * .009f);
     graded_quad((Point3){x,0,z}, (Point3){x+1,0,z}, (Point3){x+1,0,z+1}, (Point3){x,0,z+1},
-                near, base, far, mix(base, light, .07f), false);
+                sheen(near, x, z), sheen(base, x + 1, z), sheen(far, x + 1, z + 1),
+                sheen(mix(base, light, .07f), x, z + 1), false);
+    base = sheen(base, x + .5f, z + .5f);
+    far = sheen(far, x + .5f, z + .5f);
     for (unsigned i = 0; i < 5; ++i) {
         grain = grain * 1664525u + 1013904223u;
         float start = .10f + .175f * i + (grain >> 29) * .009f;
@@ -750,7 +1124,8 @@ static void table_grid(TableGame game, int w, int h)
         Color base = reversi ? RGB(38,119,84) : mix(wood, ink, (col % 3) * .045f);
         Color near = mix(base, ink, .12f);
         graded_quad((Point3){x,0,-4}, (Point3){right,0,-4}, (Point3){right,0,4},
-                    (Point3){x,0,4}, near, near, base, base, false);
+                    (Point3){x,0,4}, sheen(near, x, -4), sheen(near, right, -4), sheen(base, right, 4),
+                    sheen(base, x, 4), false);
         if (!reversi) {
             for (int strand = 1; strand <= 4; ++strand) {
                 float mid = x + (right - x) * (.16f * strand + .05f);
@@ -829,8 +1204,8 @@ static void shogi_tile(Point3 center, int piece)
     for (unsigned i = 0; i < 5; ++i) {
         float dx = facing * coordinates[i][0] * scale;
         float dz = facing * coordinates[i][1] * scale;
-        top[i] = (Point3){center.x + dx * .92f, .155f - dz * .15f * facing, center.z + dz * .92f};
-        bottom[i] = (Point3){center.x + dx, 0, center.z + dz};
+        top[i] = (Point3){center.x + dx * .92f, center.y + .155f - dz * .15f * facing, center.z + dz * .92f};
+        bottom[i] = (Point3){center.x + dx, center.y, center.z + dz};
         rim_points[i] = (Point3){bottom[i].x, top[i].y - .04f, bottom[i].z};
     }
     Color wood = piece > 0 ? RGB(246,209,142) : RGB(207,164,108);
@@ -848,77 +1223,174 @@ static void shogi_tile(Point3 center, int piece)
     }
     for (int i = 0; i < 4; ++i) {
         float across = -.19f + i * .12f;
-        Point3 a = {center.x + facing * across * scale, .195f, center.z - facing * .243f * scale};
-        Point3 b = {center.x + facing * (across + .015f) * scale, .133f, center.z + facing * .14f * scale};
+        Point3 a = {center.x + facing * across * scale, center.y + .195f, center.z - facing * .243f * scale};
+        Point3 b = {center.x + facing * (across + .015f) * scale, center.y + .133f, center.z + facing * .14f * scale};
         board_line(a,b,.006f,mix(wood,RGB(112,67,35),.13f));
     }
+}
+
+/* The same warnings for Xiangqi and Shogi, worked out again only when the
+ * position changes. */
+static void table_warnings(const TableView *view)
+{
+    if (warnings_valid && warned_side == view->position.side &&
+        !memcmp(warned_cells, view->position.cells, sizeof(warned_cells))) return;
+    warnings_valid = true;
+    warned_side = view->position.side;
+    memcpy(warned_cells, view->position.cells, sizeof(warned_cells));
+    memset(threatened, 0, sizeof(threatened));
+    check_square = -1;
+    TableGame game = view->game;
+    int side = view->position.side;
+    if (!arcade_options.board_warnings || view->result || view->review ||
+        (game != XIANGQI && game != SHOGI) || !(local_players || side > 0)) return;
+    if (table_in_check(&view->position, game, side)) check_square = view->position.king[side > 0];
+    static TablePosition other, test;
+    static TableMove theirs[TABLE_MOVES], ours[TABLE_MOVES];
+    other = view->position;
+    other.side = (int8_t)-side;
+    unsigned count = table_moves(&other, game, theirs);
+    int w = table_width(game), h = table_height(game);
+    for (unsigned i = 0; i < count; ++i) {
+        int at = theirs[i].to;
+        if (theirs[i].from >= TABLE_MAX || at >= w * h) continue;
+        int piece = view->position.cells[at];
+        if (!piece || (piece > 0) != (side > 0) || at == view->position.king[side > 0]) continue;
+        if (threatened[at]) continue;
+        test = view->position;
+        test.cells[at] = (int8_t)-piece;
+        unsigned own = table_moves(&test, game, ours);
+        bool defended = false;
+        for (unsigned k = 0; k < own && !defended; ++k) defended = ours[k].from < TABLE_MAX && ours[k].to == at;
+        threatened[at] = !defended;
+    }
+}
+
+static float pulse(float speed, float phase) { return .5f + .5f * sinf(frame_clock * speed + phase); }
+
+/* Ripples spread from where a piece lands. */
+static void draw_ripples(void)
+{
+    for (unsigned i = 0; i < RIPPLE_MAX; ++i) {
+        if (!ripples[i].age) continue;
+        float f = ripples[i].age / (float)RIPPLE_FRAMES;
+        float r = .22f + .5f * (1 - (1 - f) * (1 - f));
+        glow_ring(&glow_mesh, ripples[i].at, r - .07f, r + .07f, ripples[i].color, .85f * (1 - f));
+        if (++ripples[i].age > RIPPLE_FRAMES) ripples[i].age = 0;
+    }
+}
+
+/* Where the selected piece may go: a glowing dot for a quiet move, a
+ * pulsing ring and target corners for a capture. wave runs outward from
+ * the selected piece. unit is the cell size. */
+static void move_cue(Point3 p, float hx, float hz, float unit, bool take, float wave)
+{
+    if (take) {
+        glow_ring(&glow_mesh, p, .28f * unit, (.5f + .04f * wave) * unit, capture_color, .5f + .4f * wave);
+        float in = (.04f + .04f * wave) * unit;
+        corner_brackets(&mark_mesh, p, hx - in, hz - in, .15f * unit, .05f * unit, capture_color, .95f);
+    } else {
+        glow_disk(&mark_mesh, p, .2f * unit, RGB(20,120,92), .7f, 0, 0, 0, 0);
+        glow_disk(&glow_mesh, p, (.25f + .05f * wave) * unit, move_color, .4f + .35f * wave, 0, 0, 0, 0);
+        glow_disk(&mark_mesh, p, .085f * unit, RGB(214,255,236), .95f, .55f, 0, 0, 0);
+    }
+}
+
+static void cursor_mark(Point3 p, float hx, float hz, float unit, Color color, bool live)
+{
+    float in = (.045f + .035f * pulse(.12f, 0)) * unit;
+    blend_rect(&mark_mesh, p.x - hx + in, p.z - hz + in, p.x + hx - in, p.z + hz - in, color, live ? .17f : .08f);
+    corner_brackets(&mark_mesh, p, hx - in, hz - in, .21f * unit, .055f * unit, color, 1);
 }
 
 static void build_table_marks(void)
 {
     const TableView *view = table_view();
+    table_warnings(view);
     int w = table_width(view->game), h = table_height(view->game);
-    bool active = !view->result && (local_players || view->position.side > 0 || view->review);
-    bool intersections = view->game == XIANGQI || view->game == GO;
+    float hx = 4.f / w, hz = 4.f / h, unit = 2 * fminf(hx, hz);
+    bool turn = !view->result && (local_players || view->position.side > 0 || view->review);
+    bool cues = turn && !anim_t && !replay_t && !view->review;
+    float beat = pulse(.11f, 0);
+    Point3 from = view->selected >= 0 ? table_center(view->selected, w, h) : (Point3){0, 0, 0};
+    mesh = &mark_mesh;
     for (int at = 0; at < w * h; ++at) {
         Point3 p = table_center(at,w,h);
         if (view->have_last && (at == view->last.to || at == view->last.from))
-            ring_mark(p,.375f,.399f,RGB(240,176,81));
+            glow_disk(&mark_mesh, p, .5f * unit, RGB(255,190,84), .55f, 0, 0, 0, 0);
         else if (local_players && view->last_affected[at])
-            ring_mark(p,.353f,.395f,RGB(208,149,73));
-        if (!active) continue;
-        if (!view->review && (view->hints[at] & TABLE_MARK_TAKE))
-            ring_mark(p,.381f,.417f,capture_color);
-        if (!view->review && (view->hints[at] & TABLE_MARK_MOVE) && (view->game != GO || at == view->cursor)) {
-            round_top(p,(Ring){0,.12f},RGB(30,83,65));
-            round_top(p,(Ring){0,.078f},move_color);
+            glow_disk(&mark_mesh, p, .42f * unit, RGB(232,160,80), .35f, 0, 0, 0, 0);
+        if (at == check_square) {
+            glow_disk(&glow_mesh, p, .66f * unit, warn_color, .45f + .35f * beat, 0, 0, 0, 0);
+            glow_ring(&glow_mesh, p, .36f * unit, .52f * unit, warn_color, .9f);
+        } else if (threatened[at]) {
+            corner_brackets(&mark_mesh, p, hx * .94f, hz * .94f, .17f * unit, .05f * unit, warn_color,
+                            .5f + .45f * beat);
         }
-        if (at == view->selected)
-            ring_mark(p,.382f,.421f,move_color);
-        if (at == view->cursor) {
-            float x = 3.94f / w, z = 3.93f / h;
-            if (intersections) { x *= .97f; z *= .97f; }
-            Color cursor_color = view->dead[at] ? capture_color : gold;
-            surface(p.x-x,p.z-z,p.x+x,p.z-z+.035f,0,cursor_color);
-            surface(p.x-x,p.z+z-.035f,p.x+x,p.z+z,0,cursor_color);
-            surface(p.x-x,p.z-z,p.x-x+.035f,p.z+z,0,cursor_color);
-            surface(p.x+x-.035f,p.z-z,p.x+x,p.z+z,0,cursor_color);
+        if (cues) {
+            float dx = p.x - from.x, dz = p.z - from.z;
+            float wave = pulse(.17f, -sqrtf(dx * dx + dz * dz) * 1.2f / unit);
+            if (view->hints[at] & TABLE_MARK_TAKE) move_cue(p, hx, hz, unit, true, wave);
+            if ((view->hints[at] & TABLE_MARK_MOVE) && (view->game != GO || at == view->cursor))
+                move_cue(p, hx, hz, unit, false, wave);
+        }
+        if (turn && !view->review && at == view->selected)
+            glow_disk(&glow_mesh, p, .55f * unit, gold, .4f + .2f * beat, 0, 0, 0, 0);
+        if (turn && at == view->cursor) {
+            bool intersections = view->game == XIANGQI || view->game == GO;
+            float k = intersections ? .97f : 1;
+            cursor_mark(p, hx * k, hz * k, unit, view->dead[at] ? capture_color : gold,
+                        view->hints[at] != 0 || at == view->selected);
         }
         if (view->dead[at]) {
             board_line((Point3){p.x-.15f,0,p.z-.15f},(Point3){p.x+.15f,0,p.z+.15f},.028f,capture_color);
             board_line((Point3){p.x-.15f,0,p.z+.15f},(Point3){p.x+.15f,0,p.z-.15f},.028f,capture_color);
         }
     }
+    draw_ripples();
 }
+
+static void draw_table_piece(TableGame game, int piece, Point3 p, float radius);
 
 static void build_table_pieces(void)
 {
     const TableView *view = table_view();
     int w = table_width(view->game), h = table_height(view->game);
     float radius = view->game == XIANGQI ? .337f : view->game == REVERSI ? .376f : .319f;
-    mesh = &shadow_mesh;
+    float height = view->game == XIANGQI ? .2f : view->game == SHOGI ? .16f : .15f;
+    const int8_t *cells = shown_cells ? shown_cells : view->position.cells;
+    bool dead_shown = !replay_t;
     for (int at = 0; at < w * h; ++at) {
-        if (!view->position.cells[at] || view->dead[at]) continue;
-        Point3 p = table_center(at,w,h);
-        p.x += flipped ? -.047f : .047f;
-        p.z += flipped ? .050f : -.050f;
-        round_top(p, (Ring){0,radius+.025f}, view->game == REVERSI ? RGB(23,86,58) : RGB(135,87,53));
+        if (!cells[at] || (dead_shown && view->dead[at])) continue;
+        soft_shadow(&shadow_mesh, table_center(at,w,h), radius, height, cell_lift[at]);
     }
+    if (float_piece) soft_shadow(&shadow_mesh, (Point3){float_at.x, 0, float_at.z}, radius, height, float_at.y);
     mesh = &piece_mesh;
     for (int i = 0; i < w * h; ++i) {
         int at = flipped ? w * h - 1 - i : i;
-        int piece = view->position.cells[at];
-        if (!piece || view->dead[at]) continue;
+        int piece = cells[at];
+        if (!piece || (dead_shown && view->dead[at])) continue;
         Point3 p = table_center(at,w,h);
-        if (view->game == SHOGI) {
+        p.y = cell_lift[at];
+        ring_squash = cell_squash[at];
+        draw_table_piece(view->game, piece, p, radius);
+        ring_squash = 1;
+    }
+    if (float_piece) draw_table_piece(view->game, float_piece, float_at, radius);
+}
+
+static void draw_table_piece(TableGame game, int piece, Point3 p, float radius)
+{
+    {  /* one piece of a table game, standing at p (p.y lifts it) */
+        if (game == SHOGI) {
             shogi_tile(p,piece);
-        } else if (view->game == XIANGQI) {
+        } else if (game == XIANGQI) {
             table_disk(p,radius,.198f,piece > 0 ? RGB(122,42,29) : RGB(79,51,33),
                        piece > 0 ? RGB(239,190,128) : RGB(226,203,170),false);
-            p.y = .199f;
+            p.y += .199f;
             ring_mark(p,.228f,.247f,piece > 0 ? RGB(160,43,28) : RGB(74,55,41));
         } else {
-            bool go = view->game == GO;
+            bool go = game == GO;
             table_disk(p,radius,go ? .18f : .13f,piece > 0 ? RGB(29,31,34) : RGB(172,164,145),
                        piece > 0 ? RGB(58,65,72) : RGB(248,237,216),go);
         }
@@ -964,10 +1436,22 @@ static void draw_board_labels(void)
         ui_center((int)rank_labels[i].x,(int)rank_labels[i].y-4,1,paper,text);
     }
     if (tables && (view->game == XIANGQI || view->game == SHOGI)) {
-        for (int at = 0; at < w * h; ++at) {
-            int piece = view->position.cells[at];
+        const int8_t *cells = shown_cells ? shown_cells : view->position.cells;
+        for (int at = 0; at <= w * h; ++at) {
+            int piece = at < w * h ? cells[at] : float_piece;
             if (!piece) continue;
-            DrawPoint face = face_labels[at];
+            DrawPoint face;
+            if (at < w * h && cell_lift[at] > 0) {
+                Point3 p = table_center(at, w, h);
+                p.y = cell_lift[at] + (view->game == XIANGQI ? .20f : .16f);
+                face = project(p);
+            } else if (at < w * h) {
+                face = face_labels[at];
+            } else {
+                Point3 p = float_at;
+                p.y += view->game == XIANGQI ? .20f : .16f;
+                face = project(p);
+            }
             Color ink = (view->game == XIANGQI && piece > 0) || (view->game == SHOGI && abs(piece) >= S_TOKIN)
                         ? RGB(134,35,26) : RGB(52,34,24);
             ui_center((int)face.x,(int)face.y-4,1,ink,table_piece_symbol(view->game,piece));
@@ -975,9 +1459,28 @@ static void draw_board_labels(void)
     }
 }
 
+/* The table the board stands on: lit around the board, dark further out,
+ * with the board's own soft shadow on it. */
+static void table_top(void)
+{
+    const float y = -.25f, board = 4.36f, shade = 5.1f, far = 13;
+    const Color under = RGB(14,9,6), lit = RGB(70,46,30), dark = RGB(20,13,10);
+    const float ring[3] = {board, shade, far};
+    const Color colors[3] = {under, lit, dark};
+    for (int band = 0; band < 2; ++band) {
+        float a = ring[band], b = ring[band + 1];
+        Color ca = colors[band], cb = colors[band + 1];
+        graded_quad((Point3){-b,y,-b}, (Point3){b,y,-b}, (Point3){a,y,-a}, (Point3){-a,y,-a}, cb, cb, ca, ca, false);
+        graded_quad((Point3){-a,y,a}, (Point3){a,y,a}, (Point3){b,y,b}, (Point3){-b,y,b}, ca, ca, cb, cb, false);
+        graded_quad((Point3){-b,y,-b}, (Point3){-a,y,-a}, (Point3){-a,y,a}, (Point3){-b,y,b}, cb, ca, ca, cb, false);
+        graded_quad((Point3){a,y,-a}, (Point3){b,y,-b}, (Point3){b,y,b}, (Point3){a,y,a}, ca, cb, cb, ca, false);
+    }
+}
+
 static void board_frame(void)
 {
     const float outer = 4.36f, edge = 4.29f;
+    table_top();
     float x = flipped ? -outer : outer, face_x = flipped ? -edge : edge;
     float z = -x, face_z = -face_x;
     quad((Point3){-outer,-.25f,z}, (Point3){outer,-.25f,z},
@@ -1020,46 +1523,262 @@ static void build_surface(void)
 
 static void build_classic_marks(void)
 {
-    bool active = result == PLAYING && (local_players || position.side == BOARD_LIGHT);
+    bool turn = result == PLAYING && (local_players || position.side == BOARD_LIGHT);
+    bool cues_shown = turn && !anim_t && !replay_t;
     uint8_t cues[64] = {0};
-    move_cues(cues);
+    if (cues_shown) move_cues(cues);
+    float beat = pulse(.11f, 0);
+    Point3 from = selected >= 0 ? (Point3){selected % 8 - 3.5f, 0, 3.5f - selected / 8} : (Point3){0, 0, 0};
+    mesh = &mark_mesh;
     for (int at = 0; at < 64; ++at) {
         float x = at % 8 - 4, z = 3 - at / 8;
         Point3 center = {x+.5f,0,z+.5f};
         bool recent = have_last && (local_players ? recent_squares[at] :
                                    (last_move.from == at || last_move.to == at));
-        if (recent) floor_outline(x, z, .025f, .055f, RGB(244,188,89));
-        if (cues[at] & CUE_CAPTURE) ring_mark(center, .432f, .487f, capture_color);
-        if (cues[at] & CUE_LANDING) ring_mark(center, .112f, .184f, capture_color);
-        else if (cues[at] & CUE_MOVE) {
-            round_top(center, (Ring){0,.159f}, RGB(31,80,68));
-            round_top(center, (Ring){0,.112f}, move_color);
+        if (recent) blend_rect(&mark_mesh, x + .02f, z + .02f, x + .98f, z + .98f, RGB(255,190,84), .34f);
+        if (at == check_square) {
+            glow_disk(&glow_mesh, center, .7f, warn_color, .45f + .35f * beat, 0, 0, 0, 0);
+            glow_ring(&glow_mesh, center, .36f, .52f, warn_color, .9f);
+        } else if (threatened[at]) {
+            corner_brackets(&mark_mesh, center, .47f, .47f, .17f, .05f, warn_color, .5f + .45f * beat);
         }
-        if (active && at == selected) floor_outline(x, z, .035f, .043f, move_color);
-        if (active && at == cursor) floor_outline(x, z, .115f, .044f, gold);
+        if (cues[at]) {
+            float dx = center.x - from.x, dz = center.z - from.z;
+            float wave = pulse(.17f, -sqrtf(dx * dx + dz * dz) * 1.2f);
+            if (cues[at] & CUE_CAPTURE) move_cue(center, .5f, .5f, 1, true, wave);
+            if (cues[at] & CUE_LANDING) {
+                glow_disk(&glow_mesh, center, .25f + .05f * wave, capture_color, .6f + .3f * wave, 0, 0, 0, 0);
+                glow_disk(&mark_mesh, center, .085f, RGB(255,226,200), .95f, .55f, 0, 0, 0);
+            } else if (cues[at] & CUE_MOVE) {
+                move_cue(center, .5f, .5f, 1, false, wave);
+            }
+        }
+        if (turn && at == selected) {
+            blend_rect(&mark_mesh, x + .03f, z + .03f, x + .97f, z + .97f, gold, .2f);
+            glow_disk(&glow_mesh, center, .55f, gold, .4f + .2f * beat, 0, 0, 0, 0);
+        }
+        if (turn && at == cursor)
+            cursor_mark(center, .5f, .5f, 1, gold, selectable(at) || cues[at] || at == selected);
     }
+    draw_ripples();
+}
+
+static float classic_height(int piece)
+{
+    static const float heights[] = {0, .75f, .98f, 1.04f, .9f, 1.1f, 1.3f, .2f, .36f};
+    int kind = abs(piece);
+    return kind < 9 ? heights[kind] : 1;
 }
 
 static void build_classic_pieces(void)
 {
-    mesh = &shadow_mesh;
+    const int8_t *cells = shown_cells ? shown_cells : position.squares;
+    float radius = mode == BOARD_CHESS ? .33f : .4f;
     for (int at = 0; at < 64; ++at) {
-        if (!position.squares[at]) continue;
+        if (!cells[at]) continue;
         Point3 center = {at % 8 - 3.5f, 0, 3.5f - at / 8};
-        bool dark = (at / 8 + at % 8) & 1;
-        Color tile = dark ? RGB(119,83,58) : RGB(207,178,132);
-        round_top((Point3){center.x + (flipped ? -.12f : .12f), 0, center.z + (flipped ? .073f : -.073f)},
-                  (Ring){0,mode == BOARD_CHESS ? .386f : .418f}, mix(tile, RGB(56,38,29), .36f));
-        round_top((Point3){center.x + (flipped ? -.058f : .058f), 0, center.z + (flipped ? .042f : -.042f)},
-                  (Ring){0,mode == BOARD_CHESS ? .34f : .383f}, mix(tile, RGB(55,37,29), .65f));
+        soft_shadow(&shadow_mesh, center, radius, classic_height(cells[at]), cell_lift[at]);
     }
+    if (float_piece)
+        soft_shadow(&shadow_mesh, (Point3){float_at.x, 0, float_at.z}, radius, classic_height(float_piece), float_at.y);
+    if (float_piece2)
+        soft_shadow(&shadow_mesh, (Point3){float_at2.x, 0, float_at2.z}, radius, classic_height(float_piece2), float_at2.y);
     mesh = &piece_mesh;
     /* Draw far pieces first in screen order, including the oblique view. */
     for (int i = 0; i < BOARD_SQUARES; ++i) {
         int at = mode == BOARD_CHECKERS && !overhead ? i ^ 7 : i;
         if (flipped) at = BOARD_SQUARES - 1 - at;
-        if (position.squares[at])
-            miniature(position.squares[at], (Point3){at % 8 - 3.5f,0,3.5f - at / 8});
+        if (cells[at])
+            miniature(cells[at], (Point3){at % 8 - 3.5f, cell_lift[at], 3.5f - at / 8});
+    }
+    if (float_piece2) miniature(float_piece2, float_at2);
+    if (float_piece) miniature(float_piece, float_at);
+}
+
+/* ---- move animation ---- */
+
+static uint32_t fx_seed = 0x9e3779b9u;
+static float fx_random(void)
+{
+    fx_seed = fx_seed * 1664525u + 1013904223u;
+    return (fx_seed >> 8) / 16777216.f;
+}
+
+static Point3 cell_point(int at)
+{
+    if (extended()) {
+        TableGame game = table_view()->game;
+        return table_center(at, table_width(game), table_height(game));
+    }
+    return (Point3){at % 8 - 3.5f, 0, 3.5f - at / 8};
+}
+
+static void add_ripple(Point3 at, Color color)
+{
+    unsigned slot = 0;
+    for (unsigned i = 0; i < RIPPLE_MAX; ++i) {
+        if (!ripples[i].age) { slot = i; break; }
+        if (ripples[i].age > ripples[slot].age) slot = i;
+    }
+    ripples[slot].at = at;
+    ripples[slot].age = 1;
+    ripples[slot].color = color;
+}
+
+/* A taken piece bursts into sparks. */
+static void burst(Point3 at, int piece)
+{
+    DrawPoint p = project((Point3){at.x, .3f, at.z});
+    Color hot = piece > 0 ? RGB(255,232,170) : RGB(255,150,86);
+    add_ripple(at, capture_color);
+    for (unsigned n = 0, i = 0; i < SPARK_MAX && n < 16; ++i) {
+        if (sparks[i].life) continue;
+        float angle = fx_random() * 6.2832f, speed = .8f + fx_random() * 2.6f;
+        sparks[i].x = p.x;
+        sparks[i].y = p.y;
+        sparks[i].vx = cosf(angle) * speed;
+        sparks[i].vy = sinf(angle) * speed * .6f - 1.6f;
+        sparks[i].life = 16 + (unsigned)(fx_random() * 16);
+        sparks[i].age = 0;
+        sparks[i].color = n & 1 ? hot : RGB(255,250,232);
+        ++n;
+    }
+}
+
+static void clear_animation(void)
+{
+    anim_t = 0;
+    lift_amount = 0;
+    lift_square = -1;
+    memset(sparks, 0, sizeof(sparks));
+    memset(ripples, 0, sizeof(ripples));
+}
+
+static void start_move_animation(const int8_t *before, const int8_t *after, int from, int to,
+                                 int castle_from, int castle_to)
+{
+    int n = 64;
+    if (extended()) {
+        TableGame game = table_view()->game;
+        n = table_width(game) * table_height(game);
+    }
+    if (to < 0 || to >= n) return;
+    memcpy(anim_before, before, (size_t)n);
+    memset(anim_taken, 0, sizeof(anim_taken));
+    memset(flip_order, 0, sizeof(flip_order));
+    anim_from = from;
+    anim_to = to;
+    rook_from = castle_from;
+    rook_to = castle_to;
+    /* outflanked discs turn over nearest first */
+    float distance[TABLE_MAX];
+    unsigned flips = 0;
+    Point3 landing = cell_point(to);
+    for (int i = 0; i < n; ++i) {
+        if (!before[i]) continue;
+        if (i == to) { anim_taken[i] = from >= 0; continue; }
+        if (i == from || i == castle_from) continue;
+        if (!after[i]) {
+            anim_taken[i] = true;
+        } else if (after[i] == -before[i]) {
+            Point3 p = cell_point(i);
+            distance[i] = (p.x - landing.x) * (p.x - landing.x) + (p.z - landing.z) * (p.z - landing.z);
+            flip_order[i] = 1;
+            ++flips;
+        }
+    }
+    for (int i = 0; i < n; ++i) {
+        if (!flip_order[i]) continue;
+        unsigned rank = 1;
+        for (int j = 0; j < n; ++j)
+            if (flip_order[j] && j != i && (distance[j] < distance[i] || (distance[j] == distance[i] && j < i))) ++rank;
+        flip_order[i] = (uint8_t)rank;
+    }
+    if (from >= 0) {
+        Point3 a = cell_point(from);
+        float dx = a.x - landing.x, dz = a.z - landing.z;
+        anim_arc = .3f + .08f * sqrtf(dx * dx + dz * dz);
+        if (!extended() && mode == BOARD_CHESS && abs(before[from]) == KNIGHT) anim_arc = .85f;
+    }
+    anim_length = HOP_FRAMES + (flips ? FLIP_GAP * (flips - 1) + FLIP_FRAMES : 0);
+    anim_t = 1;
+    anim_burst = false;
+    lift_amount = 0;
+    lift_square = -1;
+    mesh_dirty = true;
+}
+
+/* This frame of the move animation: fills anim_cells, the pieces in
+ * flight and the per-cell lift. */
+static void animate(const int8_t *cells, int n)
+{
+    float e = anim_t >= HOP_FRAMES ? 1 : anim_t / (float)HOP_FRAMES;
+    float s = e * e * (3 - 2 * e);
+    Point3 to = cell_point(anim_to);
+    bool hit = anim_from >= 0 ? e >= .8f : e >= 1;
+    if (anim_t < HOP_FRAMES) {
+        memcpy(anim_cells, anim_before, (size_t)n);
+        if (anim_from >= 0) {
+            Point3 from = cell_point(anim_from);
+            float_piece = anim_before[anim_from];
+            anim_cells[anim_from] = 0;
+            float_at = (Point3){from.x + (to.x - from.x) * s, anim_arc * 4 * e * (1 - e),
+                                from.z + (to.z - from.z) * s};
+        } else {
+            /* a placed stone or dropped piece comes down onto its point */
+            float_piece = cells[anim_to];
+            anim_cells[anim_to] = 0;
+            float_at = (Point3){to.x, 1.5f * (1 - s) * (1 - s), to.z};
+        }
+        if (rook_from >= 0) {
+            Point3 a = cell_point(rook_from), b = cell_point(rook_to);
+            float_piece2 = anim_before[rook_from];
+            anim_cells[rook_from] = 0;
+            float_at2 = (Point3){a.x + (b.x - a.x) * s, .3f * 4 * e * (1 - e), a.z + (b.z - a.z) * s};
+        }
+        if (hit)
+            for (int i = 0; i < n; ++i)
+                if (anim_taken[i]) anim_cells[i] = 0;
+    } else {
+        memcpy(anim_cells, cells, (size_t)n);
+        if (anim_t == HOP_FRAMES) add_ripple(to, gold);
+        for (int i = 0; i < n; ++i) {
+            if (!flip_order[i]) continue;
+            unsigned start = HOP_FRAMES + FLIP_GAP * (flip_order[i] - 1u);
+            if (anim_t < start) { anim_cells[i] = anim_before[i]; continue; }
+            if (anim_t >= start + FLIP_FRAMES) continue;
+            float f = (anim_t - start) / (float)FLIP_FRAMES;
+            if (f < .5f) anim_cells[i] = anim_before[i];
+            cell_lift[i] = .45f * sinf(3.14159f * f);
+            float c = fabsf(cosf(3.14159f * f));
+            cell_squash[i] = c < .08f ? .08f : c;
+        }
+    }
+    if (anim_t < HOP_FRAMES) {
+        /* until they land, outflanked discs keep their colour */
+        for (int i = 0; i < n; ++i) if (flip_order[i]) anim_cells[i] = anim_before[i];
+    }
+    if (hit && !anim_burst) {
+        anim_burst = true;
+        for (int i = 0; i < n; ++i)
+            if (anim_taken[i]) burst(cell_point(i), anim_before[i]);
+    }
+    shown_cells = anim_cells;
+    if (++anim_t > anim_length) anim_t = 0;
+}
+
+static void draw_sparks(void)
+{
+    for (unsigned i = 0; i < SPARK_MAX; ++i) {
+        if (!sparks[i].life) continue;
+        float f = sparks[i].age / (float)sparks[i].life;
+        int radius = (int)(1.5f + 3 * (1 - f));
+        light_disk((int)sparks[i].x, (int)sparks[i].y, radius, mix(RGB(0,0,0), sparks[i].color, 1 - f * f));
+        sparks[i].x += sparks[i].vx;
+        sparks[i].y += sparks[i].vy;
+        sparks[i].vy += .17f;
+        sparks[i].vx *= .96f;
+        if (++sparks[i].age >= sparks[i].life) sparks[i].life = 0;
     }
 }
 
@@ -1069,25 +1788,79 @@ static void update_board_meshes(void)
     bool tables = extended();
     const int8_t *cells = tables ? view->position.cells : position.squares;
     size_t count = tables ? sizeof(view->position.cells) : sizeof(position.squares);
+    int w = tables ? table_width(view->game) : 8, h = tables ? table_height(view->game) : 8;
+    static bool was_moving;
+    shown_cells = NULL;
+    float_piece = float_piece2 = 0;
+    for (unsigned i = 0; i < TABLE_MAX; ++i) { cell_lift[i] = 0; cell_squash[i] = 1; }
+    bool moving = false;
+    if (replay_t) {
+        memcpy(replay_cells, replay_t <= REPLAY_BEFORE + REPLAY_MOVE ? replay_before : cells, count);
+        if (replay_t > REPLAY_BEFORE && replay_t <= REPLAY_BEFORE + REPLAY_MOVE) {
+            float e = (replay_t - REPLAY_BEFORE) / (float)REPLAY_MOVE;
+            e = e * e * (3 - 2 * e);
+            Point3 to = cell_point(replay_to);
+            if (replay_from >= 0) {
+                Point3 from = cell_point(replay_from);
+                float_piece = replay_before[replay_from];
+                replay_cells[replay_from] = 0;
+                float_at = (Point3){from.x + (to.x - from.x) * e, 0.9f * e * (1 - e) * 4 * 0.35f,
+                                    from.z + (to.z - from.z) * e};
+            } else {
+                /* a placement or drop: the piece comes down onto its point */
+                float_piece = cells[replay_to];
+                float_at = (Point3){to.x, (1 - e) * 1.2f, to.z};
+            }
+            if (!float_piece) float_piece = cells[replay_to];
+        }
+        shown_cells = replay_cells;
+        moving = true;
+    } else if (anim_t) {
+        animate(cells, w * h);
+        moving = true;
+    }
+    /* the selected piece rises off the board, and settles when let go */
+    int want = -1;
+    if (!anim_t && !replay_t) {
+        if (tables) {
+            if (!view->result && !view->review && (local_players || view->position.side > 0)) want = view->selected;
+        } else if (result == PLAYING && (local_players || position.side == BOARD_LIGHT)) {
+            want = selected;
+        }
+    }
+    float old_lift = lift_amount;
+    if (want != lift_square) {
+        lift_amount -= 1.f / LIFT_FRAMES;
+        if (lift_amount <= 0) { lift_amount = 0; lift_square = want; }
+    } else if (want >= 0 && lift_amount < 1) {
+        lift_amount = fminf(1, lift_amount + 1.f / LIFT_FRAMES);
+    }
+    if (lift_square >= 0 && lift_square < TABLE_MAX && lift_amount > 0) {
+        float e = lift_amount;
+        cell_lift[lift_square] = (tables ? .2f : .26f) * e * e * (3 - 2 * e);
+    }
+    moving |= lift_amount != old_lift;
+
     if (camera_dirty) {
         build_surface();
         project_board_labels();
     }
-    if (camera_dirty || memcmp(drawn_cells, cells, count) ||
+    const int8_t *drawn = shown_cells ? shown_cells : cells;
+    if (camera_dirty || moving || was_moving || memcmp(drawn_cells, drawn, count) ||
         (tables && memcmp(drawn_dead, view->dead, sizeof(drawn_dead)))) {
         reset_mesh(&shadow_mesh);
         reset_mesh(&piece_mesh);
         if (tables) build_table_pieces();
         else build_classic_pieces();
-        memcpy(drawn_cells, cells, count);
+        memcpy(drawn_cells, drawn, count);
         if (tables) memcpy(drawn_dead, view->dead, sizeof(drawn_dead));
     }
-    if (camera_dirty || mesh_dirty) {
-        reset_mesh(&mark_mesh);
-        mesh = &mark_mesh;
-        if (tables) build_table_marks();
-        else build_classic_marks();
-    }
+    was_moving = moving;
+    /* the marks pulse, so they are made afresh every frame */
+    reset_mesh(&mark_mesh);
+    reset_mesh(&glow_mesh);
+    if (tables) build_table_marks();
+    else build_classic_marks();
     camera_dirty = mesh_dirty = false;
 }
 
@@ -1138,6 +1911,17 @@ void board_panel_detail(int y, Color color, const char *text)
     label(BOARD_PANEL_TEXT, y + 12, 1, color, text + split + 1);
 }
 
+void board_panel_hints(const ControlHint *hints, unsigned count)
+{
+    int top = 247 - (int)count * 17;
+    rect(BOARD_PANEL_TEXT, top - 6, BOARD_PANEL_INNER, 1, UI_BORDER);
+    for (unsigned i = 0; i < count; ++i) {
+        bool primary = i == 0 && hints[i].button == BUTTON_CONFIRM;
+        prompt(BOARD_PANEL_TEXT - 1, top + (int)i * 17, hints[i].button,
+               primary ? paper : muted, hints[i].action);
+    }
+}
+
 void board_panel_result(const char *title, const char *detail, MenuAction focus)
 {
     label(BOARD_PANEL_TEXT, 76, 1, gold, title);
@@ -1186,8 +1970,7 @@ static void draw_match_panel(MenuAction focus)
             ui_center(left + 13, top + 4, 1, paper, initials[i]);
         }
         label(x, 181, 1, gold, piece_names[promotions[promotion_choice]]);
-        prompt(x, 200, BUTTON_CONFIRM, paper, "Promote");
-        prompt(x, 223, BUTTON_BACK, muted, "Cancel");
+        board_panel_hints((const ControlHint[]){{BUTTON_CONFIRM, "Promote"}, {BUTTON_BACK, "Cancel"}}, 2);
         return;
     }
 
@@ -1200,12 +1983,16 @@ static void draw_match_panel(MenuAction focus)
                  8 - last_move.from / 8, 'a' + last_move.to % 8, 8 - last_move.to / 8);
         label(x, 146, 1, muted, text);
     }
+    ControlHint hints[5];
+    unsigned count = 0;
     if (human) {
-        prompt(x, 166, BUTTON_CONFIRM, paper, selected >= 0 ? "Move" : "Select");
-        if (selected >= 0 && position.chain < 0) prompt(x, 184, BUTTON_BACK, muted, "Cancel");
+        hints[count++] = (ControlHint){BUTTON_CONFIRM, selected >= 0 ? "Move" : "Select"};
+        if (selected >= 0 && position.chain < 0) hints[count++] = (ControlHint){BUTTON_BACK, "Cancel"};
     }
-    prompt(x, 205, BUTTON_TRIANGLE, muted, "View");
-    prompt(x - 2, 226, BUTTON_START, muted, "Pause");
+    hints[count++] = (ControlHint){BUTTON_TRIANGLE, "View"};
+    hints[count++] = (ControlHint){BUTTON_SELECT, "Moves"};
+    hints[count++] = (ControlHint){BUTTON_START, "Menu"};
+    board_panel_hints(hints, count);
 }
 
 static void draw_handoff(void)
@@ -1233,30 +2020,148 @@ static void draw_handoff(void)
     ui_action(175, 184, 130, 27, "Continue", BUTTON_CONFIRM, true);
 }
 
-static void draw(MenuAction focus)
+/* Taken pieces as small chips above the board: the dark side's losses on
+ * the left, the light side's on the right, one chip per kind with a count. */
+static void draw_captures(void)
 {
-    if (paused) {
-        ui_game_menu(board_title_name(game_choice), "Paused", true, false, focus);
-        return;
+    bool tables = extended();
+    const TableView *view = table_view();
+    if (tables && view->game != XIANGQI) return; /* Shogi keeps its hands; Go and Reversi count */
+    const int8_t *cells = tables ? view->position.cells : position.squares;
+    int cell_count = tables ? 90 : 64;
+    static const char *const chess_letters[] = {"", "P", "N", "B", "R", "Q", "K"};
+    static const int chess_start[] = {0, 8, 2, 2, 2, 1, 0};
+    static const int xiangqi_start[] = {0, 0, 2, 2, 2, 2, 2, 5};
+    const char *const *letters = chess_letters;
+    const int *start = chess_start;
+    int kinds = 6;
+    if (tables) {
+        static const char *const xiangqi_letters[] = {"", "G", "A", "E", "H", "R", "C", "S"};
+        letters = xiangqi_letters;
+        start = xiangqi_start;
+        kinds = 8;
     }
+    for (int side = -1; side <= 1; side += 2) {
+        int have[9] = {0};
+        for (int at = 0; at < cell_count; ++at)
+            if (cells[at] && (cells[at] > 0) == (side > 0)) ++have[abs(cells[at])];
+        int taken[9] = {0}, total = 0;
+        if (mode == BOARD_CHECKERS && !tables) {
+            taken[1] = 12 - have[MAN] - have[CROWN];
+            total = taken[1];
+        } else {
+            int promoted = 0;
+            for (int k = 2; k < kinds; ++k) if (have[k] > start[k]) promoted += have[k] - start[k];
+            for (int k = 1; k < kinds; ++k) {
+                taken[k] = start[k] - have[k] - (k == 1 && !tables ? promoted : 0);
+                if (taken[k] < 0) taken[k] = 0;
+                total += taken[k];
+            }
+        }
+        if (!total) continue;
+        /* chips coloured like the pieces that were lost */
+        bool light = side > 0;
+        Color fill, ink;
+        if (tables) { fill = RGB(236, 210, 170); ink = light ? RGB(170, 40, 28) : RGB(52, 34, 24); }
+        else if (mode == BOARD_CHECKERS) { fill = light ? RGB(200, 58, 46) : RGB(44, 44, 48); ink = paper; }
+        else { fill = light ? RGB(240, 226, 196) : RGB(58, 52, 50); ink = light ? RGB(52, 40, 30) : paper; }
+        char items[9][12];
+        int widths[9], width = 0;
+        for (int k = 1; k < kinds; ++k) {
+            widths[k] = 0;
+            if (!taken[k]) continue;
+            if (taken[k] > 1) snprintf(items[k], sizeof(items[k]), "%d", taken[k]);
+            else items[k][0] = 0;
+            widths[k] = 15 + (items[k][0] ? label_width(1, items[k]) + 1 : 0) + 4;
+            width += widths[k];
+        }
+        int x = light ? 384 - width + 4 : 8;
+        half_tint_rect(x - 4, 3, width + 2, 18, RGB(6, 8, 10));
+        for (int k = 1; k < kinds; ++k) {
+            if (!taken[k]) continue;
+            disk(x + 7, 12, 7, fill);
+            if (mode != BOARD_CHECKERS || tables) ui_center(x + 7, 8, 1, ink, letters[k]);
+            if (items[k][0]) label(x + 16, 8, 1, paper, items[k]);
+            x += widths[k];
+        }
+    }
+}
+
+/* The move list over the left of the board: newest at the bottom, numbered,
+ * with a chip in each side's colour. */
+static void draw_move_log(void)
+{
+    const int x = 10, y = 26, w = 200, row = 13, visible = 13;
+    int height = 30 + visible * row + 18;
+    half_tint_rect(0, 0, 392, HEIGHT, RGB(4, 6, 9));
+    ui_panel(x, y, w, height);
+    rect(x + 1, y + 1, w - 2, 3, UI_ACCENT);
+    label(x + 10, y + 10, 1, UI_TEXT, "Moves");
+    char count[16];
+    snprintf(count, sizeof(count), "%u played", log_count);
+    label(x + w - 10 - label_width(1, count), y + 10, 1, UI_MUTED, count);
+    if (!log_count) ui_center(x + w / 2, y + 60, 1, UI_MUTED, "No moves yet");
+    int last = (int)log_count - 1 - (int)log_scroll;
+    for (int i = 0; i < visible; ++i) {
+        int index = last - (visible - 1 - i);
+        if (index < 0) continue;
+        int ty = y + 28 + i * row;
+        bool newest = index == (int)log_count - 1;
+        if (newest) half_tint_rect(x + 4, ty - 2, w - 8, row, RGB(60, 90, 80));
+        char number[12];
+        snprintf(number, sizeof(number), "%d", index + 1);
+        label(x + 34 - label_width(1, number), ty, 1, UI_MUTED, number);
+        bool light = move_log[index].side > 0;
+        disk(x + 46, ty + 4, 4, light ? RGB(240, 226, 196) : RGB(70, 62, 58));
+        label(x + 56, ty, 1, newest ? gold : paper, move_log[index].text);
+    }
+    int hy = y + height - 16;
+    prompt(x + 8, hy, BUTTON_DPAD_VERTICAL, UI_MUTED, "Scroll");
+    prompt(x + 82, hy, BUTTON_L, UI_MUTED, "Replay");
+    prompt(x + 150, hy, BUTTON_BACK, UI_MUTED, "Close");
+}
+
+static void draw_view(MenuAction focus)
+{
     if (handoff) {
         draw_handoff();
         return;
     }
     if (!run_ended()) PERF_PLAY_DRAW();
     gpu_begin();
-    rect(0, 0, WIDTH, HEIGHT, mode == BOARD_CHESS ? RGB(15,19,23) : RGB(15,26,34));
-    if (camera_dirty || mesh_dirty) update_board_meshes();
+    rect(0, 0, WIDTH, HEIGHT, RGB(12,9,7));
+    ++frame_clock;
+    update_board_meshes();
     const DrawTriangleBatch layers[] = {
-        {surface_mesh.buffers[surface_mesh.slot], surface_mesh.count},
-        {shadow_mesh.buffers[shadow_mesh.slot], shadow_mesh.count},
-        {mark_mesh.buffers[mark_mesh.slot], mark_mesh.count},
-        {piece_mesh.buffers[piece_mesh.slot], piece_mesh.count},
+        {surface_mesh.buffers[surface_mesh.slot], surface_mesh.count, BATCH_SOLID},
+        {shadow_mesh.buffers[shadow_mesh.slot], shadow_mesh.count, BATCH_ALPHA},
+        {mark_mesh.buffers[mark_mesh.slot], mark_mesh.count, BATCH_ALPHA},
+        {glow_mesh.buffers[glow_mesh.slot], glow_mesh.count, BATCH_ADD},
+        {piece_mesh.buffers[piece_mesh.slot], piece_mesh.count, BATCH_SOLID},
     };
     gpu_triangles(layers, sizeof(layers) / sizeof(*layers));
+    draw_sparks();
     draw_board_labels();
+    draw_captures();
     if (extended()) table_draw_panel(focus);
     else draw_match_panel(focus);
+    if (log_open && !replay_t && !run_ended()) draw_move_log();
+    if (replay_t) {
+        /* a tag over the board so a replay is never mistaken for play */
+        const char *text = replay_t <= REPLAY_BEFORE ? "Replay: before" :
+                           replay_t <= REPLAY_BEFORE + REPLAY_MOVE ? "Replay: the move" : "Replay: after";
+        int w = label_width(1, text) + 20;
+        half_tint_rect(196 - w / 2, 6, w, 16, RGB(8, 7, 6));
+        half_tint_rect(196 - w / 2, 6, w, 16, RGB(8, 7, 6));
+        rect(196 - w / 2, 21, w, 1, gold);
+        ui_center(196, 10, 1, gold, text);
+    }
+}
+
+static void draw(MenuAction focus)
+{
+    draw_view(focus);
+    if (paused) ui_game_menu(board_title_name(game_choice), "Paused", NULL, true, false, focus);
 }
 
 static bool pause_menu_open(void) { return paused; }

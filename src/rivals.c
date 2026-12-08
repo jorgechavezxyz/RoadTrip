@@ -1,4 +1,5 @@
 #include "rivals.h"
+#include <stdarg.h>
 #include <stdio.h>
 
 static const RivalProfile profiles[RIVAL_STYLE_COUNT] = {
@@ -115,4 +116,90 @@ void rival_rank_row(int x, int y, int right, unsigned rank, const char *name,
         }
     }
     label(x, y, 1, color, fitted);
+}
+
+void hud_panel(int x, int y, int w, int h)
+{
+    const Color shade = RGB(14, 20, 28);
+    half_tint_rect(x + 1, y, w - 2, 1, shade);
+    half_tint_rect(x, y + 1, w, h - 2, shade);
+    half_tint_rect(x + 1, y + h - 1, w - 2, 1, shade);
+}
+
+/* Lift dark snake/cell colours so names stay legible on the dark panel. */
+static Color legible(Color color)
+{
+    unsigned r = (color & 31) << 3, g = ((color >> 5) & 63) << 2, b = ((color >> 11) & 31) << 3;
+    unsigned luma = (r * 3 + g * 6 + b) / 10;
+    if (luma >= 150) return color;
+    unsigned lift = 150 - luma;
+    r += (255 - r) * lift / 150; g += (255 - g) * lift / 150; b += (255 - b) * lift / 150;
+    return RGB(r, g, b);
+}
+
+void rank_board(int x, int y, const char *title, const RankEntry *rows, unsigned count,
+                unsigned you_rank, unsigned you_score, Color you_color)
+{
+    bool listed = false;
+    for (unsigned i = 0; i < count; ++i) listed |= rows[i].you;
+    bool extra = !listed && you_rank;
+    int h = 25 + (int)count * 11 + (extra ? 14 : 0);
+    hud_panel(x, y, RANK_BOARD_W, h);
+    label(x + 8, y + 6, 1, UI_TEXT, title);
+    rect(x + 8, y + 18, RANK_BOARD_W - 16, 1, UI_BORDER);
+    int right = x + RANK_BOARD_W - 8;
+    for (unsigned i = 0; i < count; ++i) {
+        int row = y + 23 + (int)i * 11;
+        if (rows[i].you) half_tint_rect(x + 4, row - 2, RANK_BOARD_W - 8, 11, RGB(90, 120, 150));
+        rival_rank_row(x + 8, row, right, i + 1, rows[i].you ? "You" : rows[i].name,
+                       rows[i].score, legible(rows[i].color));
+    }
+    if (extra) {
+        int row = y + 23 + (int)count * 11 + 3;
+        rect(x + 8, row - 3, RANK_BOARD_W - 16, 1, UI_BORDER);
+        half_tint_rect(x + 4, row - 1, RANK_BOARD_W - 8, 11, RGB(90, 120, 150));
+        rival_rank_row(x + 8, row + 1, right, you_rank, "You", you_score, legible(you_color));
+    }
+}
+
+/* ---- kill feed ---- */
+
+enum { FEED_LINES = 3, FEED_LIFE = 240, FEED_FADE = 50 };
+static struct { char text[40]; Color color; unsigned age; } feed[FEED_LINES];
+static unsigned feed_count;
+
+void feed_reset(void) { feed_count = 0; }
+
+void feed_push(Color color, const char *format, ...)
+{
+    if (!arcade_options.kill_feed) return;
+    if (feed_count == FEED_LINES) {
+        for (unsigned i = 1; i < FEED_LINES; ++i) feed[i - 1] = feed[i];
+        --feed_count;
+    }
+    va_list args;
+    va_start(args, format);
+    vsnprintf(feed[feed_count].text, sizeof(feed[0].text), format, args);
+    va_end(args);
+    feed[feed_count].color = color;
+    feed[feed_count].age = 0;
+    ++feed_count;
+}
+
+void feed_draw(int x, int y)
+{
+    /* drop expired lines, oldest first */
+    while (feed_count && feed[0].age >= FEED_LIFE) {
+        for (unsigned i = 1; i < feed_count; ++i) feed[i - 1] = feed[i];
+        --feed_count;
+    }
+    for (unsigned i = 0; i < feed_count; ++i) {
+        bool fading = feed[i].age > FEED_LIFE - FEED_FADE;
+        int w = label_width(1, feed[i].text) + 12;
+        int row = y + (int)i * 16;
+        half_tint_rect(x, row, w, 14, RGB(8, 10, 12));
+        if (!fading) half_tint_rect(x, row, w, 14, RGB(8, 10, 12));
+        label(x + 6, row + 3, 1, fading ? UI_MUTED : feed[i].color, feed[i].text);
+        ++feed[i].age;
+    }
 }

@@ -50,8 +50,8 @@ static void finish(unsigned result, const char *message)
     view.result = result;
     memset(view.hints, 0, sizeof(view.hints));
     snprintf(view.detail,sizeof(view.detail),"%s",message);
-    audio_play(result == TABLE_WIN || (local_players && result == TABLE_LOSS) ? SFX_BOARD_WIN :
-               result == TABLE_LOSS ? SFX_BOARD_LOSS : SFX_DRAW);
+    audio_play_after(result == TABLE_WIN || (local_players && result == TABLE_LOSS) ? SFX_BOARD_WIN :
+                     result == TABLE_LOSS ? SFX_BOARD_LOSS : SFX_DRAW, BOARD_LAND_MS + 150);
 }
 
 static void refresh_hints(void)
@@ -161,7 +161,8 @@ void table_match_start(TableGame game, unsigned level, uint32_t seed, bool two_p
         table_go_history_add(&go_history, view.position.hash);
     }
     prepare_turn();
-    audio_music(view.game == GO || view.game == REVERSI ? MUSIC_CHECKERS : MUSIC_CHESS);
+    audio_music(view.game == XIANGQI ? MUSIC_XIANGQI : view.game == GO ? MUSIC_GO :
+                view.game == SHOGI ? MUSIC_SHOGI : MUSIC_REVERSI);
 }
 
 void table_reveal_turn(void)
@@ -190,7 +191,13 @@ static void play(TableMove move)
     view.selected = -1;
     view.drop = 0;
     view.promotion = false;
-    audio_play(move.to == TABLE_PASS ? SFX_MENU : take ? SFX_WOOD_TAKE : SFX_WOOD_MOVE);
+    /* each game's own pieces, heard as the piece lands */
+    SoundEffect touch = view.game == GO ? (take ? SFX_GO_CAPTURE : SFX_GO_PLACE) :
+                        view.game == REVERSI ? SFX_REVERSI_PLACE :
+                        view.game == SHOGI ? (take ? SFX_SHOGI_TAKE : SFX_SHOGI_MOVE) :
+                        (take ? SFX_XIANGQI_TAKE : SFX_XIANGQI_MOVE);
+    if (move.to == TABLE_PASS) audio_play(SFX_MENU);
+    else audio_play_after(touch, BOARD_LAND_MS);
     in_check = table_in_check(&view.position,view.game,view.position.side);
     uint64_t key = table_key(&view.position,view.game);
     if (!placement() && repetition(key, in_check)) return;
@@ -220,9 +227,9 @@ static void play(TableMove move)
     } else if (view.game == XIANGQI && view.position.quiet >= 120) {
         finish(TABLE_DRAW,"120 quiet plies");
     } else if (in_check) {
-        audio_play(SFX_CHECK);
+        audio_play_after(SFX_CHECK, BOARD_LAND_MS + 60);
     } else if (move.promote) {
-        audio_play(SFX_UPGRADE);
+        audio_play_after(SFX_UPGRADE, BOARD_LAND_MS + 60);
     }
 }
 
@@ -377,9 +384,9 @@ void table_draw_panel(MenuAction focus)
         label(x,110,1,paper,line);
         snprintf(line,sizeof(line),"White %d.%d",review_score[0]/2,(review_score[0]%2)*5);
         label(x,124,1,paper,line);
-        prompt(x,151,BUTTON_CONFIRM,paper,"Mark dead");
-        prompt(x,174,BUTTON_SQUARE,paper,"Finish");
-        if (!review_limit) prompt(x,197,BUTTON_BACK,muted,"Resume");
+        ControlHint hints[3] = {{BUTTON_CONFIRM, "Mark dead"}, {BUTTON_SQUARE, "Finish"},
+                                {BUTTON_BACK, "Resume"}};
+        board_panel_hints(hints, review_limit ? 2 : 3);
         return;
     }
     bool first = view.position.side > 0;
@@ -443,18 +450,22 @@ void table_draw_panel(MenuAction focus)
         label(x,148,1,muted,line);
     }
     if (view.promotion) {
-        prompt(x,175,BUTTON_CONFIRM,paper,"Promote");
-        prompt(x,199,BUTTON_BACK,muted,"Keep");
+        board_panel_hints((const ControlHint[]){{BUTTON_CONFIRM, "Promote"}, {BUTTON_BACK, "Keep"}}, 2);
         return;
     }
+    ControlHint hints[5];
+    unsigned count = 0;
     if (human) {
         const char *action = placement() ? "Place" : view.selected >= 0 ? "Move" : view.drop ? "Drop" : "Select";
         if (view.game == REVERSI && choices[0].to == TABLE_PASS) action = "Pass";
-        prompt(x,175,BUTTON_CONFIRM,paper,action);
-        if (view.game == GO) prompt(x,191,BUTTON_SQUARE,muted,"Pass");
-        if (view.game == SHOGI) prompt(x,191,BUTTON_SQUARE,muted,"Hand");
-        if (view.game == XIANGQI && view.selected >= 0) prompt(x,191,BUTTON_BACK,muted,"Back");
+        hints[count++] = (ControlHint){BUTTON_CONFIRM, action};
+        if (view.game == GO) hints[count++] = (ControlHint){BUTTON_SQUARE, "Pass"};
+        if (view.game == SHOGI) hints[count++] = (ControlHint){BUTTON_SQUARE, "Hand"};
+        if (view.game == XIANGQI && view.selected >= 0) hints[count++] = (ControlHint){BUTTON_BACK, "Back"};
     }
-    prompt(x,208,BUTTON_TRIANGLE,muted,"View");
-    prompt(x-2,226,BUTTON_START,muted,"Pause");
+    hints[count++] = (ControlHint){BUTTON_TRIANGLE, "View"};
+    hints[count++] = (ControlHint){BUTTON_SELECT, "Moves"};
+    /* Shogi's hands need the room: its pause hint gives way */
+    if (count < 4 || view.game != SHOGI) hints[count++] = (ControlHint){BUTTON_START, "Menu"};
+    board_panel_hints(hints, count);
 }
