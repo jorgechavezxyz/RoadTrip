@@ -34,7 +34,10 @@ typedef struct {
     bool fast_cards;     /* quicker card animations and bot turns */
     bool board_warnings; /* check and threatened-piece marks in board games */
     bool kill_feed;      /* "You ate ..." lines in the arena games */
+    uint8_t board_theme; /* BoardTheme: colours of the 3D boards */
 } ArcadeOptions;
+typedef enum { THEME_WALNUT, THEME_MARBLE, THEME_TOURNAMENT, THEME_MIDNIGHT, THEME_COUNT } BoardTheme;
+extern const char *const board_theme_names[THEME_COUNT];
 extern ArcadeOptions arcade_options;
 
 typedef struct {
@@ -95,7 +98,7 @@ void light_disk(int x, int y, int radius, Color light);
  * straight into the next frame until present(). The frame starts out
  * undefined, so draw a background first. Nothing else may be drawn then. */
 void gpu_begin(void);
-enum { MAX_BOARD_TRIANGLES = 11500 };
+enum { MAX_BOARD_TRIANGLES = 16000 };
 typedef struct { float x, y; } DrawPoint;
 /* Packed GU_TRANSFORM_2D triangles. Keep their data alive until the GPU frame completes. */
 typedef struct { uint32_t color; float x, y, z; } DrawVertex;

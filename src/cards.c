@@ -159,6 +159,8 @@ static void turn_changed(unsigned before)
         handoff = true;
         notice = "";
     }
+    /* against bots, a soft chime says it is your move again */
+    if (match.turn < match.humans && before >= match.humans) audio_play_after(SFX_YOUR_TURN, 120);
 }
 
 static int sol_top_index(int pile)
@@ -200,6 +202,9 @@ static void sol_step(Input input, unsigned direction)
         source = sol_from;
         index = sol_pick;
     }
+    unsigned hidden_before = 0, stock_before = sol->piles[SOL_STOCK].count, home_before = 0;
+    for (int i = 0; i < 7; ++i) hidden_before += sol->hidden[i];
+    for (int i = 0; i < 4; ++i) home_before += sol->piles[SOL_FOUNDATION + i].count;
     const CardPile *origin = &sol->piles[source];
     CardFlight pending = {.card = origin->count ? origin->cards[index] : -1, .played = -1};
     if (input.pressed & PSP_CTRL_SQUARE) {
@@ -225,7 +230,14 @@ static void sol_step(Input input, unsigned direction)
         sol_from = -1;
         sol_index = sol_top_index(sol_pile);
         notice = "";
-        sound_move(SFX_CARD_PLAY);
+        unsigned hidden_after = 0, home_after = 0;
+        for (int i = 0; i < 7; ++i) hidden_after += sol->hidden[i];
+        for (int i = 0; i < 4; ++i) home_after += sol->piles[SOL_FOUNDATION + i].count;
+        /* the stock recycled is a shuffle, a stock draw a flick, a card home a ping */
+        sound_move(sol->piles[SOL_STOCK].count > stock_before ? SFX_CARD_SHUFFLE :
+                   sol->piles[SOL_STOCK].count < stock_before ? SFX_CARD_DEAL :
+                   home_after > home_before ? SFX_FOUNDATION : SFX_CARD_PLAY);
+        if (hidden_after < hidden_before) audio_play_after(SFX_CARD_FLIP, 140);
         if (solitaire_won(sol)) {
             match.finished = true;
             match.winners = (1u << match.humans) - 1;
@@ -341,7 +353,9 @@ static void step(Input input)
     unsigned before = match.turn;
     CardPile *hand = &match.hands[before];
     unsigned old_cards = hand->count, old_deck = match.deck.count, exchange = 0;
-    unsigned old_discard = match.discard.count;
+    unsigned old_discard = match.discard.count, old_books = 0;
+    for (unsigned i = 0; i < match.seats; ++i) old_books += match.books[i];
+    int old_total = title == CARD_21 ? card_21_total(hand) : 0;
     int old_top = old_discard ? match.discard.cards[old_discard - 1] : -1;
     bool moved = false;
     if (before >= match.humans) {
@@ -471,6 +485,15 @@ static void step(Input input)
         sound_move(drew ? SFX_CARD_DEAL :
                    title == CARD_21 || title == CARD_POKER ? SFX_CHIPS :
                    title == CARD_CHEAT && match.discard.count < old_discard ? SFX_CHALLENGE : SFX_CARD_PLAY);
+        unsigned new_books = 0;
+        for (unsigned i = 0; i < match.seats; ++i) new_books += match.books[i];
+        if (title == CARD_FISH && new_books > old_books) audio_play_after(SFX_BOOK, 220);
+        if (title == CARD_21 && old_total <= 21 && card_21_total(hand) > 21) audio_play_after(SFX_BUST, 200);
+        if (flight.played >= 0) {
+            int kind = color_kind((unsigned)flight.played);
+            if (kind == COLOR_SKIP || kind == COLOR_REVERSE || kind == COLOR_DRAW_TWO || kind == COLOR_WILD_FOUR)
+                audio_play_after(SFX_ACTION, 150);
+        }
         if (exchange) {
             exchange_mask = exchange;
             discards = 0;

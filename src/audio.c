@@ -36,6 +36,7 @@ DECLARE_CLIP(chips);
 DECLARE_CLIP(call_out);
 DECLARE_CLIP(challenge);
 DECLARE_CLIP(cascade);
+DECLARE_CLIP(card_flip); DECLARE_CLIP(foundation); DECLARE_CLIP(book); DECLARE_CLIP(bust); DECLARE_CLIP(action); DECLARE_CLIP(your_turn); DECLARE_CLIP(knock);
 DECLARE_CLIP(slurp);
 DECLARE_CLIP(gulp);
 DECLARE_CLIP(shot);
@@ -71,6 +72,13 @@ static const Clip clips[SFX_COUNT] = {
     [SFX_CALL_OUT]     = CLIP(call_out),
     [SFX_CHALLENGE]    = CLIP(challenge),
     [SFX_CASCADE]      = CLIP(cascade),
+    [SFX_CARD_FLIP] = CLIP(card_flip),
+    [SFX_FOUNDATION] = CLIP(foundation),
+    [SFX_BOOK] = CLIP(book),
+    [SFX_BUST] = CLIP(bust),
+    [SFX_ACTION] = CLIP(action),
+    [SFX_YOUR_TURN] = CLIP(your_turn),
+    [SFX_KNOCK] = CLIP(knock),
 };
 typedef struct {
     uint16_t frequency, end_frequency, milliseconds, volume;
@@ -169,7 +177,7 @@ static int16_t pcm[2][BLOCK] __attribute__((aligned(64)));
 static volatile unsigned read_event, write_event;
 static volatile uint8_t queue[QUEUE_LENGTH];
 static volatile uint16_t queue_delay[QUEUE_LENGTH];
-static volatile bool ready, playing_music = true, playing_effects = true;
+static volatile bool ready, playing_music = true, playing_effects = true, cancel_pending;
 static volatile MusicTrack requested = MUSIC_MENU;
 static MusicTrack song = MUSIC_COUNT;
 static uint32_t noise = 0x682473a1u;
@@ -394,6 +402,12 @@ static void mix_block(int16_t *output)
         read_event = (at + 1) % QUEUE_LENGTH;
         if (effects_on) start_effect(effect, delay);
     }
+    /* after starting what was queued, so nothing delayed slips through */
+    if (cancel_pending) {
+        cancel_pending = false;
+        for (unsigned n = 0; n < EFFECT_VOICES; ++n)
+            if (effects[n].delay) effects[n].remaining = 0;
+    }
 
     if (music_on || music_gain) render_music();
     else memset(music_mix, 0, sizeof(music_mix));
@@ -476,6 +490,7 @@ void audio_play_after(SoundEffect effect, unsigned milliseconds)
 
 void audio_play(SoundEffect effect) { audio_play_after(effect, 0); }
 
+void audio_cancel_pending(void) { cancel_pending = true; }
 void audio_toggle_music(void) { playing_music = !playing_music; }
 void audio_toggle_effects(void) { playing_effects = !playing_effects; }
 bool audio_music_enabled(void) { return playing_music; }

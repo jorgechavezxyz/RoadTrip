@@ -168,15 +168,18 @@ static void draw_card_collection(CardTitle selected)
 
 /* ---- Setup, options and quit ---- */
 
+static int setting_height = 24;
+
 static void draw_setting(int x, int y, int w, const char *name, const char *value, bool selected)
 {
-    ui_card(x, y, w, 24, selected);
-    label(x + (selected ? 16 : 12), y + 8, 1, selected ? UI_TEXT : UI_MUTED, name);
+    int pad = (setting_height - 8) / 2;
+    ui_card(x, y, w, setting_height, selected);
+    label(x + (selected ? 16 : 12), y + pad, 1, selected ? UI_TEXT : UI_MUTED, name);
     int center = x + w - 66, width = label_width(1, value);
-    label(center - width / 2, y + 8, 1, selected ? sky : UI_TEXT, value);
+    label(center - width / 2, y + pad, 1, selected ? sky : UI_TEXT, value);
     if (selected) {
-        button_icon(center - 60, y + 5, BUTTON_DPAD_LEFT, sky);
-        button_icon(center + 46, y + 5, BUTTON_DPAD_RIGHT, sky);
+        button_icon(center - 60, y + pad - 3, BUTTON_DPAD_LEFT, sky);
+        button_icon(center + 46, y + pad - 3, BUTTON_DPAD_RIGHT, sky);
     }
 }
 
@@ -251,7 +254,7 @@ static void draw_quit_confirmation(bool back_focused)
 static void draw_options(Difficulty difficulty, TitleOption option)
 {
     static const char *const names[] = {
-        "Arena difficulty", "Music", "Sound effects", "Card speed", "Board warnings", "Kill feed"
+        "Arena difficulty", "Music", "Sound effects", "Card speed", "Board warnings", "Board theme", "Kill feed"
     };
     /* one plain line on what the focused option does */
     static const char *const about[] = {
@@ -260,18 +263,22 @@ static void draw_options(Difficulty difficulty, TitleOption option)
         "Sounds for moves, hits and menus",
         "Fast: quicker card moves and bot turns",
         "Marks check and pieces that can be taken",
+        "Colours of the 3D board and table",
         "Short lines when you or a leader takes someone out",
     };
     const char *const values[] = {
         difficulty_names[difficulty], audio_music_enabled() ? "On" : "Off",
         audio_effects_enabled() ? "On" : "Off", arcade_options.fast_cards ? "Fast" : "Normal",
-        arcade_options.board_warnings ? "On" : "Off", arcade_options.kill_feed ? "On" : "Off"
+        arcade_options.board_warnings ? "On" : "Off", board_theme_names[arcade_options.board_theme],
+        arcade_options.kill_feed ? "On" : "Off"
     };
-    ui_panel(76, 36, 328, 200);
-    label(92, 45, 2, UI_TEXT, "Options");
-    label(92, 66, 1, sky, about[option]);
+    ui_panel(76, 34, 328, 206);
+    label(92, 42, 2, UI_TEXT, "Options");
+    label(92, 62, 1, sky, about[option]);
+    setting_height = 21;
     for (int i = 0; i < TITLE_OPTION_COUNT; ++i)
-        draw_setting(88, 82 + i * 25, 304, names[i], values[i], i == (int)option);
+        draw_setting(88, 76 + i * 23, 304, names[i], values[i], i == (int)option);
+    setting_height = 24;
 }
 
 void launcher_draw(TitleGame game, BoardTitle board, CardTitle card, unsigned setup_value,

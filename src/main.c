@@ -276,6 +276,8 @@ static void adjust_title_option(TitleOption option, Difficulty *difficulty, int 
         arcade_options.fast_cards = !arcade_options.fast_cards;
     } else if (option == TITLE_BOARD_WARNINGS) {
         arcade_options.board_warnings = !arcade_options.board_warnings;
+    } else if (option == TITLE_BOARD_THEME) {
+        arcade_options.board_theme = (arcade_options.board_theme + THEME_COUNT + change) % THEME_COUNT;
     } else {
         arcade_options.kill_feed = !arcade_options.kill_feed;
     }
@@ -292,7 +294,9 @@ typedef struct {
     uint8_t board_levels[BOARD_TITLE_COUNT], card_bots[CARD_TITLE_COUNT];
     /* added later: an older, shorter file keeps the defaults for these */
     uint8_t fast_cards, board_warnings, kill_feed, extras_present;
+    uint8_t board_theme, theme_present; /* added later still */
 } Settings;
+const char *const board_theme_names[THEME_COUNT] = {"Walnut", "Marble", "Tournament", "Midnight"};
 
 ArcadeOptions arcade_options = {.fast_cards = false, .board_warnings = true, .kill_feed = true};
 #define SETTINGS_MAGIC 0x50415331u /* "PAS1" */
@@ -305,7 +309,8 @@ static bool load_settings(Settings *settings)
     memset(&loaded, 0, sizeof(loaded));
     size_t got = fread(&loaded, 1, sizeof(loaded), file);
     bool ok = got >= offsetof(Settings, fast_cards) && loaded.magic == SETTINGS_MAGIC;
-    if (got < sizeof(loaded)) loaded.extras_present = 0;
+    if (got <= offsetof(Settings, extras_present)) loaded.extras_present = 0;
+    if (got <= offsetof(Settings, theme_present)) loaded.theme_present = 0;
     fclose(file);
     if (ok) *settings = loaded;
     return ok;
@@ -415,6 +420,8 @@ int main(void)
             arcade_options.board_warnings = settings.board_warnings;
             arcade_options.kill_feed = settings.kill_feed;
         }
+        if (settings.theme_present && settings.board_theme < THEME_COUNT)
+            arcade_options.board_theme = settings.board_theme;
         card_two_players = settings.card_two_players;
         if (settings.color_level >= 1 && settings.color_level <= 10) color_level = settings.color_level;
         color_low_score = settings.color_low_score;
@@ -434,6 +441,7 @@ int main(void)
         settings.fast_cards = arcade_options.fast_cards; \
         settings.board_warnings = arcade_options.board_warnings; \
         settings.kill_feed = arcade_options.kill_feed; settings.extras_present = 1; \
+        settings.board_theme = arcade_options.board_theme; settings.theme_present = 1; \
         for (int i = 0; i < BOARD_TITLE_COUNT; ++i) settings.board_levels[i] = board_levels[i]; \
         for (int i = 0; i < CARD_TITLE_COUNT; ++i) settings.card_bots[i] = card_bots[i]; \
         save_settings(&settings); \
@@ -467,6 +475,7 @@ int main(void)
         }
         if (returned_to_launcher) {
             audio_music(MUSIC_MENU);
+            audio_cancel_pending();
             audio_play(SFX_CANCEL);
             current = NULL;
             stick_held = fabsf(input.analog_x) >= 0.32f || fabsf(input.analog_y) >= 0.32f;

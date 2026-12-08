@@ -35,6 +35,13 @@ audio_clip_\name\()_end:
     clip call_out, audio_data/call_out.ulaw
     clip challenge, audio_data/challenge.ulaw
     clip cascade, audio_data/cascade.ulaw
+    clip card_flip, audio_data/card_flip.ulaw
+    clip foundation, audio_data/foundation.ulaw
+    clip book, audio_data/book.ulaw
+    clip bust, audio_data/bust.ulaw
+    clip action, audio_data/action.ulaw
+    clip your_turn, audio_data/your_turn.ulaw
+    clip knock, audio_data/knock.ulaw
     clip slurp, audio_data/slurp.ulaw
     clip gulp, audio_data/gulp.ulaw
     clip shot, audio_data/shot.ulaw

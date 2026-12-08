@@ -81,6 +81,10 @@ static bool anim_burst;
 /* Per-cell lift and squash this frame: the selected piece raised, and
  * discs part way through turning over. */
 static float cell_lift[TABLE_MAX], cell_squash[TABLE_MAX];
+/* Chess: how tall each piece stands this frame (squash and stretch), and
+ * the same for the pieces in flight. */
+static float cell_tall[64], float_tall = 1, float_tall2 = 1;
+enum { LAND_FRAMES = 12 };
 static float lift_amount;
 static int lift_square = -1;
 static unsigned frame_clock;
@@ -386,6 +390,8 @@ static void confirm_square(void)
     if (selectable(cursor)) {
         selected = cursor;
         audio_play(SFX_PICK_UP);
+    } else if (result == PLAYING) {
+        audio_play(SFX_KNOCK); /* nothing to do there */
     }
 }
 
@@ -527,6 +533,9 @@ static void step(Input input)
         camera_dirty = true;
         audio_play(SFX_MENU);
     }
+    /* A bot waits for the last move to finish landing (and, in Reversi,
+     * for every disc to turn) before it answers. */
+    if (anim_t && !local_players && !match_finished() && active_side() < 0) return;
     if (extended()) {
         int previous_side = active_side();
         const TableView *view = table_view();
@@ -686,11 +695,22 @@ static const float circle[RING_SIDES][2] = {
 
 /* 1 normally; a disc turning over is drawn narrower, edge-on at 0. */
 static float ring_squash = 1;
+/* Squash and stretch for a piece being drawn: heights scale by piece_tall
+ * about its foot, widths by piece_wide about its axis. */
+static float piece_tall = 1, piece_wide = 1;
+static Point3 piece_foot;
+
+static Point3 stretched(Point3 p)
+{
+    if (piece_tall == 1 && piece_wide == 1) return p;
+    return (Point3){piece_foot.x + (p.x - piece_foot.x) * piece_wide, piece_foot.y + (p.y - piece_foot.y) * piece_tall,
+                    piece_foot.z + (p.z - piece_foot.z) * piece_wide};
+}
 
 static Point3 ring_point(Point3 center, Ring ring, unsigned index)
 {
-    return (Point3){center.x + ring.radius * ring_squash * circle[index][0], center.y + ring.height,
-                    center.z + ring.radius * circle[index][1]};
+    return stretched((Point3){center.x + ring.radius * ring_squash * circle[index][0], center.y + ring.height,
+                              center.z + ring.radius * circle[index][1]});
 }
 
 /* ---- blended marks: glows, soft shadows, halos ---- */
@@ -814,6 +834,59 @@ static void soft_shadow(BoardMesh *layer, Point3 c, float radius, float height, 
     if (lift < .02f && height > .5f) shadow_blob(layer, (Point3){c.x, 0, c.z}, radius * 1.04f, ink, .38f, 0, 0, 0);
 }
 
+/* A chess piece's shadow: the outline of its foot and of its head as the
+ * light casts it across the board, joined into one shape (the hull of the
+ * two circles), dark near the foot and fading and softening toward the
+ * tip, plus a tight dark band where the foot meets the board. */
+static void piece_shadow(BoardMesh *layer, Point3 c, float foot, float head, float height, float lift)
+{
+    static const Color ink = RGB(14, 8, 4);
+    float dx, dz;
+    shadow_direction(&dx, &dz);
+    const float length = .62f;
+    float fade = 1 / (1 + lift * 2.6f);
+    Point3 a = {c.x + dx * lift * length, 0, c.z + dz * lift * length};
+    Point3 b = {a.x + dx * height * length, 0, a.z + dz * height * length};
+    float reach = height * length;
+    Point3 rim[RING_SIDES], edge[RING_SIDES];
+    float alpha[RING_SIDES];
+    for (unsigned i = 0; i < RING_SIDES; ++i) {
+        float u = circle[i][0], v = circle[i][1];
+        float sa = a.x * u + a.z * v + foot, sb = b.x * u + b.z * v + head;
+        Point3 p = sa >= sb ? (Point3){a.x + u * foot, 0, a.z + v * foot} : (Point3){b.x + u * head, 0, b.z + v * head};
+        float t = reach > 0 ? ((p.x - a.x) * dx + (p.z - a.z) * dz) / (reach + head) : 0;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        float soft = .05f + .16f * t + lift * .2f;
+        rim[i] = p;
+        edge[i] = (Point3){p.x + u * soft, 0, p.z + v * soft};
+        alpha[i] = .5f * fade * (1 - .55f * t);
+    }
+    Point3 mid = {(a.x + b.x) * .5f, 0, (a.z + b.z) * .5f};
+    DrawPoint pm = project(mid);
+    float am = .5f * fade * .8f;
+    for (unsigned i = 0; i < RING_SIDES; ++i) {
+        unsigned j = (i + 1) % RING_SIDES;
+        DrawPoint ri = project(rim[i]), rj = project(rim[j]), ei = project(edge[i]), ej = project(edge[j]);
+        blend_triangle(layer, pm, ri, rj, ink, am, ink, alpha[i], ink, alpha[j]);
+        blend_triangle(layer, ri, ei, ej, ink, alpha[i], ink, 0, ink, 0);
+        blend_triangle(layer, ri, ej, rj, ink, alpha[i], ink, 0, ink, alpha[j]);
+    }
+    /* contact shadow: the board darkens right where the foot stands */
+    if (lift < .3f) {
+        float strength = .55f * (1 - lift / .3f);
+        float inner = foot * .85f, outer = foot * 1.22f;
+        for (unsigned i = 0; i < RING_SIDES; ++i) {
+            unsigned j = (i + 1) % RING_SIDES;
+            DrawPoint ii = project((Point3){c.x + inner * circle[i][0], 0, c.z + inner * circle[i][1]});
+            DrawPoint ij = project((Point3){c.x + inner * circle[j][0], 0, c.z + inner * circle[j][1]});
+            DrawPoint oi = project((Point3){c.x + outer * circle[i][0], 0, c.z + outer * circle[i][1]});
+            DrawPoint oj = project((Point3){c.x + outer * circle[j][0], 0, c.z + outer * circle[j][1]});
+            blend_triangle(layer, ii, oi, oj, ink, strength, ink, 0, ink, 0);
+            blend_triangle(layer, ii, oj, ij, ink, strength, ink, 0, ink, strength);
+        }
+    }
+}
+
 static void round_top(Point3 center, Ring ring, Color color)
 {
     DrawPoint first = project(ring_point(center, ring, 0));
@@ -829,10 +902,10 @@ static void round_top(Point3 center, Ring ring, Color color)
 static Color piece_color(int side, unsigned shade)
 {
     static const Color ivory[] = {
-        RGB(101,79,48), RGB(151,123,79), RGB(199,173,118), RGB(234,214,163), RGB(255,244,204)
+        RGB(104,80,56), RGB(160,132,100), RGB(212,190,156), RGB(240,228,204), RGB(255,251,240)
     };
     static const Color walnut[] = {
-        RGB(34,27,28), RGB(59,46,47), RGB(86,69,65), RGB(120,100,91), RGB(163,144,128)
+        RGB(24,15,12), RGB(46,30,23), RGB(76,51,37), RGB(116,82,58), RGB(178,140,104)
     };
     static const Color red[] = {
         RGB(55,13,17), RGB(98,22,24), RGB(154,36,32), RGB(194,53,42), RGB(235,108,77)
@@ -865,7 +938,8 @@ static float ring_light(unsigned i, float radial, float up)
 
 static Color turned_color(int side, float light)
 {
-    float shade = .47f + light * 3.45f;
+    /* ivory gets the wider range: deep amber in shade, near white in the light */
+    float shade = side == BOARD_LIGHT ? .25f + light * 3.74f : .47f + light * 3.45f;
     unsigned floor = (unsigned)shade;
     return mix(piece_color(side, floor), piece_color(side, floor + 1), shade - floor);
 }
@@ -885,7 +959,7 @@ static void ring_band(const DrawPoint low[RING_SIDES], const DrawPoint high[RING
 static void shaded_top(Point3 center, Ring ring, const Color rim_colors[RING_SIDES], Color fill)
 {
     center.y += ring.height;
-    DrawPoint mid = project(center);
+    DrawPoint mid = project(stretched(center));
     ring.height = 0;
     DrawPoint first = project(ring_point(center, ring, 0));
     DrawPoint previous = first;
@@ -908,10 +982,21 @@ static void turned(Point3 center, const Ring *rings, unsigned count, int side)
         float foot = rings[row].height < .08f ? .42f * (1 - rings[row].height / .08f) : 0;
         for (unsigned i = 0; i < RING_SIDES; ++i) {
             float light = ring_light(i, radial, up);
+            /* undersides of collars and the mitre sit in their own shade */
+            if (up < -.15f) light *= .62f;
             Color c = turned_color(side, row == 0 ? light * .57f : light);
-            /* a glossy highlight where the surface faces the light */
-            float gloss = light > .6f ? (light - .6f) * 2.5f : 0;
-            if (gloss > 0) c = mix(c, side == BOARD_LIGHT ? RGB(255,252,238) : RGB(214,200,186), gloss * gloss * .7f);
+            /* a tight lacquer highlight where the surface faces the light,
+             * with a broader sheen around it */
+            float spec = light > .7f ? (light - .7f) / .3f : 0;
+            float sheen_amount = light > .5f ? (light - .5f) * 2 : 0;
+            Color hot = side == BOARD_LIGHT ? RGB(255,253,244) : RGB(236,206,170);
+            if (sheen_amount > 0) c = mix(c, hot, sheen_amount * sheen_amount * .22f);
+            if (spec > 0) c = mix(c, hot, spec * spec * .75f);
+            /* light from behind catches the outline, so the piece stands off the board */
+            float side_on = fabsf(circle[i][0]);
+            float rim_light = side_on * side_on * side_on * side_on * (up > -.3f ? 1 : 0);
+            /* (ivory is already light: a rim would wash out its shaded side) */
+            if (rim_light > .2f && side != BOARD_LIGHT) c = mix(c, RGB(150,112,82), (rim_light - .2f) * .45f);
             if (foot > 0) c = mix(c, piece_color(side, 0), foot);
             upper[i] = c;
             high[i] = project(ring_point(center, rings[row], i));
@@ -925,60 +1010,249 @@ static void turned(Point3 center, const Ring *rings, unsigned count, int side)
     shaded_top(center, rings[count - 1], upper, mix(piece_color(side, 3), piece_color(side, 4), .74f));
 }
 
+/* Raised teeth around a rim, part of the turned body: count teeth, each
+ * span ring sides wide, between radii inner and outer, from y0 up to y1. */
+static void crenels(Point3 center, unsigned count, unsigned span, float inner, float outer, float y0, float y1, int side)
+{
+    unsigned step = RING_SIDES / count;
+    for (unsigned t = 0; t < count; ++t) {
+        unsigned first = t * step;
+        for (unsigned k = 0; k < span; ++k) {
+            unsigned i = (first + k) % RING_SIDES, j = (i + 1) % RING_SIDES;
+            DrawPoint ob_i = project(ring_point(center, (Ring){y0, outer}, i)), ob_j = project(ring_point(center, (Ring){y0, outer}, j));
+            DrawPoint ot_i = project(ring_point(center, (Ring){y1, outer}, i)), ot_j = project(ring_point(center, (Ring){y1, outer}, j));
+            DrawPoint ib_i = project(ring_point(center, (Ring){y0, inner}, i)), ib_j = project(ring_point(center, (Ring){y0, inner}, j));
+            DrawPoint it_i = project(ring_point(center, (Ring){y1, inner}, i)), it_j = project(ring_point(center, (Ring){y1, inner}, j));
+            Color wall_i = turned_color(side, ring_light(i, 1, 0)), wall_j = turned_color(side, ring_light(j, 1, 0));
+            Color in_i = turned_color(side, ring_light(i, -1, 0) * .7f), in_j = turned_color(side, ring_light(j, -1, 0) * .7f);
+            Color top = mix(piece_color(side, 3), piece_color(side, 4), .7f);
+            if (visible_face(ob_i, ob_j, ot_j)) colored_triangle(ob_i, ob_j, ot_j, wall_i, wall_j, wall_j);
+            if (visible_face(ob_i, ot_j, ot_i)) colored_triangle(ob_i, ot_j, ot_i, wall_i, wall_j, wall_i);
+            if (visible_face(ib_j, ib_i, it_i)) colored_triangle(ib_j, ib_i, it_i, in_j, in_i, in_i);
+            if (visible_face(ib_j, it_i, it_j)) colored_triangle(ib_j, it_i, it_j, in_j, in_i, in_j);
+            colored_triangle(ot_i, ot_j, it_j, top, top, top);
+            colored_triangle(ot_i, it_j, it_i, top, top, top);
+        }
+        /* the two cut ends of the tooth */
+        unsigned ends[2] = {first, (first + span) % RING_SIDES};
+        for (unsigned e = 0; e < 2; ++e) {
+            unsigned i = ends[e];
+            DrawPoint a = project(ring_point(center, (Ring){y0, inner}, i)), b = project(ring_point(center, (Ring){y0, outer}, i));
+            DrawPoint c = project(ring_point(center, (Ring){y1, outer}, i)), d = project(ring_point(center, (Ring){y1, inner}, i));
+            Color end = piece_color(side, e ? 2 : 3);
+            colored_triangle(a, b, c, end, end, end);
+            colored_triangle(a, c, d, end, end, end);
+        }
+    }
+}
+
 static void block(Point3 p, float half_x, float half_z, float height, int side)
 {
     float x0 = p.x - half_x, x1 = p.x + half_x, z0 = p.z - half_z, z1 = p.z + half_z;
     float y0 = p.y, y1 = p.y + height;
-    quad((Point3){x0,y0,z0}, (Point3){x1,y0,z0}, (Point3){x1,y1,z0},
-         (Point3){x0,y1,z0}, piece_color(side, 2), false);
-    quad((Point3){x0,y0,z1}, (Point3){x0,y0,z0}, (Point3){x0,y1,z0},
-         (Point3){x0,y1,z1}, piece_color(side, 3), true);
-    quad((Point3){x1,y0,z0}, (Point3){x1,y0,z1}, (Point3){x1,y1,z1},
-         (Point3){x1,y1,z0}, piece_color(side, 1), true);
-    surface(x0, z0, x1, z1, y1, piece_color(side, 4));
+    Point3 a = stretched((Point3){x0,y0,z0}), b = stretched((Point3){x1,y0,z0});
+    Point3 c = stretched((Point3){x1,y0,z1}), d = stretched((Point3){x0,y0,z1});
+    Point3 e = stretched((Point3){x0,y1,z0}), f = stretched((Point3){x1,y1,z0});
+    Point3 g = stretched((Point3){x1,y1,z1}), h = stretched((Point3){x0,y1,z1});
+    /* the near and far faces, whichever way the board faces */
+    quad(a, b, f, e, piece_color(side, 2), true);
+    quad(c, d, h, g, piece_color(side, 2), true);
+    quad(d, a, e, h, piece_color(side, 3), true);
+    quad(b, c, g, f, piece_color(side, 1), true);
+    quad(e, f, g, h, piece_color(side, 4), false);
+}
+
+/* The knight: a carved head in profile (nose toward -x), with flat
+ * cheeks, a sharp chamfer round the outline and square-cut sides, every
+ * face lit from its own normal. */
+static const float knight_outline[][2] = {
+    {-.24f,.19f}, {.22f,.19f}, {.25f,.31f}, {.23f,.43f}, {.30f,.54f}, {.32f,.66f},
+    {.27f,.78f}, {.18f,.88f}, {.16f,1.0f}, {.10f,.93f}, {.04f,1.01f}, {-.02f,.91f},
+    {-.14f,.86f}, {-.26f,.78f}, {-.35f,.68f}, {-.37f,.60f}, {-.31f,.55f}, {-.17f,.55f},
+    {-.05f,.60f}, {-.10f,.48f}, {-.17f,.37f}, {-.22f,.27f}
+};
+enum { KNIGHT_POINTS = sizeof(knight_outline) / sizeof(knight_outline[0]) };
+
+/* The cheek as triangles (ear clipping), worked out once. */
+static uint8_t knight_tris[KNIGHT_POINTS - 2][3];
+static float knight_inset[KNIGHT_POINTS][2], knight_normal[KNIGHT_POINTS][2];
+
+static float cross2(const float a[2], const float b[2], const float c[2])
+{
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+}
+
+static void prepare_knight(void)
+{
+    static bool ready;
+    if (ready) return;
+    ready = true;
+    const unsigned n = KNIGHT_POINTS;
+    float area = 0;
+    for (unsigned i = 0; i < n; ++i) {
+        unsigned j = (i + 1) % n;
+        area += knight_outline[i][0] * knight_outline[j][1] - knight_outline[j][0] * knight_outline[i][1];
+    }
+    float turn = area > 0 ? 1 : -1;
+    /* outward normal of each edge i -> i+1 */
+    for (unsigned i = 0; i < n; ++i) {
+        unsigned j = (i + 1) % n;
+        float ex = knight_outline[j][0] - knight_outline[i][0], ey = knight_outline[j][1] - knight_outline[i][1];
+        float l = sqrtf(ex * ex + ey * ey);
+        knight_normal[i][0] = turn * ey / l;
+        knight_normal[i][1] = -turn * ex / l;
+    }
+    /* each corner moved in along its two edges' normals: the cheek's outline */
+    for (unsigned i = 0; i < n; ++i) {
+        unsigned h = (i + n - 1) % n;
+        float mx = knight_normal[h][0] + knight_normal[i][0], my = knight_normal[h][1] + knight_normal[i][1];
+        float dot = 1 + knight_normal[h][0] * knight_normal[i][0] + knight_normal[h][1] * knight_normal[i][1];
+        float d = .03f / fmaxf(dot, .5f);
+        knight_inset[i][0] = knight_outline[i][0] - mx * d;
+        knight_inset[i][1] = knight_outline[i][1] - my * d;
+    }
+    uint8_t left[KNIGHT_POINTS];
+    unsigned count = n, made = 0;
+    for (unsigned i = 0; i < n; ++i) left[i] = (uint8_t)i;
+    while (count > 3 && made < n - 2) {
+        bool clipped = false;
+        for (unsigned k = 0; k < count && !clipped; ++k) {
+            const float *a = knight_outline[left[(k + count - 1) % count]], *b = knight_outline[left[k]],
+                        *c = knight_outline[left[(k + 1) % count]];
+            if (cross2(a, b, c) * turn <= 0) continue; /* a reflex corner */
+            bool inside = false;
+            for (unsigned m = 0; m < count && !inside; ++m) {
+                const float *p = knight_outline[left[m]];
+                if (p == a || p == b || p == c) continue;
+                inside = cross2(a, b, p) * turn > 0 && cross2(b, c, p) * turn > 0 && cross2(c, a, p) * turn > 0;
+            }
+            if (inside) continue;
+            knight_tris[made][0] = left[(k + count - 1) % count];
+            knight_tris[made][1] = left[k];
+            knight_tris[made][2] = left[(k + 1) % count];
+            ++made;
+            for (unsigned m = k; m + 1 < count; ++m) left[m] = left[m + 1];
+            --count;
+            clipped = true;
+        }
+        if (!clipped) break;
+    }
+    if (count == 3 && made < n - 2) {
+        knight_tris[made][0] = left[0]; knight_tris[made][1] = left[1]; knight_tris[made][2] = left[2];
+    }
+}
+
+/* light (a dot product, -1 to 1) to colour for the knight: wrapped so
+ * nothing goes black, with only a soft sheen at the top */
+static Color knight_shade(int side, float d)
+{
+    float light = .5f + .5f * d;
+    light = .18f + light * light * .78f;
+    Color c = turned_color(side, light);
+    if (light > .78f) c = mix(c, side == BOARD_LIGHT ? RGB(255,252,240) : RGB(220,186,150), (light - .78f) * 1.6f);
+    return c;
 }
 
 static void knight(Point3 center, int side)
 {
-    static const float silhouette[][2] = {
-        {-.24f,.19f}, {.22f,.19f}, {.22f,.43f}, {.31f,.58f}, {.25f,.75f},
-        {.12f,.87f}, {.13f,.98f}, {-.01f,.88f}, {-.23f,.79f}, {-.34f,.66f},
-        {-.33f,.56f}, {-.16f,.54f}, {-.02f,.62f}, {-.12f,.41f}
-    };
-    enum { POINTS = sizeof(silhouette) / sizeof(silhouette[0]) };
-    Point3 front[POINTS], back[POINTS];
-    for (unsigned i = 0; i < POINTS; ++i) {
-        front[i] = (Point3){center.x + silhouette[i][0], center.y + silhouette[i][1], center.z + (flipped ? .13f : -.13f)};
-        back[i] = front[i];
-        back[i].z = center.z + (flipped ? -.13f : .13f);
+    prepare_knight();
+    const unsigned n = KNIGHT_POINTS;
+    float face = flipped ? 1 : -1; /* the side toward the player */
+    float vy = .6f, vz = flipped ? .8f : -.8f;
+    Point3 edge[2][KNIGHT_POINTS], cheek[2][KNIGHT_POINTS];
+    for (unsigned i = 0; i < n; ++i) {
+        float y = knight_outline[i][1];
+        /* the head is narrower than the neck and chest */
+        float half = y > .74f ? .1f : y > .5f ? .125f : .145f;
+        for (int k = 0; k < 2; ++k) {
+            float z = (k ? -face : face);
+            edge[k][i] = stretched((Point3){center.x + knight_outline[i][0], center.y + y, center.z + z * half * .72f});
+            cheek[k][i] = stretched((Point3){center.x + knight_inset[i][0], center.y + knight_inset[i][1], center.z + z * half});
+        }
     }
-    for (unsigned i = 0; i < POINTS; ++i) {
-        unsigned j = (i + 1) % POINTS;
-        quad(front[j], front[i], back[i], back[j], piece_color(side, 3), false);
+    /* Knight lighting: soft, like the turned pieces. Each corner takes the
+     * average of its two edges' normals, so light runs smoothly round the
+     * outline while the edges stay sharp, and the highlight is kept gentle. */
+    float corner[KNIGHT_POINTS][2];
+    for (unsigned i = 0; i < n; ++i) {
+        unsigned h = (i + n - 1) % n;
+        float x = knight_normal[h][0] + knight_normal[i][0], y = knight_normal[h][1] + knight_normal[i][1];
+        float l = sqrtf(x * x + y * y);
+        corner[i][0] = l > .01f ? x / l : knight_normal[i][0];
+        corner[i][1] = l > .01f ? y / l : knight_normal[i][1];
     }
-    DrawPoint middle = project((Point3){center.x + .06f, center.y + .63f, center.z + (flipped ? .13f : -.13f)});
-    for (unsigned i = 0; i < POINTS; ++i) {
-        unsigned j = (i + 1) % POINTS;
-        triangle(middle, project(front[i]), project(front[j]), piece_color(side, 2 + (i >= 5 && i <= 9)), false);
+    float lx = flipped ? .54f : -.54f, lz = flipped ? .48f : -.48f;
+#define KNIGHT_LIGHT(nx, ny, nz) knight_shade(side, (nx) * lx + (ny) * .69f + (nz) * lz)
+    Color wall[KNIGHT_POINTS], bevel[KNIGHT_POINTS], flat[KNIGHT_POINTS];
+    float cz = face * .75f;
+    for (unsigned i = 0; i < n; ++i) {
+        wall[i] = KNIGHT_LIGHT(corner[i][0], corner[i][1], 0);
+        bevel[i] = KNIGHT_LIGHT(corner[i][0] * .66f, corner[i][1] * .66f, cz);
+        /* the cheek: a gentle fall-off from the brow down to the chest */
+        float height = (knight_inset[i][1] - .19f) / .82f;
+        /* lit like the bright side of a turned piece, so the knight matches the set */
+        flat[i] = knight_shade(side, side == BOARD_LIGHT ? .66f + .18f * height : .5f + .2f * height);
     }
-    DrawPoint eye = project((Point3){center.x - .12f, center.y + .76f, center.z + (flipped ? .131f : -.131f)});
-    triangle((DrawPoint){eye.x-1,eye.y}, (DrawPoint){eye.x+2,eye.y-1},
-             (DrawPoint){eye.x+1,eye.y+1}, piece_color(side, 0), false);
+#undef KNIGHT_LIGHT
+    /* square-cut sides around the outline (not the base, hidden in the foot) */
+    for (unsigned i = 1; i < n; ++i) {
+        unsigned j = (i + 1) % n;
+        if (knight_normal[i][1] * vy < -.05f) continue;
+        DrawPoint a = project(edge[0][i]), b = project(edge[0][j]), c = project(edge[1][j]), d = project(edge[1][i]);
+        colored_triangle(a, b, c, wall[i], wall[j], wall[j]);
+        colored_triangle(a, c, d, wall[i], wall[j], wall[i]);
+    }
+    /* the chamfers, then the flat cheek, on the side the player sees */
+    for (unsigned i = 1; i < n; ++i) {
+        unsigned j = (i + 1) % n;
+        if (knight_normal[i][1] * .6f * vy + cz * vz < 0) continue;
+        DrawPoint a = project(edge[0][i]), b = project(edge[0][j]), c = project(cheek[0][j]), d = project(cheek[0][i]);
+        colored_triangle(a, b, c, wall[i], wall[j], bevel[j]);
+        colored_triangle(a, c, d, wall[i], bevel[j], bevel[i]);
+    }
+    for (unsigned t = 0; t < n - 2; ++t) {
+        unsigned i = knight_tris[t][0], j = knight_tris[t][1], k = knight_tris[t][2];
+        colored_triangle(project(cheek[0][i]), project(cheek[0][j]), project(cheek[0][k]), flat[i], flat[j], flat[k]);
+    }
+    Color mid = knight_shade(side, .55f);
+    /* carved detail: the eye, the nostril, the mouth and a cut along the mane */
+    float z = center.z + face * .101f;
+    Color ink = piece_color(side, 0);
+    DrawPoint eye = project(stretched((Point3){center.x - .13f, center.y + .78f, z}));
+    triangle((DrawPoint){eye.x - 1.5f, eye.y}, (DrawPoint){eye.x + 2, eye.y - 1.5f}, (DrawPoint){eye.x + 1.5f, eye.y + 1.5f}, ink, false);
+    DrawPoint nose = project(stretched((Point3){center.x - .31f, center.y + .63f, z}));
+    triangle((DrawPoint){nose.x - 1, nose.y}, (DrawPoint){nose.x + 1, nose.y - 1}, (DrawPoint){nose.x + 1, nose.y + 1}, ink, false);
+    DrawPoint m0 = project(stretched((Point3){center.x - .34f, center.y + .585f, z}));
+    DrawPoint m1 = project(stretched((Point3){center.x - .21f, center.y + .57f, z}));
+    triangle(m0, m1, (DrawPoint){m1.x, m1.y + 1}, ink, false);
+    Point3 a = {center.x + .24f, center.y + .45f, z}, b = {center.x + .14f, center.y + .84f, z};
+    for (int k = 0; k < 4; ++k) {
+        float f0 = k / 4.f + .04f, f1 = f0 + .13f;
+        DrawPoint p = project(stretched((Point3){a.x + (b.x - a.x) * f0 + .03f, a.y + (b.y - a.y) * f0, z}));
+        DrawPoint q = project(stretched((Point3){a.x + (b.x - a.x) * f1 - .02f, a.y + (b.y - a.y) * f1 - .02f, z}));
+        triangle(p, q, (DrawPoint){q.x + 1, q.y + .5f}, mix(ink, mid, .6f), false);
+    }
 }
 
 static void miniature(int piece, Point3 center)
 {
     int side = piece > 0 ? BOARD_LIGHT : BOARD_DARK;
-    static const Ring pawn[] = {{0,.30f},{.045f,.34f},{.075f,.33f},{.14f,.25f},{.27f,.125f},
-                                {.43f,.09f},{.47f,.145f},{.53f,.177f},{.63f,.172f},{.72f,.105f},{.745f,.035f}};
-    static const Ring foot[] = {{0,.32f},{.04f,.36f},{.085f,.35f},{.13f,.30f},{.19f,.24f}};
-    static const Ring bishop[] = {{.17f,.24f},{.52f,.12f},{.57f,.24f},{.63f,.21f},
-                                  {.72f,.145f},{.79f,.215f},{.94f,.12f},{1.04f,.035f}};
-    static const Ring rook[] = {{.17f,.24f},{.30f,.20f},{.60f,.21f},{.65f,.31f},{.77f,.31f}};
-    static const Ring queen[] = {{.17f,.25f},{.54f,.14f},{.59f,.27f},{.67f,.21f},
-                                 {.78f,.19f},{.96f,.29f},{1.01f,.20f}};
-    static const Ring king[] = {{.17f,.26f},{.56f,.15f},{.63f,.30f},{.70f,.25f},
-                                {.83f,.21f},{.94f,.30f},{1.02f,.15f}};
+    /* Turned profiles, foot to crown: a stepped base, a fillet, the stem,
+     * a collar (two rings close together) and the head. */
+    static const Ring pawn[] = {{0,.31f},{.035f,.35f},{.065f,.345f},{.085f,.31f},{.11f,.29f},{.15f,.245f},
+                                {.27f,.13f},{.39f,.10f},{.41f,.165f},{.445f,.165f},{.465f,.11f},{.49f,.135f},
+                                {.55f,.178f},{.63f,.172f},{.70f,.125f},{.74f,.06f},{.752f,.02f}};
+    static const Ring foot[] = {{0,.33f},{.035f,.37f},{.07f,.365f},{.09f,.33f},{.115f,.315f},{.145f,.285f},{.19f,.245f}};
+    static const Ring bishop[] = {{.19f,.245f},{.30f,.17f},{.50f,.12f},{.525f,.215f},{.56f,.215f},{.585f,.13f},
+                                  {.63f,.18f},{.72f,.215f},{.81f,.195f},{.89f,.135f},{.95f,.07f},
+                                  {.975f,.06f},{1.0f,.075f},{1.03f,.07f},{1.055f,.035f},{1.065f,.01f}};
+    static const Ring rook[] = {{.19f,.245f},{.26f,.215f},{.56f,.20f},{.585f,.265f},{.615f,.265f},
+                                {.645f,.30f},{.80f,.30f},{.80f,.215f},{.745f,.215f}};
+    static const Ring queen[] = {{.19f,.25f},{.27f,.195f},{.55f,.135f},{.575f,.245f},{.61f,.245f},{.635f,.15f},
+                                 {.69f,.20f},{.80f,.18f},{.95f,.285f},{.99f,.255f},{1.0f,.13f},
+                                 {1.04f,.10f},{1.075f,.07f},{1.10f,.075f},{1.125f,.06f},{1.15f,.03f},{1.16f,.01f}};
+    static const Ring king[] = {{.19f,.26f},{.27f,.205f},{.57f,.14f},{.60f,.27f},{.64f,.27f},{.67f,.16f},
+                                {.73f,.22f},{.86f,.20f},{.97f,.30f},{1.0f,.28f},{1.03f,.15f},{1.07f,.10f}};
     static const Ring checker[] = {{0,.377f},{.032f,.414f},{.064f,.414f},{.076f,.397f},
                                    {.097f,.414f},{.131f,.413f},{.172f,.365f}};
     static const Ring crowned[] = {{0,.377f},{.032f,.414f},{.115f,.414f},{.143f,.369f},
@@ -1010,28 +1284,27 @@ static void miniature(int piece, Point3 center)
     case KNIGHT: knight(center, side); break;
     case BISHOP: {
         turned(center, bishop, sizeof(bishop) / sizeof(*bishop), side);
-        DrawPoint a = project((Point3){center.x - .02f, center.y + .87f, center.z + (flipped ? .157f : -.157f)});
-        DrawPoint b = project((Point3){center.x + .102f, center.y + .97f, center.z + (flipped ? .085f : -.085f)});
+        /* the mitre's slit */
+        DrawPoint a = project(stretched((Point3){center.x - .03f, center.y + .76f, center.z + (flipped ? .205f : -.205f)}));
+        DrawPoint b = project(stretched((Point3){center.x + .10f, center.y + .90f, center.z + (flipped ? .11f : -.11f)}));
         triangle(a, b, (DrawPoint){b.x + 1.5f,b.y + 1}, piece_color(side, 0), false);
+        triangle(a, (DrawPoint){b.x + 1.5f,b.y + 1}, (DrawPoint){a.x + 1.5f,a.y + 1}, piece_color(side, 0), false);
         break;
     }
     case ROOK:
         turned(center, rook, sizeof(rook) / sizeof(*rook), side);
-        for (int x = -1; x <= 1; x += 2)
-            for (int z = -1; z <= 1; z += 2)
-                block((Point3){center.x + x*.178f,center.y + .77f,center.z + z*.178f}, .071f, .072f, .12f, side);
+        /* four battlements rising from the rim around the hollow top */
+        crenels(center, 4, 2, .215f, .30f, .80f, .92f, side);
         break;
     case QUEEN:
         turned(center, queen, sizeof(queen) / sizeof(*queen), side);
-        for (unsigned i = 0; i < RING_SIDES; i += RING_SIDES / 4) {
-            Point3 tip = ring_point(center, (Ring){.98f,.21f}, i);
-            block(tip, .045f, .045f, .11f, side);
-        }
+        /* a coronet of eight points */
+        crenels(center, 8, 1, .215f, .27f, .97f, 1.05f, side);
         break;
     case KING:
         turned(center, king, sizeof(king) / sizeof(*king), side);
-        block((Point3){center.x,center.y + 1.01f,center.z}, .055f, .066f, .25f, side);
-        block((Point3){center.x,center.y + 1.14f,center.z}, .156f, .060f, .062f, side);
+        block((Point3){center.x,center.y + 1.06f,center.z}, .05f, .05f, .26f, side);
+        block((Point3){center.x,center.y + 1.17f,center.z}, .14f, .05f, .06f, side);
         break;
     }
 }
@@ -1058,6 +1331,28 @@ static Color sheen(Color c, float x, float z)
     float shade = z < -1 ? (-1 - z) * .035f : 0;
     return mix(mix(c, RGB(255,242,214), glow), RGB(30,18,10), shade);
 }
+
+/* Board themes from the Options panel: squares, frame, table and the plain
+ * boards of the table games. */
+typedef struct { Color light, dark, frame, table, go, wood, felt; } ThemeColors;
+static const ThemeColors themes[THEME_COUNT] = {
+    [THEME_WALNUT] = {RGB(215,184,134), RGB(122,85,58), RGB(173,122,75), RGB(70,46,30),
+                      RGB(199,144,78), RGB(199,150,99), RGB(38,119,84)},
+    [THEME_MARBLE] = {RGB(228,225,218), RGB(98,106,118), RGB(156,158,164), RGB(46,50,58),
+                      RGB(224,206,166), RGB(216,200,174), RGB(42,112,98)},
+    [THEME_TOURNAMENT] = {RGB(236,232,204), RGB(88,130,86), RGB(70,98,66), RGB(32,58,40),
+                          RGB(214,168,98), RGB(222,184,128), RGB(30,124,80)},
+    [THEME_MIDNIGHT] = {RGB(136,148,176), RGB(46,54,82), RGB(60,66,94), RGB(22,26,42),
+                        RGB(168,146,118), RGB(160,140,120), RGB(32,82,104)},
+};
+static int built_theme = -1;
+
+static const ThemeColors *theme(void)
+{
+    return &themes[arcade_options.board_theme < THEME_COUNT ? arcade_options.board_theme : 0];
+}
+
+static Color shade_of(Color c, float dark) { return mix(c, RGB(0,0,0), dark); }
 
 static void wood_square(int at, Color base)
 {
@@ -1117,11 +1412,11 @@ static void grid_line(Point3 a, Point3 b, float width, Color color)
 static void table_grid(TableGame game, int w, int h)
 {
     bool reversi = game == REVERSI;
-    Color wood = game == GO ? RGB(199,144,78) : RGB(199,150,99);
+    Color wood = game == GO ? theme()->go : theme()->wood;
     Color ink = reversi ? RGB(10,61,47) : RGB(79,50,32);
     for (int col = 0; col < w; ++col) {
         float x = -4 + col * 8.f / w, right = -4 + (col + 1) * 8.f / w;
-        Color base = reversi ? RGB(38,119,84) : mix(wood, ink, (col % 3) * .045f);
+        Color base = reversi ? theme()->felt : mix(wood, ink, (col % 3) * .045f);
         Color near = mix(base, ink, .12f);
         graded_quad((Point3){x,0,-4}, (Point3){right,0,-4}, (Point3){right,0,4},
                     (Point3){x,0,4}, sheen(near, x, -4), sheen(near, right, -4), sheen(base, right, 4),
@@ -1269,6 +1564,23 @@ static void table_warnings(const TableView *view)
 static float pulse(float speed, float phase) { return .5f + .5f * sinf(frame_clock * speed + phase); }
 
 /* Ripples spread from where a piece lands. */
+/* A fading streak of light behind a piece in flight. */
+static void draw_trail(void)
+{
+    if (!anim_t || anim_t >= HOP_FRAMES || anim_from < 0 || extended()) return;
+    Point3 a = {anim_from % 8 - 3.5f, 0, 3.5f - anim_from / 8}, b = {anim_to % 8 - 3.5f, 0, 3.5f - anim_to / 8};
+    float now = anim_t / (float)HOP_FRAMES;
+    for (int k = 1; k <= 6; ++k) {
+        float e = now - k * .06f;
+        if (e <= 0) break;
+        float s = e * e * (3 - 2 * e), fade = (1 - k / 7.f) * .8f;
+        Point3 p = {a.x + (b.x - a.x) * s, anim_arc * 4 * e * (1 - e) + .45f, a.z + (b.z - a.z) * s};
+        glow_disk(&glow_mesh, p, .2f - k * .02f, gold, fade, 0, 0, 0, 0);
+        /* and its light on the board beneath */
+        glow_disk(&glow_mesh, (Point3){p.x, .01f, p.z}, .3f, gold, fade * .35f, 0, 0, 0, 0);
+    }
+}
+
 static void draw_ripples(void)
 {
     for (unsigned i = 0; i < RIPPLE_MAX; ++i) {
@@ -1464,7 +1776,7 @@ static void draw_board_labels(void)
 static void table_top(void)
 {
     const float y = -.25f, board = 4.36f, shade = 5.1f, far = 13;
-    const Color under = RGB(14,9,6), lit = RGB(70,46,30), dark = RGB(20,13,10);
+    const Color lit = theme()->table, under = shade_of(lit, .8f), dark = shade_of(lit, .71f);
     const float ring[3] = {board, shade, far};
     const Color colors[3] = {under, lit, dark};
     for (int band = 0; band < 2; ++band) {
@@ -1481,19 +1793,20 @@ static void board_frame(void)
 {
     const float outer = 4.36f, edge = 4.29f;
     table_top();
+    const Color frame = theme()->frame;
     float x = flipped ? -outer : outer, face_x = flipped ? -edge : edge;
     float z = -x, face_z = -face_x;
     quad((Point3){-outer,-.25f,z}, (Point3){outer,-.25f,z},
-         (Point3){outer,-.07f,z}, (Point3){-outer,-.07f,z}, RGB(66,43,27), false);
+         (Point3){outer,-.07f,z}, (Point3){-outer,-.07f,z}, shade_of(frame, .62f), false);
     quad((Point3){x,-.25f,-outer}, (Point3){x,-.25f,outer},
-         (Point3){x,-.07f,outer}, (Point3){x,-.07f,-outer}, RGB(54,35,22), false);
+         (Point3){x,-.07f,outer}, (Point3){x,-.07f,-outer}, shade_of(frame, .69f), false);
     quad((Point3){-outer,-.07f,z}, (Point3){outer,-.07f,z},
-         (Point3){edge,0,face_z}, (Point3){-edge,0,face_z}, RGB(173,122,75), false);
+         (Point3){edge,0,face_z}, (Point3){-edge,0,face_z}, frame, false);
     quad((Point3){x,-.07f,-outer}, (Point3){x,-.07f,outer},
-         (Point3){face_x,0,edge}, (Point3){face_x,0,-edge}, RGB(134,91,53), false);
-    rim(edge, 4.22f, 0, RGB(164,113,68));
-    rim(4.22f, 4.045f, 0, RGB(110,72,43));
-    rim(4.045f, 4.0f, 0, RGB(214,164,103));
+         (Point3){face_x,0,edge}, (Point3){face_x,0,-edge}, shade_of(frame, .23f), false);
+    rim(edge, 4.22f, 0, shade_of(frame, .05f));
+    rim(4.22f, 4.045f, 0, shade_of(frame, .37f));
+    rim(4.045f, 4.0f, 0, mix(frame, RGB(255,255,255), .25f));
 }
 
 static void reset_mesh(BoardMesh *layer)
@@ -1507,6 +1820,7 @@ static void build_surface(void)
 {
     reset_mesh(&surface_mesh);
     mesh = &surface_mesh;
+    built_theme = arcade_options.board_theme;
     board_frame();
     if (extended()) {
         TableGame game = table_view()->game;
@@ -1514,10 +1828,10 @@ static void build_surface(void)
         return;
     }
     /* A continuous base prevents dark cracks between quantized tile edges. */
-    surface(-4, -4, 4, 4, 0, RGB(215,184,134));
+    surface(-4, -4, 4, 4, 0, theme()->light);
     for (int at = 0; at < 64; ++at) {
         bool dark = (at / 8 + at % 8) & 1;
-        wood_square(at, dark ? RGB(122,85,58) : RGB(215,184,134));
+        wood_square(at, dark ? theme()->dark : theme()->light);
     }
 }
 
@@ -1560,8 +1874,11 @@ static void build_classic_marks(void)
         if (turn && at == cursor)
             cursor_mark(center, .5f, .5f, 1, gold, selectable(at) || cues[at] || at == selected);
     }
+    draw_trail();
     draw_ripples();
 }
+
+static float piece_wide_for(float tall) { return fminf(1.6f, 1 / sqrtf(tall)); }
 
 static float classic_height(int piece)
 {
@@ -1570,29 +1887,53 @@ static float classic_height(int piece)
     return kind < 9 ? heights[kind] : 1;
 }
 
+static void classic_shadow(int piece, Point3 at, float tall, float lift)
+{
+    float radius = mode == BOARD_CHESS ? .33f : .4f;
+    if (mode != BOARD_CHESS) {
+        soft_shadow(&shadow_mesh, at, radius, classic_height(piece), lift);
+        return;
+    }
+    /* the widest part of each piece's head, to shape its cast shadow */
+    static const float heads[] = {0, .18f, .2f, .16f, .3f, .28f, .3f};
+    int kind = abs(piece);
+    float wide = piece_wide_for(tall);
+    piece_shadow(&shadow_mesh, at, .36f * wide, (kind < 7 ? heads[kind] : .2f) * wide,
+                 classic_height(piece) * tall, lift);
+}
+
+static void stretched_miniature(int piece, Point3 at, float tall)
+{
+    if (tall < .02f) return;
+    piece_foot = at;
+    piece_tall = tall;
+    piece_wide = 1 / sqrtf(tall);
+    if (piece_wide > 1.6f) piece_wide = 1.6f;
+    miniature(piece, at);
+    piece_tall = piece_wide = 1;
+}
+
 static void build_classic_pieces(void)
 {
     const int8_t *cells = shown_cells ? shown_cells : position.squares;
-    float radius = mode == BOARD_CHESS ? .33f : .4f;
     for (int at = 0; at < 64; ++at) {
         if (!cells[at]) continue;
         Point3 center = {at % 8 - 3.5f, 0, 3.5f - at / 8};
-        soft_shadow(&shadow_mesh, center, radius, classic_height(cells[at]), cell_lift[at]);
+        if (cell_tall[at] < .02f) continue;
+        classic_shadow(cells[at], center, cell_tall[at], cell_lift[at]);
     }
-    if (float_piece)
-        soft_shadow(&shadow_mesh, (Point3){float_at.x, 0, float_at.z}, radius, classic_height(float_piece), float_at.y);
-    if (float_piece2)
-        soft_shadow(&shadow_mesh, (Point3){float_at2.x, 0, float_at2.z}, radius, classic_height(float_piece2), float_at2.y);
+    if (float_piece) classic_shadow(float_piece, (Point3){float_at.x, 0, float_at.z}, float_tall, float_at.y);
+    if (float_piece2) classic_shadow(float_piece2, (Point3){float_at2.x, 0, float_at2.z}, float_tall2, float_at2.y);
     mesh = &piece_mesh;
     /* Draw far pieces first in screen order, including the oblique view. */
     for (int i = 0; i < BOARD_SQUARES; ++i) {
         int at = mode == BOARD_CHECKERS && !overhead ? i ^ 7 : i;
         if (flipped) at = BOARD_SQUARES - 1 - at;
         if (cells[at])
-            miniature(cells[at], (Point3){at % 8 - 3.5f, cell_lift[at], 3.5f - at / 8});
+            stretched_miniature(cells[at], (Point3){at % 8 - 3.5f, cell_lift[at], 3.5f - at / 8}, cell_tall[at]);
     }
-    if (float_piece2) miniature(float_piece2, float_at2);
-    if (float_piece) miniature(float_piece, float_at);
+    if (float_piece2) stretched_miniature(float_piece2, float_at2, float_tall2);
+    if (float_piece) stretched_miniature(float_piece, float_at, float_tall);
 }
 
 /* ---- move animation ---- */
@@ -1701,11 +2042,40 @@ static void start_move_animation(const int8_t *before, const int8_t *after, int 
         if (!extended() && mode == BOARD_CHESS && abs(before[from]) == KNIGHT) anim_arc = .85f;
     }
     anim_length = HOP_FRAMES + (flips ? FLIP_GAP * (flips - 1) + FLIP_FRAMES : 0);
+    if (!extended() && from >= 0) anim_length = HOP_FRAMES + LAND_FRAMES;
     anim_t = 1;
     anim_burst = false;
     lift_amount = 0;
     lift_square = -1;
     mesh_dirty = true;
+}
+
+/* Chess moves get squash and stretch: the piece crouches, stretches as it
+ * leaps, squashes and wobbles as it lands. A taken piece is pressed flat
+ * into the board under it rather than vanishing. */
+static void chess_flourish(float e, int n)
+{
+    (void)n;
+    if (anim_t < HOP_FRAMES) {
+        const float crouch = .14f;
+        float_tall = e < crouch ? 1 - .16f * sinf(3.14159f * e / crouch)
+                                : 1 + .14f * sinf(3.14159f * (e - crouch) / (1 - crouch));
+        if (anim_t == 1) add_ripple(cell_point(anim_from), muted);
+    } else {
+        float f = (anim_t - HOP_FRAMES) / (float)LAND_FRAMES;
+        if (f > 1) f = 1;
+        /* a damped wobble: squash, overshoot, settle */
+        cell_tall[anim_to] = 1 - .22f * (1 - f) * (1 - f) * cosf(f * 9.42f);
+    }
+    /* the taken piece: crushed from the moment the mover comes down on it */
+    if (anim_taken[anim_to]) {
+        const unsigned start = HOP_FRAMES * 3 / 5;
+        if (anim_t >= start && anim_t < HOP_FRAMES) {
+            float g = (anim_t - start) / (float)(HOP_FRAMES - start);
+            anim_cells[anim_to] = anim_before[anim_to];
+            cell_tall[anim_to] = 1 - g * g * .95f;
+        }
+    }
 }
 
 /* This frame of the move animation: fills anim_cells, the pieces in
@@ -1758,6 +2128,7 @@ static void animate(const int8_t *cells, int n)
         /* until they land, outflanked discs keep their colour */
         for (int i = 0; i < n; ++i) if (flip_order[i]) anim_cells[i] = anim_before[i];
     }
+    if (!extended() && anim_from >= 0) chess_flourish(e, n);
     if (hit && !anim_burst) {
         anim_burst = true;
         for (int i = 0; i < n; ++i)
@@ -1793,6 +2164,8 @@ static void update_board_meshes(void)
     shown_cells = NULL;
     float_piece = float_piece2 = 0;
     for (unsigned i = 0; i < TABLE_MAX; ++i) { cell_lift[i] = 0; cell_squash[i] = 1; }
+    for (unsigned i = 0; i < 64; ++i) cell_tall[i] = 1;
+    float_tall = float_tall2 = 1;
     bool moving = false;
     if (replay_t) {
         memcpy(replay_cells, replay_t <= REPLAY_BEFORE + REPLAY_MOVE ? replay_before : cells, count);
@@ -1841,6 +2214,7 @@ static void update_board_meshes(void)
     }
     moving |= lift_amount != old_lift;
 
+    if (built_theme != arcade_options.board_theme) camera_dirty = true;
     if (camera_dirty) {
         build_surface();
         project_board_labels();

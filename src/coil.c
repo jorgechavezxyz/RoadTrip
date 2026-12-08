@@ -1538,7 +1538,7 @@ static void draw_ranking(void)
         snprintf(text, sizeof(text), "Rank %u of %u", rank, alive);
         label(16, 28, 1, amber, text);
     }
-    if (snakes[0].alive) feed_draw(8, 50);
+    if (snakes[0].alive && !paused && !in_workshop) feed_draw(8, 50);
 }
 
 static void draw_scene(void)

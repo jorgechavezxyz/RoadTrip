@@ -19,6 +19,7 @@ typedef enum {
     SFX_REVERSI_PLACE, SFX_SHOGI_MOVE, SFX_SHOGI_TAKE, SFX_XIANGQI_MOVE, SFX_XIANGQI_TAKE,
     /* cards */
     SFX_CARD_DEAL, SFX_CARD_PLAY, SFX_CARD_SHUFFLE, SFX_CHIPS, SFX_CALL_OUT, SFX_CHALLENGE, SFX_CASCADE,
+    SFX_CARD_FLIP, SFX_FOUNDATION, SFX_BOOK, SFX_BUST, SFX_ACTION, SFX_YOUR_TURN, SFX_KNOCK,
     SFX_COUNT
 } SoundEffect;
 
@@ -27,6 +28,8 @@ void audio_music(MusicTrack track);
 void audio_play(SoundEffect effect);
 /* Plays effect after a delay, as when a piece is still in the air. */
 void audio_play_after(SoundEffect effect, unsigned milliseconds);
+/* Drops effects still waiting on a delay, as when leaving a game. */
+void audio_cancel_pending(void);
 void audio_toggle_music(void);
 void audio_toggle_effects(void);
 bool audio_music_enabled(void);

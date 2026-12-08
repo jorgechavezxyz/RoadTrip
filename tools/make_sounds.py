@@ -305,6 +305,45 @@ def shatter():
     return add(crash, *pings, at=[0] + [rng.uniform(0, .09) for _ in pings])
 
 
+def card_flip():
+    # a card snapped face up
+    snap = envelope(resonator(noise(int(.04 * RATE), 91), 3000, 1.8), .001, .01)
+    tick = tone(.05, 1900, 1500, decay=.012)
+    return add(snap, scale(tick, .3))
+
+
+def foundation():
+    # a card settling home: a bright tick and a high ping
+    return add(card_play(), scale(note(2093, .25, (1, .3), .08), .45), at=[0, .03])
+
+
+def book():
+    # four of a kind laid down
+    return add(*[note(f, .35, (1, .4, .15), .12) for f in (659, 831, 988, 1319)], at=[0, .07, .14, .21])
+
+
+def bust():
+    # over twenty-one: a sagging buzz
+    return add(tone(.38, 330, 150, harmonics=(1, .6, .4, .3), decay=.2),
+               scale(tone(.38, 312, 140, harmonics=(1, .5, .3), decay=.2), .7))
+
+
+def action():
+    # a skip, reverse or draw card: a quick zap
+    return add(tone(.16, 600, 1800, harmonics=(1, .4, .2), decay=.07),
+               scale(envelope(highpass(noise(int(.06 * RATE), 93), 2500), .001, .02), .4))
+
+
+def your_turn():
+    # a soft two-note prompt
+    return add(note(880, .22, (1, .2), .09), note(1175, .3, (1, .2), .12), at=[0, .09])
+
+
+def denied():
+    # a dull wooden knock
+    return strike([(180, 8, 1.0), (420, 10, .4)], .12, .002, 95)
+
+
 SOUNDS = {
     "chess_move": (chess_move(), 2300), "chess_take": (chess_take(), 2500),
     "checker_move": (checker_move(), 2100), "checker_take": (checker_take(), 2300),
@@ -318,6 +357,9 @@ SOUNDS = {
     "call_out": (call_out(), 1900), "challenge": (challenge(), 2400), "cascade": (cascade(), 1700),
     "slurp": (slurp(), 900), "gulp": (gulp(), 2000), "shot": (shot(), 2300),
     "hit": (hit(), 2000), "shatter": (shatter(), 2100),
+    "card_flip": (card_flip(), 1500), "foundation": (foundation(), 1900), "book": (book(), 1700),
+    "bust": (bust(), 1800), "action": (action(), 1600), "your_turn": (your_turn(), 1200),
+    "knock": (denied(), 1600),
 }
 
 os.makedirs(OUT, exist_ok=True)

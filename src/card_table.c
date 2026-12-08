@@ -1,6 +1,7 @@
 #include "card_table.h"
 #include "arcade.h"
 #include "card_rules.h"
+#include "audio.h"
 #include <math.h>
 #include <string.h>
 
@@ -330,10 +331,17 @@ bool table_busy(void)
     return false;
 }
 
+/* Frames since a dealt card last made a sound, so a fast deal is a patter, not a roar. */
+static unsigned deal_quiet;
+
 static void advance(Actor *a)
 {
     unsigned end = a->delay + a->duration;
     if (a->t < end) ++a->t;
+    if (a->delay && a->t == a->delay + 1 && deal_quiet >= 3) {
+        audio_play(SFX_CARD_DEAL);
+        deal_quiet = 0;
+    }
     if (a->t >= end) {
         a->now = a->to;
         a->order = a->order_to;
@@ -456,6 +464,7 @@ void table_draw(void)
     if (!projection[0]) set_camera(view);
     layout_pending = false;
     ease_camera();
+    ++deal_quiet;
     for (unsigned i = 0; i < placed_count; ++i) advance(&actors[placed_list[i]]);
     /* sort the placed cards back to front */
     for (unsigned i = 1; i < placed_count; ++i) {
