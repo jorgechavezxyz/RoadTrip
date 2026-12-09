@@ -54,9 +54,9 @@ Levels mode has 20 tunnels, each longer and faster than the last; clearing one u
 
 ### Slant
 
-Steer a chrome ball down an endless track through a synthwave city. The ball rolls by itself and keeps speeding up; steering left and right with the D-pad or the analog nub is the only control, and the nub steers harder the further you push it. Steering has momentum, so the ball slides a little.
+Steer a ball down an endless track through a wireframe city, all in neon green, black and red. The ball is a black globe whose green grid lines roll with it; the platforms and towers are solid black with glowing green grids. The ball rolls by itself and keeps speeding up; steering left and right with the D-pad or the analog nub is the only control, and the nub steers harder the further you push it. Steering has momentum, so the ball slides a little.
 
-Every run starts in a speed tunnel. After it the track throws everything at you: pink blocks, tall pillars and gateways, wide barriers, blocks that slide across, narrow strips, platforms that shift sideways, gaps, ramps that launch you over them, steep dives, platforms banked to one side, and more speed tunnels with pink brick walls. Touching anything pink ends the run, and so does falling off. You score a point for each new section you reach. The track is generated as you go, sized to your speed so every section can be crossed.
+Every run starts in a speed tunnel. After it the track throws everything at you: red cubes in set patterns, tall pillars, wide barriers, long blocks running along the track, gateways, blocks that slide across alone or in pairs, narrow strips, platforms that shift sideways, gaps, ramps that launch you over them, steep dives, platforms banked to one side, and more speed tunnels. A tunnel's roof is a platform too: some tunnels have a ramp in one lane that takes you up and over instead of through the boost, and some launch ramps drop you straight onto a roof. Touching anything red, including a tunnel's lower walls from inside, ends the run, and so does falling off. You score a point for each new section you reach. The track is generated as you go, sized to your speed so every section can be crossed.
 
 ## Build
 

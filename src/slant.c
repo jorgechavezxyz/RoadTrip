@@ -1,9 +1,10 @@
-/* Slant: an original endless downhill roller with a synthwave look.
+/* Slant: an original endless downhill roller in neon green, black and red.
  *
- * A chrome ball rolls down suspended platforms through a city of wireframe
- * towers under a striped sunset. Steering is the only control. The ball
- * speeds up as it goes; ramps, gaps, banked and narrow platforms, offset
- * landings, speed tunnels and pink hazard blocks stand in the way.
+ * A black globe ball with green grid lines rolls down suspended black
+ * platforms through a city of black, green-gridded towers. Steering is the
+ * only control. The ball speeds up as it goes; ramps, gaps, banked and
+ * narrow platforms, offset landings, speed tunnels with playable roofs and
+ * red hazard blocks stand in the way.
  *
  * Layout:
  *   tuning     - every physics, generation and camera constant (P, GEN)
@@ -11,7 +12,9 @@
  *   physics    - fixed 120 Hz substeps: forward speed, steering, gravity,
  *                landing, crests, banking, hazard and wall contact
  *   render     - painter's order, far to near, batched by texture: city,
- *                platforms, hazards, tunnels, then the ball as a 3D sphere
+ *                platforms, hazards, tunnels, then the ball as a 3D sphere.
+ *                Every face is opaque black with coloured grid lines; only
+ *                faces that turn towards the camera are drawn.
  *   ui         - main menu, HUD, game over, launcher cover
  *
  * Units: one unit is one ball diameter's worth of width (the ball's radius
@@ -27,6 +30,10 @@
 #include <pspctrl.h>
 
 static const float pi = 3.14159265f;
+
+/* Screen text and sparks, in the game's palette */
+#define C_TEXT RGB(0x39, 0xff, 0x00)
+#define C_TEXT_RED RGB(0xff, 0x00, 0x00)
 
 /* ---- Tuning ---- */
 
@@ -52,7 +59,7 @@ static const struct {
     .cube = 1.7f, .pillar_w = 1.6f, .gate_open_easy = 3.4f, .gate_open_hard = 2.1f, .difficulty_span = 3200,
 };
 
-enum { VIEW_ROWS = 56, RING = 128, PENDING = 96, MAX_HAZ = 3, CITY_SLICE = 12 };
+enum { VIEW_ROWS = 56, RING = 128, PENDING = 320, MAX_HAZ = 3, CITY_SLICE = 12 };
 
 /* ---- Track rows ---- */
 
@@ -72,7 +79,16 @@ typedef struct {
     bool tunnel, mark;   /* mark: a new section starts here and scores a point */
     float y0, y1, cx0, cx1, w0, w1, b0, b1; /* near (0) and far (1) edge: height, centre, width, bank */
     Hazard haz[MAX_HAZ];
+    /* a kicker: a ramp one lane wide on top of the row, kx across from the
+     * centre, kw wide, rising from kh0 to kh1 above the platform (kw 0: none) */
+    float kx, kw, kh0, kh1;
 } Row;
+
+/* Tunnel cross-section, in units above the floor: red lower walls up to
+ * T_WALL, green shoulders slanting in to T_FLAT of the half width at T_ROOF,
+ * then a flat roof. The roof's outside is a second, playable surface. The
+ * interior is hollow: a ball inside can rise no higher than T_HEAD. */
+static const float T_WALL = 1.6f, T_ROOF = 3.0f, T_FLAT = .62f, T_HEAD = 1.2f, T_SLOPE_DEG = 7;
 
 static Row rows[RING];
 static int generated;
@@ -182,7 +198,8 @@ static Row *row_at(int index)
     return row->index == index ? row : NULL;
 }
 
-typedef struct { float y, slope, bank, cx, w; bool tunnel; } Surface;
+/* tunnel: the inside floor of a tunnel (boost, red walls); roof: its outside */
+typedef struct { float y, slope, bank, cx, w, floor; bool tunnel, roof; } Surface;
 
 /* The row's shape at fraction f along it. */
 static void row_shape(const Row *row, float f, float *cx, float *w, float *y, float *bank)
@@ -193,21 +210,51 @@ static void row_shape(const Row *row, float f, float *cx, float *w, float *y, fl
     *bank = lerp(row->b0, row->b1, f);
 }
 
-/* Height of the platform top under (x, d), or false over a gap or past an edge. */
-static bool surface_at(float x, float d, Surface *s)
+/* Height of a tunnel roof's outside at dx from the tunnel's centre line. */
+static float roof_height(float dx, float half_w)
+{
+    float flat = half_w * T_FLAT, a = fabsf(dx);
+    return a <= flat ? T_ROOF : T_ROOF - (a - flat) / (half_w - flat) * (T_ROOF - T_WALL);
+}
+
+/* A kicker's top above the platform at fraction f along its row. */
+static float kicker_top(const Row *row, float f) { return lerp(row->kh0, row->kh1, f); }
+
+/* The surface under (x, d) that a ball whose bottom is at height yref rests
+ * on or falls to, or false over a gap or past an edge. A row can stack up
+ * to two surfaces: a tunnel floor and its roof, or a platform and a kicker.
+ * The higher one counts only once the ball is level with it or above. */
+static bool surface_at(float x, float d, float yref, Surface *s)
 {
     int r = (int)floorf(d / GEN.row_len);
     Row *row = row_at(r);
     if (!row || row->kind == ROW_GAP) return false;
     float f = d / GEN.row_len - r, cx, w, y, bank;
     row_shape(row, f, &cx, &w, &y, &bank);
-    if (fabsf(x - cx) > w / 2) return false;
-    s->y = y + (x - cx) * tanf(bank);
+    float dx = x - cx;
+    if (fabsf(dx) > w / 2) return false;
+    s->y = s->floor = y + dx * tanf(bank);
     s->slope = (row->y1 - row->y0) / GEN.row_len;
     s->bank = bank;
     s->cx = cx;
     s->w = w;
     s->tunnel = row->tunnel;
+    s->roof = false;
+    if (row->kw > 0 && fabsf(x - (cx + row->kx)) <= row->kw / 2) {
+        float top = s->y + kicker_top(row, f);
+        if (top <= yref + P.land_window) {
+            s->y = top;
+            s->slope += (row->kh1 - row->kh0) / GEN.row_len;
+        }
+    }
+    if (row->tunnel && yref >= y + T_WALL) {
+        /* above the hollow inside: the roof, and no boost */
+        float half = w / 2, flat = half * T_FLAT;
+        s->y = y + roof_height(dx, half);
+        s->bank = fabsf(dx) <= flat ? 0 : (dx > 0 ? -1 : 1) * atanf((T_ROOF - T_WALL) / (half - flat));
+        s->tunnel = false;
+        s->roof = true;
+    }
     return true;
 }
 
@@ -325,14 +372,22 @@ static void t_straight(void)
 
 static float lane_x(int lane) { return (lane - 1) * gen.w / 3; }
 
+/* Cubes in a lane, now and then a tall pillar, sometimes a little off the
+ * lane's centre. */
 static void t_cubes(void)
 {
     back_to_width();
     int count = 2 + (int)(next_random() % 2), gap = lane_spacing(2) + 1;
+    float edge = (gen.w - GEN.cube) / 2;
     for (int c = 0; c < count; ++c) {
         for (int i = 0; i < gap - 1; ++i) add_plain(GEN.slope_deg);
         Row *row = add_plain(GEN.slope_deg);
-        add_hazard(row, HAZ_CUBE, lane_x((int)(next_random() % 3)), GEN.cube, GEN.cube, GEN.cube, 0, 0);
+        float x = lane_x((int)(next_random() % 3));
+        if (random_unit() < .3f) x = clampf(x + random_range(-.7f, .7f), -edge, edge);
+        if (random_unit() < .25f)
+            add_hazard(row, HAZ_PILLAR, x, GEN.pillar_w, GEN.pillar_w, GEN.cube * (2 + (int)(next_random() % 2)), 0, 0);
+        else
+            add_hazard(row, HAZ_CUBE, x, GEN.cube, GEN.cube, GEN.cube, 0, 0);
     }
     add_plain(GEN.slope_deg);
 }
@@ -350,6 +405,52 @@ static void t_alternate(void)
         add_hazard(row, HAZ_CUBE, lane_x(lane), GEN.cube, GEN.cube, GEN.cube, 0, 0);
     }
     for (int i = 0; i < 2; ++i) add_plain(GEN.slope_deg);
+}
+
+/* Set patterns of cubes, one row of them at a time: bit 0 blocks the left
+ * lane, bit 1 the centre, bit 2 the right. Each row needs steering from the
+ * last: left-right-left, two outer then the centre, a winding passage... */
+static void t_pattern(void)
+{
+    static const uint8_t patterns[][6] = {
+        {1, 4, 1}, {4, 1, 4}, {2, 1, 4}, {2, 4, 1}, {5, 2}, {5, 2, 5},
+        {1, 2, 4, 2, 1}, {3, 6, 3}, {6, 3, 6}, {3, 6, 3, 6, 3},
+    };
+    back_to_width();
+    int n = (int)(sizeof(patterns) / sizeof(patterns[0]));
+    /* the winding passages (two lanes shut at once) come later */
+    const uint8_t *p = patterns[(int)(next_random() % (difficulty() > .3f ? n : n - 3))];
+    int gap = lane_spacing(2);
+    for (int c = 0; c < 6 && p[c]; ++c) {
+        for (int i = 0; i < gap - 1; ++i) add_plain(GEN.slope_deg);
+        Row *row = add_plain(GEN.slope_deg);
+        for (int lane = 0; lane < 3; ++lane)
+            if (p[c] >> lane & 1) add_hazard(row, HAZ_CUBE, lane_x(lane), GEN.cube, GEN.cube, GEN.cube, 0, 0);
+    }
+    for (int i = 0; i < 2; ++i) add_plain(GEN.slope_deg);
+}
+
+/* Long blocks running along the track, a lane wide: one, or two that leave
+ * a single lane open. The open lane moves from one set to the next. */
+static void t_long(void)
+{
+    back_to_width();
+    int count = 2 + (int)(difficulty() * 2), open = (int)(next_random() % 3);
+    for (int c = 0; c < count; ++c) {
+        int next = (open + 1 + (int)(next_random() % 2)) % 3;
+        for (int i = 0; i < lane_spacing(abs(next - open)); ++i) add_plain(GEN.slope_deg);
+        open = next;
+        int len = 3 + (int)(next_random() % 4);
+        bool pair = random_unit() < .3f + .4f * difficulty();
+        int single = (open + 1 + (int)(next_random() % 2)) % 3;
+        for (int i = 0; i < len; ++i) {
+            Row *row = add_plain(GEN.slope_deg);
+            for (int k = 0; k < 3; ++k)
+                if (k != open && (pair || k == single))
+                    add_hazard(row, HAZ_BARRIER, lane_x(k), GEN.cube, GEN.row_len, GEN.cube, 0, 0);
+        }
+    }
+    for (int i = 0; i < 3; ++i) add_plain(GEN.slope_deg);
 }
 
 static void t_pillars(void)
@@ -377,30 +478,35 @@ static void t_pillars(void)
     add_plain(GEN.slope_deg);
 }
 
-/* Obstacle 5 with cubes: two blocks, an opening between. */
+/* Two large blocks reaching in from the edges with an opening between:
+ * centred, or pushed towards one side. */
 static void t_gateway(void)
 {
     back_to_width();
-    for (int i = 0; i < lane_spacing(1); ++i) add_plain(GEN.slope_deg);
+    for (int i = 0; i < lane_spacing(2); ++i) add_plain(GEN.slope_deg);
     Row *row = add_plain(GEN.slope_deg);
-    float open = lerp(GEN.gate_open_easy, GEN.gate_open_hard, difficulty());
-    float room = gen.w / 2 - open / 2 - GEN.cube;
-    float centre = room > 0 ? random_range(-room, room) : 0;
-    add_hazard(row, HAZ_CUBE, centre - open / 2 - GEN.cube / 2, GEN.cube, GEN.cube, GEN.cube, 0, 0);
-    add_hazard(row, HAZ_CUBE, centre + open / 2 + GEN.cube / 2, GEN.cube, GEN.cube, GEN.cube, 0, 0);
+    float open = lerp(GEN.gate_open_easy, GEN.gate_open_hard, difficulty() * random_range(.6f, 1));
+    float room = gen.w / 2 - open / 2 - .5f; /* each block at least .5 wide */
+    float centre = random_unit() < .35f ? 0 : (random_unit() < .5f ? -1 : 1) * room * random_range(.5f, 1);
+    float left = centre - open / 2 + gen.w / 2, right = gen.w / 2 - (centre + open / 2);
+    add_hazard(row, HAZ_BARRIER, -gen.w / 2 + left / 2, left, GEN.cube, GEN.cube, 0, 0);
+    add_hazard(row, HAZ_BARRIER, gen.w / 2 - right / 2, right, GEN.cube, GEN.cube, 0, 0);
     for (int i = 0; i < 3; ++i) add_plain(GEN.slope_deg);
 }
 
+/* A barrier half or two thirds of the way across, from one edge. */
 static void t_barrier(int side, bool lower_edge_of_bank)
 {
     if (!lower_edge_of_bank) back_to_width();
     for (int i = 0; i < lane_spacing(2); ++i) add_plain(GEN.slope_deg);
-    float frac = lerp(.5f, .66f, difficulty()), bw = gen.w * frac;
+    float frac = random_unit() < .35f + .45f * difficulty() ? .67f : .5f, bw = gen.w * frac;
     Row *row = add_plain(GEN.slope_deg);
     add_hazard(row, HAZ_BARRIER, side * (gen.w / 2 - bw / 2), bw, 1.6f, GEN.cube, 0, 0);
     for (int i = 0; i < 3; ++i) add_plain(GEN.slope_deg);
 }
 
+/* Cubes sliding back and forth across the track: one at a time, or a pair
+ * moving together with a steady gap between them. */
 static void t_moving(void)
 {
     back_to_width();
@@ -409,19 +515,36 @@ static void t_moving(void)
     for (int c = 0; c < count; ++c) {
         for (int i = 0; i < gap - 1; ++i) add_plain(GEN.slope_deg);
         Row *row = add_plain(GEN.slope_deg);
-        float amp = gen.w / 2 - GEN.cube / 2 - 0.05f;
-        add_hazard(row, HAZ_CUBE, 0, GEN.cube, GEN.cube, GEN.cube, amp, random_range(1.1f, 1.6f + difficulty()));
+        if (difficulty() > .3f && random_unit() < .4f) {
+            float bw = 1.3f, amp = gen.w / 4 - bw / 2 - .05f, rate = random_range(1.0f, 1.4f + difficulty() * .6f);
+            add_hazard(row, HAZ_CUBE, -gen.w / 4, bw, bw, GEN.cube, amp, rate);
+            add_hazard(row, HAZ_CUBE, gen.w / 4, bw, bw, GEN.cube, amp, rate);
+            row->haz[1].phase = row->haz[0].phase;
+        } else {
+            float amp = gen.w / 2 - GEN.cube / 2 - 0.05f;
+            add_hazard(row, HAZ_CUBE, 0, GEN.cube, GEN.cube, GEN.cube, amp, random_range(1.1f, 1.6f + difficulty()));
+        }
     }
     for (int i = 0; i < 3; ++i) add_plain(GEN.slope_deg);
 }
 
+/* A narrow strip, centred or along one edge, reached and left either
+ * gradually or all at once. The narrowest are a third of the track. */
 static void t_narrow(void)
 {
+    back_to_width();
     float d = difficulty();
     float w = lerp(GEN.narrow_max, GEN.narrow_min, d * random_range(.6f, 1));
     float shift = (random_unit() < .4f ? 0 : random_unit() < .5f ? -1 : 1) * (GEN.width - w) / 2;
-    ease_to(2, gen.cx + shift, w, 0, GEN.slope_deg);
-    int hold = 6 + (int)(next_random() % (5 + (int)(d * 8)));
+    if (random_unit() < .4f) {
+        /* abrupt: the wide platform stops and only the strip carries on */
+        add_plain(GEN.slope_deg);
+        gen.cx += shift;
+        gen.w = w;
+    } else {
+        ease_to(2, gen.cx + shift, w, 0, GEN.slope_deg);
+    }
+    int hold = 6 + (int)(next_random() % (5 + (int)(d * 8))) + (w < 2.3f ? 6 : 0);
     for (int i = 0; i < hold; ++i) {
         Row *row = add_plain(GEN.slope_deg);
         /* a block on the narrow strip, once you're used to them */
@@ -430,17 +553,33 @@ static void t_narrow(void)
             add_hazard(row, HAZ_CUBE, side * (w / 2 - bw / 2), bw, bw, GEN.cube, 0, 0);
         }
     }
-    ease_to(2, gen.cx - shift * .5f, GEN.width, 0, GEN.slope_deg);
+    if (random_unit() < .4f) {
+        gen.cx -= shift * .5f;
+        gen.w = GEN.width;
+        add_plain(GEN.slope_deg);
+    } else {
+        ease_to(2, gen.cx - shift * .5f, GEN.width, 0, GEN.slope_deg);
+    }
 }
 
-/* A drop to a lower platform. dx shifts the landing sideways. */
-static void gap_to(float slope_out, float drop, float dx, float landing_w)
+/* After a tunnel whose roof can be reached: a long plain run out, so a ball
+ * rolling off the roof's end lands as surely as one leaving the inside. */
+static void roof_exit(void)
+{
+    float t = sqrtf(2 * (T_ROOF + 1) / P.gravity);
+    int n = (int)clampf(ceilf(speed_high() * t / GEN.row_len) + 3, 6, 30);
+    for (int i = 0; i < n; ++i) add_plain(T_SLOPE_DEG);
+}
+
+/* A drop to a lower platform. dx shifts the landing sideways. With roof set
+ * the landing is the roof of a tunnel, whose floor sits T_ROOF lower. */
+static void gap_to_ex(float slope_out, float drop, float dx, float landing_w, bool roof)
 {
     float lo = speed_low(), hi = speed_high();
     float span = clampf(reach(lo, slope_out, drop) * .62f, 4, 34);
     int gap_rows = (int)fmaxf(2, floorf(span / GEN.row_len));
     float far = reach(hi, slope_out, drop);
-    int land_rows = (int)clampf(ceilf((far - gap_rows * GEN.row_len) / GEN.row_len) + 5, 8, 44);
+    int land_rows = (int)clampf(ceilf((far - gap_rows * GEN.row_len) / GEN.row_len) + 5, 8, 64);
     /* only offset as far as the ball can steer in its shortest flight */
     float t = flight_time(lo, slope_out, drop);
     float limit = air_reach(t) * .6f + landing_w / 2 - 0.8f;
@@ -450,30 +589,47 @@ static void gap_to(float slope_out, float drop, float dx, float landing_w)
     gen.cx += dx;
     gen.w = landing_w;
     gen.bank = 0;
+    if (roof) {
+        /* nearly level, so the roof stays under a long flight */
+        gen.y -= T_ROOF;
+        for (int i = 0; i < land_rows; ++i) add_plain(2)->tunnel = true;
+        roof_exit();
+        return;
+    }
     for (int i = 0; i < land_rows; ++i) add_plain(10);
     if (fabsf(gen.w - GEN.width) > .05f) ease_to(3, gen.cx, GEN.width, 0, GEN.slope_deg);
 }
 
+static void gap_to(float slope_out, float drop, float dx, float landing_w) { gap_to_ex(slope_out, drop, dx, landing_w, false); }
+
+/* A gap, short or long, sometimes onto a narrow or shifted landing. */
 static void t_gap(void)
 {
     back_to_width();
     for (int i = 0; i < 3; ++i) add_plain(GEN.slope_deg);
     float d = difficulty();
     float dx = random_unit() < .3f + d * .4f ? random_range(-3, 3) : 0;
-    gap_to(-tanf(GEN.slope_deg * pi / 180), random_range(2.5f, 4 + d * 2), dx, GEN.width);
+    float landing_w = random_unit() < .2f + d * .3f ? random_range(2.4f, 4) : GEN.width;
+    gap_to(-tanf(GEN.slope_deg * pi / 180), random_range(2.5f, 4 + d * 4), dx, landing_w);
 }
 
+/* A launch ramp, short and sharp or long and gradual, over a gap. */
 static void t_ramp(void)
 {
     back_to_width();
     float d = difficulty();
     for (int i = 0; i < 3; ++i) add_plain(GEN.slope_deg);
-    /* curving up: each row a little steeper than the last */
-    static const float rise[] = {-.2f, .1f, .3f, .45f};
-    for (int i = 0; i < 4; ++i) add_row(rise[i], gen.cx, gen.w, 0);
+    float lip;
+    if (random_unit() < .35f) {
+        for (int i = 0; i < 7; ++i) add_row(lip = .12f + .03f * i, gen.cx, gen.w, 0);
+    } else {
+        /* curving up: each row a little steeper than the last */
+        static const float rise[] = {-.2f, .1f, .3f, .45f};
+        for (int i = 0; i < 4; ++i) add_row(lip = rise[i], gen.cx, gen.w, 0);
+    }
     float landing_w = d > .5f && random_unit() < .5f ? random_range(3.4f, 4.6f) : GEN.width;
     float dx = random_unit() < .5f ? random_range(-2.5f, 2.5f) : 0;
-    gap_to(rise[3] / GEN.row_len, random_range(2, 3.5f + d * 2), dx, landing_w);
+    gap_to(lip / GEN.row_len, random_range(2, 3.5f + d * 2), dx, landing_w);
 }
 
 static void t_steep(void)
@@ -504,20 +660,20 @@ static void t_bank(void)
     ease_to(3, gen.cx, GEN.width, 0, GEN.slope_deg);
 }
 
+/* Platforms set off to one side across a gap, alternating side to side
+ * when there are several. */
 static void t_offset(void)
 {
     back_to_width();
     float d = difficulty();
-    int repeats = d > .5f && random_unit() < .5f ? 2 : 1;
-    for (int k = 0; k < repeats; ++k) {
+    int repeats = d > .4f ? 2 + (int)(next_random() % 2) : 1 + (random_unit() < .3f);
+    float dir = random_unit() < .5f ? -1 : 1;
+    for (int k = 0; k < repeats; ++k, dir = -dir) {
         for (int i = 0; i < lane_spacing(1); ++i) add_plain(GEN.slope_deg);
-        float dir = random_unit() < .5f ? -1 : 1;
-        if (random_unit() < .5f - d * .2f) {
+        if (repeats == 1 && random_unit() < .5f - d * .2f) {
             /* a small step sideways, still joined */
-            float step = dir * random_range(1.5f, 2.5f);
-            Row *row = add_plain(GEN.slope_deg);
-            (void)row;
-            gen.cx += step;
+            add_plain(GEN.slope_deg);
+            gen.cx += dir * random_range(1.5f, 2.5f);
             for (int i = 0; i < 5; ++i) add_plain(GEN.slope_deg);
         } else {
             gap_to(-tanf(GEN.slope_deg * pi / 180), random_range(1.5f, 3), dir * random_range(2.5f, 4.5f), GEN.width);
@@ -528,8 +684,11 @@ static void t_offset(void)
 static void t_tunnel(int length, bool opening)
 {
     back_to_width();
+    /* now and then a short incline leads up into the mouth */
+    if (!opening && random_unit() < .35f)
+        for (int i = 0; i < 3; ++i) add_row(.25f, gen.cx, gen.w, 0);
     for (int i = 0; i < length; ++i) {
-        Row *row = add_plain(opening && i < 4 ? 4 : 7);
+        Row *row = add_plain(opening && i < 4 ? 4 : T_SLOPE_DEG);
         row->tunnel = true;
     }
     /* out of the tunnel: a launch or a dive into the city */
@@ -542,8 +701,39 @@ static void t_tunnel(int length, bool opening)
     }
 }
 
+/* A launch ramp throws the ball over a gap onto a tunnel's roof. */
+static void t_roof_launch(void)
+{
+    back_to_width();
+    for (int i = 0; i < 3; ++i) add_plain(GEN.slope_deg);
+    static const float rise[] = {-.2f, .1f, .3f, .45f};
+    for (int i = 0; i < 4; ++i) add_row(rise[i], gen.cx, gen.w, 0);
+    gap_to_ex(rise[3] / GEN.row_len, random_range(1.5f, 2.5f + difficulty()), 0, GEN.width, true);
+}
+
+/* A tunnel with two ways through: inside for the boost, between the red
+ * walls, or up a kicker in the middle lane and along the roof. */
+static void t_roof_choice(void)
+{
+    back_to_width();
+    for (int i = 0; i < 2; ++i) add_plain(T_SLOPE_DEG);
+    float kx = random_range(-.6f, .6f);
+    enum { KICK_ROWS = 4 };
+    for (int i = 0; i < KICK_ROWS; ++i) {
+        Row *row = add_plain(T_SLOPE_DEG);
+        row->kx = kx;
+        row->kw = 1.8f;
+        row->kh0 = T_ROOF * i / KICK_ROWS;
+        row->kh1 = T_ROOF * (i + 1) / KICK_ROWS;
+    }
+    int length = 14 + (int)(next_random() % 10);
+    for (int i = 0; i < length; ++i) add_plain(T_SLOPE_DEG)->tunnel = true;
+    roof_exit();
+}
+
 enum { T_STRAIGHT, T_CUBES, T_ALTERNATE, T_PILLARS, T_GATEWAY, T_BARRIER, T_MOVING, T_NARROW,
-       T_GAP, T_RAMP, T_STEEP, T_BANK, T_OFFSET, T_TUNNEL, T_COUNT };
+       T_GAP, T_RAMP, T_STEEP, T_BANK, T_OFFSET, T_PATTERN, T_LONG, T_ROOF_LAUNCH, T_ROOF_CHOICE,
+       T_TUNNEL, T_COUNT };
 
 static void run_template(void)
 {
@@ -557,10 +747,11 @@ static void run_template(void)
     float d = difficulty();
     /* weights: simple sections early, harder ones phase in */
     float w[T_COUNT] = {
-        [T_STRAIGHT] = 3 - 2.5f * d, [T_CUBES] = 4, [T_ALTERNATE] = 1 + 3 * d, [T_PILLARS] = .5f + 2.5f * d,
-        [T_GATEWAY] = .5f + 2.5f * d, [T_BARRIER] = 2.5f, [T_MOVING] = 3 * d, [T_NARROW] = 1 + 2.5f * d,
+        [T_STRAIGHT] = 3 - 2.5f * d, [T_CUBES] = 3.5f, [T_ALTERNATE] = 1 + 2 * d, [T_PILLARS] = .5f + 2 * d,
+        [T_GATEWAY] = .8f + 2.2f * d, [T_BARRIER] = 2.5f, [T_MOVING] = .3f + 3 * d, [T_NARROW] = 1 + 2.5f * d,
         [T_GAP] = 2, [T_RAMP] = 1.5f + d, [T_STEEP] = .5f + 2 * d, [T_BANK] = 1 + 2 * d,
-        [T_OFFSET] = .5f + 2.5f * d, [T_TUNNEL] = .8f,
+        [T_OFFSET] = .5f + 2.5f * d, [T_PATTERN] = .8f + 2.5f * d, [T_LONG] = .4f + 2 * d,
+        [T_ROOF_LAUNCH] = .6f + .8f * d, [T_ROOF_CHOICE] = .8f + .6f * d, [T_TUNNEL] = .8f,
     };
     w[gen.last_template] *= .25f; /* rarely the same twice running */
     float total = 0;
@@ -578,11 +769,19 @@ static void run_template(void)
     case T_BARRIER: t_barrier(random_unit() < .5f ? -1 : 1, false); break;
     case T_MOVING: t_moving(); break;
     case T_NARROW: t_narrow(); break;
-    case T_GAP: t_gap(); if (d > .45f && random_unit() < .5f) t_gateway(); break; /* gap, then a gateway */
+    case T_GAP:
+        t_gap(); /* then, later on, something red right after the landing */
+        if (d > .45f && random_unit() < .5f) t_gateway();
+        else if (d > .25f && random_unit() < .4f) t_cubes();
+        break;
     case T_RAMP: t_ramp(); break;
     case T_STEEP: t_steep(); if (d > .35f) t_alternate(); break;       /* a dive into alternating blocks */
     case T_BANK: t_bank(); break;
     case T_OFFSET: t_offset(); break;
+    case T_PATTERN: t_pattern(); break;
+    case T_LONG: t_long(); break;
+    case T_ROOF_LAUNCH: t_roof_launch(); break;
+    case T_ROOF_CHOICE: t_roof_choice(); break;
     default: t_tunnel(14 + (int)(next_random() % 10), false); if (d > .4f) t_narrow(); break;
     }
     if (start < pend_count) pending[(pend_head + start) % PENDING].mark = true;
@@ -666,7 +865,7 @@ static void begin_run(void)
     memset(shards, 0, sizeof(shards));
     fill_ahead();
     Surface s;
-    by = surface_at(bx, dist, &s) ? s.y : 0;
+    by = surface_at(bx, dist, -1e9f, &s) ? s.y : 0;
     last_ground_y = by;
     cam_x = 0; cam_y = by; cam_fov = 72;
     audio_play(SFX_CONFIRM);
@@ -717,7 +916,7 @@ static void crash(void)
     dead = crashed = true;
     end_timer = 0;
     audio_play(SFX_BREAK);
-    shatter(RGB(255, 60, 160), RGB(120, 240, 255), 36, 3.4f);
+    shatter(C_TEXT_RED, C_TEXT, 36, 3.4f);
 }
 
 /* ---- Physics ---- */
@@ -771,10 +970,24 @@ static bool touches_hazard(void)
     return false;
 }
 
+/* A kicker is solid: rolling into its side stops you at the side. */
+static void kicker_sides(float old_x)
+{
+    int r = (int)floorf(dist / GEN.row_len);
+    Row *row = row_at(r);
+    if (!row || row->kind == ROW_GAP || row->kw <= 0) return;
+    float f = dist / GEN.row_len - r, cx, w, y, bank;
+    row_shape(row, f, &cx, &w, &y, &bank);
+    float kc = cx + row->kx, half = row->kw / 2 + P.radius * .8f;
+    if (by >= y + kicker_top(row, f) - .3f || fabsf(bx - kc) >= half) return;
+    bx = old_x < kc ? kc - half : kc + half;
+    vx = 0;
+}
+
 static void physics_step(float steer, float dt)
 {
     Surface s;
-    bool floor_here = surface_at(bx, dist, &s);
+    bool floor_here = surface_at(bx, dist, by, &s);
     in_tunnel = floor_here && s.tunnel;
 
     /* forward: a steady push, gravity along the slope, tunnel boost */
@@ -793,13 +1006,18 @@ static void physics_step(float steer, float dt)
     if (fabsf(steer) < .1f) vx -= vx * (grounded ? P.ground_damp : P.air_damp) * dt;
     vx = clampf(vx, -P.lat_max, P.lat_max);
 
+    float old_x = bx;
     bx += vx * dt;
     dist += speed * dt;
-    floor_here = surface_at(bx, dist, &s);
+    kicker_sides(old_x);
+    floor_here = surface_at(bx, dist, by, &s);
 
     if (grounded) {
-        if (!floor_here) {
-            grounded = false; /* rolled off an edge or the end of a ramp */
+        if (!floor_here || s.y < by + vy * dt - .5f) {
+            /* rolled off an edge, the end of a ramp, or a ledge: the side of
+             * a kicker or the end of a tunnel roof. A ledge is a drop well
+             * beyond what the slope under the ball predicts. */
+            grounded = false;
         } else {
             /* the ball hugs the track over crests and down steep drops;
              * only running out of track (a ramp's lip, an edge) lifts it off */
@@ -811,7 +1029,12 @@ static void physics_step(float steer, float dt)
     if (!grounded) {
         vy -= P.gravity * dt;
         by += vy * dt;
-        if (floor_here && by <= s.y && by > s.y - fmaxf(P.land_window, -vy * dt * 3)) {
+        floor_here = surface_at(bx, dist, by, &s);
+        /* inside a tunnel the ceiling stops a bounce; the hollow stays hollow */
+        if (floor_here && s.tunnel && by > s.floor + T_HEAD) { by = s.floor + T_HEAD; vy = fminf(vy, 0); }
+        /* a roof is chosen only once the ball is above the inside, so any
+         * height under the roof's top means the ball has reached it */
+        if (floor_here && ((s.roof && by <= s.y) || (by <= s.y && by > s.y - fmaxf(P.land_window, -vy * dt * 3)))) {
             if (vy < -9) audio_play(SFX_HIT);
             by = s.y;
             vy = s.slope * speed;
@@ -838,7 +1061,7 @@ static void update_ball(Input input)
         physics_step(steer, 1 / 120.0f);
         if (touches_hazard()) { crash(); return; }
         Surface s;
-        if (in_tunnel && surface_at(bx, dist, &s) && fabsf(bx - s.cx) > s.w / 2 - P.radius) { crash(); return; }
+        if (in_tunnel && surface_at(bx, dist, by, &s) && s.tunnel && fabsf(bx - s.cx) > s.w / 2 - P.radius) { crash(); return; }
     }
     if ((frame & 63) == 0) orthonormalize();
     if (in_tunnel && !was_tunnel) { boost_timer = 70; audio_play(SFX_BOOST); }
@@ -912,28 +1135,29 @@ static void make_textures(void)
 {
     for (int y = 0; y < 32; ++y)
         for (int x = 0; x < 32; ++x) {
+            /* Every texture is white lines on pure black: the vertex colour
+             * tints the lines and the cells stay opaque black. */
             int i = y * 32 + x, v;
-            /* track: thick bright rim, a soft glow inside it, a dark cell */
             int e = x < y ? x : y, e2 = (31 - x) < (31 - y) ? 31 - x : 31 - y;
             int edge = e < e2 ? e : e2;
-            v = edge < 2 ? 255 : edge < 4 ? 120 : edge < 6 ? 48 : 18;
+            /* track: thick, sharp cell borders */
+            v = edge < 2 ? 255 : 0;
             texels[TEX_GRID][i] = RGB(v, v, v);
-            /* city: thin lines, darker cells */
-            v = (x == 0 || y == 0) ? 230 : (x == 1 || y == 1) ? 90 : 12;
+            /* city: thin lines */
+            v = (x == 0 || y == 0) ? 255 : 0;
             texels[TEX_CITY][i] = RGB(v, v, v);
             /* hazards: a heavy outline */
-            v = edge < 3 ? 255 : edge < 5 ? 110 : 16;
+            v = edge < 3 ? 255 : 0;
             texels[TEX_HAZARD][i] = RGB(v, v, v);
-            /* tunnel walls: rows of bricks */
-            int row = y / 8, bx_ = (x + (row & 1) * 8) % 16;
-            v = (y % 8 < 2 || bx_ < 2) ? 255 : 22;
+            /* tunnel walls: a heavy outline, like the hazards they are */
+            v = edge < 2 ? 255 : 0;
             texels[TEX_BRICK][i] = RGB(v, v, v);
-            /* tunnel floor: a wide arrow pointing ahead (towards v = 0) */
+            /* tunnel floor: a wide chevron pointing ahead (towards v = 0) */
             int arm = abs(y - (6 + abs(x - 16)));
-            v = arm < 3 && y < 24 ? 255 : arm < 5 && y < 26 ? 90 : 16;
+            v = arm < 3 && y < 24 ? 255 : 0;
             texels[TEX_CHEVRON][i] = RGB(v, v, v);
-            /* ball: chrome with one glowing ring and two meridians */
-            v = (y == 15 || y == 16) ? 255 : (y == 14 || y == 17) ? 210 : (x % 16 == 0) ? 235 : 160;
+            /* ball: one latitude and one longitude line per sphere patch */
+            v = (x < 3 || y < 3) ? 255 : 0;
             texels[TEX_BALL][i] = RGB(v, v, v);
         }
     for (int t = 0; t < TEX_COUNT; ++t) textures[t] = make_texture(texels[t], 32, 32);
@@ -978,14 +1202,22 @@ static void quad(int tex, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float u1, float v1, ui
     batch_n += 6;
 }
 
-static const uint8_t C_TRACK[3] = {40, 230, 255}, C_SIDE[3] = {30, 110, 210}, C_HAZARD[3] = {255, 50, 150};
-static const uint8_t C_CITY[3] = {120, 70, 255}, C_ROOF[3] = {200, 80, 255}, C_CEILING[3] = {170, 90, 255};
-static const uint8_t C_WALL[3] = {255, 40, 140}, C_ARROW[3] = {255, 160, 40};
+/* The palette: neon green, black and red, nothing else. */
+static const uint8_t C_GREEN[3] = {0x39, 0xff, 0x00}, C_RED[3] = {0xff, 0x00, 0x00};
+static const uint8_t C_CITY[3] = {0x00, 0xaa, 0x00}, C_CITY_FAR[3] = {0x00, 0x55, 0x00};
+#define C_TRACK C_GREEN
+#define C_SIDE C_GREEN
+#define C_HAZARD C_RED
+#define C_WALL C_RED
+#define C_CEILING C_GREEN
+#define C_ARROW C_GREEN
+#define C_BALL C_GREEN
 
+/* Lines dim with distance (to black, the background), but only gently. */
 static float fog_at(float z)
 {
     float depth = eye.z - z;
-    return clampf(1.15f - depth / (VIEW_ROWS * GEN.row_len), .05f, 1);
+    return clampf(1.35f - depth / (VIEW_ROWS * GEN.row_len), .35f, 1);
 }
 
 /* A box from its faces that can face the camera. */
@@ -998,7 +1230,8 @@ static void draw_box(int tex, float x0, float x1, float y0, float y1, float zn, 
     if (uw < 1) uw = 1;
     if (vh < 1) vh = 1;
     if (ud < 1) ud = 1;
-    uint32_t cf = shade(front, fog), cs = shade(front, fog * .6f), ct = shade(top, fog);
+    /* flat colour on every face: no lighting, the grid shows the form */
+    uint32_t cf = shade(front, fog), cs = cf, ct = shade(top, fog);
     if (x0 > eye.x) quad(tex, v3(x0, y1, zf), v3(x0, y1, zn), v3(x0, y0, zn), v3(x0, y0, zf), ud, vh, cs);
     else if (x1 < eye.x) quad(tex, v3(x1, y1, zn), v3(x1, y1, zf), v3(x1, y0, zf), v3(x1, y0, zn), ud, vh, cs);
     if (y1 < eye.y) quad(tex, v3(x0, y1, zf), v3(x1, y1, zf), v3(x1, y1, zn), v3(x0, y1, zn), uw, ud, ct);
@@ -1011,7 +1244,9 @@ static uint32_t hash32(uint32_t x)
     return x;
 }
 
-/* Towers in one slice of the city: two near and one far on each side. */
+/* Towers in one slice of the city: two near, two middle and one far on each
+ * side, drawn far to near. Tops land above and below the track; every tower
+ * runs far down out of sight, so there is no ground. */
 static void draw_city_slice(int slice)
 {
     float z0 = slice * CITY_SLICE, z1 = z0 + CITY_SLICE;
@@ -1025,18 +1260,19 @@ static void draw_city_slice(int slice)
     if (!got) return;
     ty /= got;
     float fog = fog_at(-z0);
-    for (int k = 0; k < 6; ++k) {
+    for (int k = 9; k >= 0; --k) {
         uint32_t h = hash32((uint32_t)slice * 2654435761u + k * 97u + 13);
-        int side = k & 1 ? 1 : -1;
-        bool far_ = k >= 4;
-        float w = 4 + (h % 900) / 100.0f, depth = 4 + (h >> 10) % 600 / 100.0f;
-        float gap = far_ ? 22 + (h >> 16) % 2000 / 100.0f : 8 + (h >> 16) % 500 / 100.0f;
+        int side = k & 1 ? 1 : -1, tier = k >= 8 ? 2 : k >= 4 ? 1 : 0; /* 0 near, 1 middle, 2 far */
+        float w = 3 + (h % 800) / 100.0f, depth = 3 + (h >> 10) % 700 / 100.0f;
+        float gap = tier == 2 ? 36 + (h >> 16) % 2400 / 100.0f
+                  : tier == 1 ? 19 + (h >> 16) % 900 / 100.0f : 7 + (h >> 16) % 500 / 100.0f;
         float x = side > 0 ? hi + GEN.width / 2 + gap : lo - GEN.width / 2 - gap - w;
         float zoff = ((h >> 4) % 100) / 100.0f * (CITY_SLICE - depth);
-        float top = ty + ((int)((h >> 20) % 46) - 22) + (far_ ? 10 : 0);
-        if ((h >> 28) % 3 == 0 && k < 4) continue; /* gaps in the skyline */
-        draw_box(TEX_CITY, x, x + w, top - 90, top, -(z0 + zoff), -(z0 + zoff + depth), C_CITY, C_ROOF,
-                 fog * (far_ ? .55f : .85f), 3, 4);
+        float top = ty + ((int)((h >> 20) % 50) - 26) + tier * 8;
+        if ((h >> 28) % 5 == 0 && tier == 0) continue; /* a few gaps in the near skyline */
+        const uint8_t *c = tier == 2 ? C_CITY_FAR : C_CITY;
+        draw_box(TEX_CITY, x, x + w, top - 110, top, -(z0 + zoff), -(z0 + zoff + depth), c, c,
+                 tier == 1 ? fminf(fog, .8f) : fog, 3, 4);
     }
 }
 
@@ -1044,10 +1280,9 @@ static void draw_hazard(const Row *row, const Hazard *h, float fog)
 {
     float x, base, z;
     hazard_box(row, h, &x, &base, &z);
-    float pulse = .85f + .15f * sinf(frame * .12f + row->index);
     float cell = h->kind == HAZ_BARRIER ? GEN.cube : h->w;
     draw_box(TEX_HAZARD, x - h->w / 2, x + h->w / 2, base, base + h->h, z + h->d / 2, z - h->d / 2,
-             C_HAZARD, C_HAZARD, fog * pulse, cell, h->kind == HAZ_PILLAR ? GEN.cube : h->h);
+             C_HAZARD, C_HAZARD, fog, cell, h->kind == HAZ_PILLAR ? GEN.cube : h->h);
 }
 
 /* One platform row, from fraction f0 (clipped at the camera) to its far edge. */
@@ -1078,39 +1313,37 @@ static void draw_row(const Row *row, float f0)
         quad(TEX_GRID, nl, nr, v3(nr.x, nr.y - drop, zn), v3(nl.x, nl.y - drop, zn), 3, drop / 2, shade(C_SIDE, fog * .8f));
     }
     if (row->tunnel) {
-        /* floor arrows, pink brick lower walls, violet slanted walls and roof */
+        /* black floor with green chevrons, red lower walls, green shoulders
+         * and a flat green roof, which is also a platform on the outside */
         quad(TEX_CHEVRON, fl, fr, nr, nl, 1, vlen, shade(C_ARROW, fog));
-        float wall = 1.3f, hw = wn / 2;
-        Vec3 ln0 = v3(cn - hw, yn, zn), rn0 = v3(cn + hw, yn, zn), lf0 = v3(cf_ - hw, yf, zf), rf0 = v3(cf_ + hw, yf, zf);
-        Vec3 ln1 = v3(ln0.x, yn + wall, zn), rn1 = v3(rn0.x, yn + wall, zn), lf1 = v3(lf0.x, yf + wall, zf), rf1 = v3(rf0.x, yf + wall, zf);
-        Vec3 ln2 = v3(cn - hw * .72f, yn + 2.9f, zn), rn2 = v3(cn + hw * .72f, yn + 2.9f, zn);
-        Vec3 lf2 = v3(cf_ - hw * .72f, yf + 2.9f, zf), rf2 = v3(cf_ + hw * .72f, yf + 2.9f, zf);
-        Vec3 ln3 = v3(cn - hw * .3f, yn + 3.5f, zn), rn3 = v3(cn + hw * .3f, yn + 3.5f, zn);
-        Vec3 lf3 = v3(cf_ - hw * .3f, yf + 3.5f, zf), rf3 = v3(cf_ + hw * .3f, yf + 3.5f, zf);
-        uint32_t brick = shade(C_WALL, fog), roof = shade(C_CEILING, fog), roof_dark = shade(C_CEILING, fog * .7f);
-        quad(TEX_BRICK, lf1, ln1, ln0, lf0, vlen, 1, brick);
-        quad(TEX_BRICK, rn1, rf1, rf0, rn0, vlen, 1, brick);
-        quad(TEX_GRID, lf2, ln2, ln1, lf1, vlen, 1, roof_dark);
-        quad(TEX_GRID, rn2, rf2, rf1, rn1, vlen, 1, roof_dark);
-        quad(TEX_GRID, lf3, ln3, ln2, lf2, vlen, 1, roof);
-        quad(TEX_GRID, rn3, rf3, rf2, rn2, vlen, 1, roof);
-        quad(TEX_GRID, lf3, rf3, rn3, ln3, 1, vlen, roof);
+        float hn = wn / 2, hf = wf / 2;
+        Vec3 ln0 = v3(cn - hn, yn, zn), rn0 = v3(cn + hn, yn, zn), lf0 = v3(cf_ - hf, yf, zf), rf0 = v3(cf_ + hf, yf, zf);
+        Vec3 ln1 = v3(ln0.x, yn + T_WALL, zn), rn1 = v3(rn0.x, yn + T_WALL, zn);
+        Vec3 lf1 = v3(lf0.x, yf + T_WALL, zf), rf1 = v3(rf0.x, yf + T_WALL, zf);
+        Vec3 ln2 = v3(cn - hn * T_FLAT, yn + T_ROOF, zn), rn2 = v3(cn + hn * T_FLAT, yn + T_ROOF, zn);
+        Vec3 lf2 = v3(cf_ - hf * T_FLAT, yf + T_ROOF, zf), rf2 = v3(cf_ + hf * T_FLAT, yf + T_ROOF, zf);
+        uint32_t wall = shade(C_WALL, fog), roof = shade(C_CEILING, fog);
+        quad(TEX_BRICK, lf1, ln1, ln0, lf0, vlen, 1, wall);
+        quad(TEX_BRICK, rn1, rf1, rf0, rn0, vlen, 1, wall);
+        quad(TEX_GRID, lf2, ln2, ln1, lf1, vlen, 1, roof);
+        quad(TEX_GRID, rn2, rf2, rf1, rn1, vlen, 1, roof);
+        quad(TEX_GRID, lf2, rf2, rn2, ln2, 2, vlen, roof);
     } else {
         quad(TEX_GRID, fl, fr, nr, nl, 3, vlen, shade(top, fog));
     }
+    if (row->kw > 0) {
+        /* a kicker: the track's own grid, rising in one lane */
+        float kn = cn + row->kx, kf = cf_ + row->kx, hk = row->kw / 2;
+        float tn_ = kicker_top(row, f0), tf_ = row->kh1;
+        Vec3 bln = v3(kn - hk, yn, zn), brn = v3(kn + hk, yn, zn), blf = v3(kf - hk, yf, zf), brf = v3(kf + hk, yf, zf);
+        Vec3 tln = v3(bln.x, yn + tn_, zn), trn = v3(brn.x, yn + tn_, zn), tlf = v3(blf.x, yf + tf_, zf), trf = v3(brf.x, yf + tf_, zf);
+        uint32_t c = shade(C_TRACK, fog);
+        if (bln.x > eye.x) quad(TEX_GRID, tlf, tln, bln, blf, vlen, fmaxf(tf_, .3f) / 2, c);
+        if (brn.x < eye.x) quad(TEX_GRID, trn, trf, brf, brn, vlen, fmaxf(tf_, .3f) / 2, c);
+        if (f0 == 0 && row->kh0 > .05f) quad(TEX_GRID, tln, trn, brn, bln, 1, row->kh0 / 2, c);
+        quad(TEX_GRID, tlf, trf, trn, tln, 1, vlen, c);
+    }
     for (int i = 0; i < row->hazards; ++i) draw_hazard(row, &row->haz[i], fog);
-}
-
-/* Chrome: deep purple below the horizon line, pink at it, ice blue above. */
-static uint32_t chrome(Vec3 n)
-{
-    float t = n.y, r, g, b;
-    if (t > 0) { r = lerp(255, 190, t); g = lerp(110, 240, t); b = lerp(220, 255, t); }
-    else { r = lerp(255, 50, -t); g = lerp(110, 10, -t); b = lerp(220, 90, -t); }
-    if (fabsf(t + .05f) < .05f) { r *= .35f; g *= .35f; b *= .45f; }
-    float h = dot(n, normal(v3(-.35f, .75f, .55f)));
-    if (h > .88f) { float k = (h - .88f) * 8; r += 255 * k; g += 255 * k; b += 255 * k; }
-    return abgr(r, g, b);
 }
 
 enum { LON = 12, LAT = 8 };
@@ -1138,26 +1371,26 @@ static void draw_ball(void)
                          orient[6] * u.x + orient[7] * u.y + orient[8] * u.z);
         }
     Vec3 to_eye = sub(eye, c);
+    uint32_t color = shade(C_BALL, 1);
     for (int i = 0; i < LAT; ++i)
         for (int j = 0; j < LON; ++j) {
             Vec3 a = p[i][j], b = p[i][j + 1], d = p[i + 1][j], e = p[i + 1][j + 1];
             Vec3 mid = v3(a.x + b.x + d.x + e.x, a.y + b.y + d.y + e.y, a.z + b.z + d.z + e.z);
             if (dot(mid, to_eye) <= 0) continue; /* the far side stays hidden */
             use(TEX_BALL);
-            float u0 = (float)j / LON, u1 = (float)(j + 1) / LON, v0 = (float)i / LAT, v1 = (float)(i + 1) / LAT;
             SceneVertex *o = &batch[batch_n];
             Vec3 wa = v3(c.x + a.x * P.radius, c.y + a.y * P.radius, c.z + a.z * P.radius);
             Vec3 wb = v3(c.x + b.x * P.radius, c.y + b.y * P.radius, c.z + b.z * P.radius);
             Vec3 wd = v3(c.x + d.x * P.radius, c.y + d.y * P.radius, c.z + d.z * P.radius);
             Vec3 we = v3(c.x + e.x * P.radius, c.y + e.y * P.radius, c.z + e.z * P.radius);
-            /* lighting follows the world, so the chrome stays put while the rings roll */
-            Vec3 na = normal(sub(wa, c)), nb = normal(sub(wb, c)), nd = normal(sub(wd, c)), ne = normal(sub(we, c));
-            o[0] = (SceneVertex){u0 * 2, v0, chrome(na), wa.x, wa.y, wa.z};
-            o[1] = (SceneVertex){u1 * 2, v0, chrome(nb), wb.x, wb.y, wb.z};
-            o[2] = (SceneVertex){u1 * 2, v1, chrome(ne), we.x, we.y, we.z};
+            /* each patch carries one latitude and one longitude line on its
+             * near edges, so the lines are fixed to the ball and roll with it */
+            o[0] = (SceneVertex){0, 0, color, wa.x, wa.y, wa.z};
+            o[1] = (SceneVertex){1, 0, color, wb.x, wb.y, wb.z};
+            o[2] = (SceneVertex){1, 1, color, we.x, we.y, we.z};
             o[3] = o[0];
             o[4] = o[2];
-            o[5] = (SceneVertex){u0 * 2, v1, chrome(nd), wd.x, wd.y, wd.z};
+            o[5] = (SceneVertex){0, 1, color, wd.x, wd.y, wd.z};
             batch_n += 6;
         }
 }
@@ -1172,9 +1405,9 @@ static void set_camera(void)
     /* stay under tunnel roofs */
     Surface s;
     float height = cam_y + above;
-    if (surface_at(cam_x, cam_d, &s)) {
+    if (surface_at(cam_x, cam_d, by, &s)) {
         height = fmaxf(height, s.y + .9f); /* never below the track behind the ball */
-        if (s.tunnel) height = fminf(height, s.y + 2.6f);
+        if (s.tunnel) height = fminf(height, s.y + T_ROOF - .6f);
     }
     float ahead_cx, ahead_y;
     float aim_y = cam_y - .6f;
@@ -1184,29 +1417,8 @@ static void set_camera(void)
     look_at(v3(cam_x, height, -cam_d), v3(cam_x * .5f + bx * .5f, aim_y, -dist - 12), cam_fov);
 }
 
-static void draw_sky(void)
-{
-    /* night to magenta, a striped sun on the horizon */
-    for (int y = 0; y < HEIGHT; y += 4) {
-        float t = y / (float)HEIGHT;
-        Color c = t < .5f ? RGB((int)(14 + 90 * t), (int)(2 + 10 * t), (int)(34 + 80 * t))
-                          : RGB((int)(59 + 160 * (t - .5f)), (int)(7 + 20 * (t - .5f)), (int)(74 + 40 * (t - .5f)));
-        rect(0, y, WIDTH, 4, c);
-    }
-    int sx = WIDTH / 2, sy = 128, r = 56;
-    for (int y = -r; y <= 6; ++y) {
-        int gapband = y > -22 && ((y + 40) % 8) < (y + 40) / 16;
-        if (gapband) continue;
-        int half = (int)sqrtf((float)(r * r - y * y));
-        float t = (y + r) / (float)(r + 6);
-        rect(sx - half, sy + y, 2 * half, 1, RGB(255, (int)(230 - 150 * t), (int)(80 + 60 * t)));
-    }
-    for (int i = 0; i < 60; ++i) {
-        uint32_t k = (uint32_t)i * 2654435761u;
-        int px = (int)(k % 480), py = (int)((k >> 9) % 110);
-        rect(px, py, 1, 1, (frame / 10 + i) % 13 == 0 ? UI_TEXT : RGB(150, 120, 220));
-    }
-}
+/* No sky, no stars: the city hangs in black. */
+static void draw_sky(void) { rect(0, 0, WIDTH, HEIGHT, RGB(0, 0, 0)); }
 
 static void draw_world(void)
 {
@@ -1239,8 +1451,7 @@ static void draw_score(int y, unsigned value)
     char text[16];
     snprintf(text, sizeof(text), "%u", value);
     int w = label_width(3, text);
-    label(WIDTH / 2 - w / 2 + 2, y + 2, 3, RGB(160, 20, 120), text);
-    label(WIDTH / 2 - w / 2, y, 3, RGB(120, 245, 255), text);
+    label(WIDTH / 2 - w / 2, y, 3, C_TEXT, text);
 }
 
 static void draw_hud(void)
@@ -1253,7 +1464,7 @@ static void draw_hud(void)
     if (hint_timer > 0 && !paused)
         gameplay_guide(52, (const ControlHint[]){{BUTTON_DPAD_HORIZONTAL, "Steer"}, {BUTTON_START, "Pause"}}, 2);
     if (boost_timer > 0 && (boost_timer / 6) % 2 == 0 && hint_timer < 150)
-        ui_center(WIDTH / 2, 54, 2, RGB(120, 255, 240), "SPEED UP");
+        ui_center(WIDTH / 2, 54, 2, C_TEXT, "SPEED UP");
 }
 
 static void draw_title(int cx, int y)
@@ -1264,24 +1475,24 @@ static void draw_title(int cx, int y)
         char letter[2] = {title[i], 0};
         int drop = menu_age < 16 + i * 3 ? (16 + i * 3 - menu_age) * 5 : 0;
         int wave = (int)(sinf(frame * .08f + i * .7f) * 2);
-        label(x + 3, y + wave - drop + 3, 3, RGB(255, 40, 150), letter);
-        label(x, y + wave - drop, 3, (frame / 4 + i) % 16 == 0 ? UI_TEXT : RGB(120, 245, 255), letter);
+        label(x + 3, y + wave - drop + 3, 3, C_TEXT_RED, letter);
+        label(x, y + wave - drop, 3, C_TEXT, letter);
         x += label_width(3, letter);
     }
 }
 
 static void draw_menu(void)
 {
-    half_tint_rect(110, 18, 260, 206, RGB(10, 2, 24));
+    half_tint_rect(110, 18, 260, 206, RGB(0, 0, 0));
     draw_title(WIDTH / 2, 34);
     int pulse = (int)(sinf(frame * .2f) * 2);
     ui_card(170 - pulse, 104, 140 + 2 * pulse, 30, true);
-    ui_center(WIDTH / 2, 111, 2, UI_TEXT, "Play");
+    ui_center(WIDTH / 2, 111, 2, C_TEXT, "Play");
     char text[40];
     snprintf(text, sizeof(text), "High score  %u", best);
-    ui_center(WIDTH / 2, 152, 1, RGB(255, 200, 90), text);
-    ui_center(WIDTH / 2, 176, 1, UI_MUTED, "Steer down the track. Don't fall,");
-    ui_center(WIDTH / 2, 190, 1, UI_MUTED, "and don't touch anything pink.");
+    ui_center(WIDTH / 2, 152, 1, C_TEXT, text);
+    ui_center(WIDTH / 2, 176, 1, C_TEXT, "Steer down the track. Don't fall,");
+    ui_center(WIDTH / 2, 190, 1, C_TEXT, "and don't touch anything red.");
     control_guide(250, (const ControlHint[]){{BUTTON_CONFIRM, "Play"}, {BUTTON_BACK, "Back"}}, 2);
 }
 
@@ -1309,7 +1520,7 @@ static bool setup_menu_open(void) { return picking; }
 const Game slant_game = {"slant", "Downhill roller", start, step, draw,
                          pause_menu_open, run_ended, setup_menu_open};
 
-/* ---- The launcher cover: sunset, grid, chrome ball, the name ---- */
+/* ---- The launcher cover: the wireframe city, the track, the globe ball ---- */
 
 static const uint8_t font5x7[5][7] = { /* S L A N T */
     {0x0f, 0x10, 0x10, 0x0e, 0x01, 0x01, 0x1e}, {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1f},
@@ -1323,41 +1534,37 @@ const Color *slant_cover(void)
     static bool made;
     if (made) return art;
     made = true;
+    const Color black = RGB(0, 0, 0), green = C_TEXT, city = RGB(0x00, 0xaa, 0x00), far_ = RGB(0x00, 0x55, 0x00);
     const int horizon = 40;
     for (int y = 0; y < SLANT_COVER_H; ++y)
         for (int x = 0; x < SLANT_COVER_W; ++x) {
-            Color c;
-            if (y < horizon) {
-                float t = y / (float)horizon;
-                c = RGB((int)(20 + 200 * t * t), (int)(4 + 20 * t), (int)(40 + 70 * t));
-                if (((x * 37 + y * 101) % 97) == 0 && y < 24) c = RGB(220, 200, 255);
-                /* the sun, cut by bands near its base */
-                int dx = x - 70, dy = y - 40;
-                if (dx * dx + dy * dy < 20 * 20 && !(y > 30 && (y % 4) < (y - 28) / 4))
-                    c = RGB(255, (int)(235 - 5 * (y - 20)), (int)(80 + 3 * (y - 20)));
-                /* tower silhouettes either side */
-                int tower = (x < 34 && y > 18 + (x / 7 % 3) * 5) || (x > 108 && y > 16 + ((x - 108) / 8 % 3) * 6);
-                if (tower) c = (x % 7 == 0 || y % 6 == 0) ? RGB(120, 70, 255) : RGB(14, 4, 30);
-            } else {
-                /* the floor: a cyan grid running to the sun */
+            Color c = black;
+            /* towers either side, near ones bright, far ones dim */
+            int near_tower = (x < 34 && y > 18 + (x / 7 % 3) * 5) || (x > 108 && y > 16 + ((x - 108) / 8 % 3) * 6);
+            int far_tower = (x >= 34 && x < 50 && y > 26 + (x / 5 % 2) * 4) || (x > 92 && x <= 108 && y > 24 + (x / 6 % 2) * 5);
+            if (far_tower && (x % 5 == 0 || y % 5 == 0)) c = far_;
+            if (near_tower) c = (x % 7 == 0 || y % 6 == 0) ? city : black;
+            if (y >= horizon) {
+                /* the track: a black strip with a green grid, narrowing away */
                 float d = 30.0f / (y - horizon + 1);
-                float gx = (x - 70) * d / 6;
-                bool line = fabsf(gx - roundf(gx)) < .05f * d + .02f || fmodf(d * 4 + 100, 1) < .14f;
-                c = line ? RGB(40, 220, 255) : RGB(26, 4, 46);
+                float half = 120.0f / d;
+                float gx = (x - 70) / half * 1.5f;
+                if (fabsf(gx) <= 1.5f) {
+                    bool line = fabsf(gx - roundf(gx + .5f) + .5f) < .06f * d + .03f || fmodf(d * 4 + 100, 1) < .14f ||
+                                fabsf(fabsf(gx) - 1.5f) < .05f * d + .03f;
+                    c = line ? green : black;
+                }
             }
             art[y * SLANT_COVER_W + x] = c;
         }
-    /* the chrome ball */
+    /* the ball: black, with green latitude and longitude lines */
     for (int y = -10; y <= 10; ++y)
         for (int x = -10; x <= 10; ++x) {
             int d2 = x * x + y * y;
             if (d2 > 100) continue;
-            float t = -y / 10.0f;
-            Color c = d2 > 81 ? RGB(10, 2, 20)
-                    : (x + 4) * (x + 4) + (y + 4) * (y + 4) < 6 ? RGB(255, 255, 255)
-                    : abs(y) < 1 ? RGB(120, 240, 255)
-                    : t > 0 ? RGB((int)(255 - 60 * t), (int)(110 + 120 * t), 230) : RGB((int)(255 + 200 * t), (int)(110 + 90 * t), (int)(220 + 120 * t));
-            art[(56 + y) * SLANT_COVER_W + 70 + x] = c;
+            float lat = asinf(-y / 10.0f), lon = asinf(x / sqrtf(fmaxf(1, 100 - y * y)));
+            bool line = d2 > 81 || fabsf(fmodf(lat + 4, .45f)) < .1f || fabsf(fmodf(lon + 4, .5f)) < .12f;
+            art[(56 + y) * SLANT_COVER_W + 70 + x] = line ? green : black;
         }
     const int scale = 3, letter_w = 6 * scale, total = 5 * letter_w - scale, ox = (SLANT_COVER_W - total) / 2, oy = 4;
     for (int pass = 0; pass < 2; ++pass)
@@ -1370,8 +1577,7 @@ const Color *slant_cover(void)
                             int px = ox + i * letter_w + col * scale + xx + (pass ? 0 : 2);
                             int py = oy + r * scale + yy + (pass ? 0 : 2);
                             if (px < 0 || py < 0 || px >= SLANT_COVER_W || py >= SLANT_COVER_H) continue;
-                            art[py * SLANT_COVER_W + px] = pass ? (r < 3 ? RGB(200, 250, 255) : RGB(110, 235, 255))
-                                                                 : RGB(255, 40, 150);
+                            art[py * SLANT_COVER_W + px] = pass ? C_TEXT : C_TEXT_RED;
                         }
                 }
     return art;
