@@ -1,0 +1,196 @@
+/* Slant's track generator, run on its own: thousands of sections built
+ * without drawing them, checked against the rules in src/slant.c's
+ * "Track: platforms". Build and run with tests/slant_gen/run.sh.
+ *
+ * The ball is not simulated. Its speed climbs with each platform and the
+ * score is the number of platforms built so far, as if each was reached
+ * as soon as it was queued. */
+#include "../../src/slant.c"
+#include <stdio.h>
+
+static int failures;
+static void fail(const char *what, int seed, int platform)
+{
+    if (failures++ < 20) printf("FAIL %s (seed %d, platform %d)\n", what, seed, platform);
+}
+
+/* One platform as built: its rows, from pending. */
+typedef struct {
+    int family, gidx, section, rows, first_track;
+    unsigned score;
+} Built;
+
+static Row *prow(int i) { return &pending[(pend_head + i) % PENDING]; }
+
+static Built build_one(void)
+{
+    pend_head = 0;
+    pend_count = 0;
+    run_template();
+    Built b = {gen.family, gen.gidx, gen.section, pend_count, -1, score};
+    for (int i = 0; i < pend_count; ++i)
+        if (prow(i)->kind == ROW_TRACK) { b.first_track = i; b.gidx = prow(i)->gidx; break; }
+    return b;
+}
+
+/* Every hazard of the platform just built, relative to its row's centre. */
+static int hazards(float x[], float w[], int row[], int kind[], int max)
+{
+    int n = 0;
+    for (int i = 0; i < pend_count; ++i)
+        for (int h = 0; h < prow(i)->hazards && n < max; ++h, ++n) {
+            Hazard *z = &prow(i)->haz[h];
+            x[n] = z->x; w[n] = z->w; row[n] = i; kind[n] = z->kind;
+        }
+    return n;
+}
+
+static long seen[2][F_COUNT];
+
+static void check_seed(int seed, unsigned start_score, int platforms)
+{
+    frame = (unsigned)seed * 7919u;
+    begin_run();
+    reset_track((uint32_t)seed * 2654435761u); /* begin_run already queued some: start over */
+    picking = false;
+    score = start_score;
+    dist = 0;
+    int expect_stage = -1, group_left = 0, group_family = -1, last_section = -1;
+    float group_cx = 0;
+    unsigned section_score = score;
+    for (int p = 0; p < platforms; ++p) {
+        speed = fminf(P.v_max, 10 + p * .4f);
+        int stage_before = gen.stage;
+        bool opening = !gen.opened;
+        if (gen.stage == S_SPEED || opening) section_score = score;
+        Built b = build_one();
+        if (b.rows >= PENDING - 1) fail("a platform filled the queue", seed, p);
+        if (b.first_track < 0) { fail("a platform with no track", seed, p); continue; }
+        if (!opening) ++score; /* reached: a point */
+
+        /* the order: a speed tunnel, then early, middle and late groups */
+        if (opening || stage_before == S_SPEED) {
+            if (b.family != F_SPEED) fail("a section that doesn't start with a speed tunnel", seed, p);
+            if (b.section != last_section + 1) fail("sections out of order", seed, p);
+            if (!opening && expect_stage != S_SPEED) fail("a speed tunnel before the late group finished", seed, p);
+            last_section = b.section;
+            expect_stage = S_EARLY;
+            group_left = 0;
+            for (int i = 0; i < pend_count; ++i)
+                if (prow(i)->sect != b.section) { fail("a speed tunnel row outside its section", seed, p); break; }
+            continue;
+        }
+        if (b.family == F_SPEED) { fail("a speed tunnel inside a section", seed, p); continue; }
+        if (FAMILY[b.family].stage != expect_stage) fail("a family in the wrong group", seed, p);
+        if (!group_left) {
+            group_family = b.family;
+            group_left = FAMILY[b.family].group;
+            group_cx = prow(b.first_track)->cx0;
+            seen[section_score >= POOL_CHANGE][b.family]++;
+            if (section_score >= POOL_CHANGE && FAMILY[b.family].weight_50 <= 0) fail("a family past its pool", seed, p);
+        } else if (b.family != group_family) {
+            fail("a group with two families", seed, p);
+        }
+        int index_in_group = FAMILY[b.family].group - group_left;
+        if (b.gidx != index_in_group) fail("a platform's place in its group", seed, p);
+        if (--group_left == 0) expect_stage = expect_stage == S_LATE ? S_SPEED : expect_stage + 1;
+
+        /* each family's fixed layout */
+        Row *first = prow(b.first_track);
+        float w = first->w0, hx[16], hw[16];
+        int hr[16], hk[16], n = hazards(hx, hw, hr, hk, 16);
+        bool lined_up = FAMILY[b.family].offset <= 0 && b.family != F_TUNNELS;
+        if (lined_up && fabsf(first->cx0 - group_cx) > .01f) fail("a group that doesn't line up", seed, p);
+        switch (b.family) {
+        case F_RNG:
+            if (n != 1) fail("an RNG platform without exactly one block", seed, p);
+            else if (hx[0] + hw[0] / 2 > w / 2 - w / 6 + 1e-3f || hx[0] - hw[0] / 2 < -w / 2 - 1e-3f) fail("an RNG block in the clear right sixth or off the edge", seed, p);
+            break;
+        case F_SLANTS:
+            if (fabsf(fabsf(first->b0) - SLANT_P.bank_deg * pi / 180) > 1e-4f) fail("a slant that isn't one of the two", seed, p);
+            if (n) fail("blocks on a slant", seed, p);
+            break;
+        case F_STRAIGHTS:
+        case F_SNAKES:
+            if (n) fail("blocks on a strip", seed, p);
+            if (fabsf(w - FAMILY[b.family].w) > 1e-3f) fail("a strip of the wrong width", seed, p);
+            break;
+        case F_TREBLOCKS: {
+            int r0 = n == 5 ? hr[0] : 0;
+            bool ok = n == 5 && hr[1] == r0 && hr[2] - r0 == TRE_P.row2 && hr[3] - r0 == TRE_P.row3 && hr[4] - r0 == TRE_P.row3
+                      && fabsf(hx[2]) < 1e-3f && fabsf(hw[2] - TRE_P.mid_w) < 1e-3f
+                      && fabsf(hx[0] + w / 2 - TRE_P.edge_w / 2) < 1e-3f && fabsf(hx[1] - w / 2 + TRE_P.edge_w / 2) < 1e-3f;
+            if (!ok) fail("a treblock that isn't the five-block layout", seed, p);
+            break;
+        }
+        case F_HORS:
+            if (n != 1 || hk[0] != HAZ_HOR) fail("a hor without one sliding block", seed, p);
+            break;
+        case F_VERTS:
+            if (n != 3) { fail("a vert without three blocks", seed, p); break; }
+            for (int i = 0; i < 3; ++i) {
+                Hazard *z = &prow(hr[i])->haz[i];
+                if (z->kind != HAZ_VERT || fabsf(z->rate - VERT_P.delay[i]) > 1e-4f) fail("a vert block's kind or delay", seed, p);
+            }
+            if (prow(hr[0])->sect != b.section) fail("a vert outside its section", seed, p);
+            break;
+        }
+    }
+}
+
+/* The same seed builds the same track, and a vert block's height depends
+ * only on how long its section has run. */
+static void determinism(void)
+{
+    float h1[64], h2[64];
+    for (int pass = 0; pass < 2; ++pass) {
+        frame = 4242; begin_run(); reset_track(4242); picking = false; dist = 0; score = 60;
+        int k = 0;
+        for (int p = 0; p < 200 && k < 64; ++p) {
+            speed = 30;
+            build_one();
+            for (int i = 0; i < pend_count && k < 64; ++i) {
+                Row *r = prow(i);
+                r->index = 0; /* hazard_box needs only the row's shape */
+                for (int h = 0; h < r->hazards && k < 64; ++h) {
+                    sect_t0[r->sect % SECTS] = 0;
+                    ticks = 60 * 7 + 17; /* 7.3 s into the section */
+                    float x, base, z;
+                    hazard_box(r, &r->haz[h], &x, &base, &z);
+                    (pass ? h2 : h1)[k++] = x * 1000 + base;
+                }
+            }
+        }
+        if (pass && memcmp(h1, h2, sizeof(h1))) fail("the same seed built a different track", 4242, 0);
+    }
+    /* a vert block's lift, by hand, against the schedule */
+    Row row = {0};
+    row.y0 = row.y1 = 0; row.w0 = row.w1 = 6;
+    Hazard z = {HAZ_VERT, 0, 1, 1.7f, 1.7f, 1.7f, VERT_P.lift, 3, 0};
+    sect_t0[0] = 0;
+    struct { float t, lift; } want[] = {{0, 0}, {2.9f, 0}, {3, 0}, {4, .5f}, {5, 1}, {6, .5f}, {7, 0}, {9, 1}};
+    for (unsigned i = 0; i < sizeof(want) / sizeof(want[0]); ++i) {
+        ticks = (unsigned)(want[i].t * 60 + .5f);
+        float x, base, zz;
+        hazard_box(&row, &z, &x, &base, &zz);
+        if (fabsf(base - want[i].lift * VERT_P.lift) > .02f) fail("a vert block off its schedule", 0, (int)i);
+    }
+}
+
+int main(void)
+{
+    int seeds = 300, platforms = 260;
+    for (int s = 1; s <= seeds; ++s) check_seed(s, SLANT_START_SCORE, platforms);
+    /* from 49 and 50 points: the pool changes for the next section built */
+    for (int s = 1; s <= 50; ++s) { check_seed(1000 + s, 49, 40); check_seed(2000 + s, 50, 40); check_seed(3000 + s, 100, 40); }
+    determinism();
+    printf("groups by family, before %u points / from then:\n", POOL_CHANGE);
+    for (int f = 0; f < F_SPEED; ++f) {
+        printf("  %-11s %6ld %6ld\n", FAMILY[f].name, seen[0][f], seen[1][f]);
+        if (FAMILY[f].weight > 0 && !seen[0][f]) fail("a family that never came up", 0, f);
+        if (FAMILY[f].weight_50 > 0 && !seen[1][f]) fail("a family that never came up after the change", 0, f);
+    }
+    printf("pending queue: %d rows; ring %d\n", PENDING, RING);
+    printf(failures ? "%d failures\n" : "all checks passed\n", failures);
+    return failures != 0;
+}

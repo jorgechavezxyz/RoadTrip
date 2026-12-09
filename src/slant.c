@@ -40,14 +40,14 @@ static const float pi = 3.14159265f;
 
 static const struct {
     float radius, gravity;
-    float v_start, v_max, base_accel, slope_accel, tunnel_accel;
+    float v_start, v_max, base_accel, base_accel_max, slope_accel;
     float lat_accel, lat_max, ground_damp, air_damp, air_control, bank_pull;
     float land_window, fall_depth;
     float crest_margin, crest_slope, bounce, bounce_min, bounce_max;
 } P = {
     .radius = 0.5f, .gravity = 20,
-    .v_start = 9, .v_max = 76, .base_accel = 0.5f, .slope_accel = 0.12f, .tunnel_accel = 4,
-    .lat_accel = 25, .lat_max = 10, .ground_damp = 3.2f, .air_damp = 0.5f, .air_control = 0.4f, .bank_pull = 0.75f,
+    .v_start = 8, .v_max = 90, .base_accel = 0.4f, .base_accel_max = 0.8f, .slope_accel = 0.12f,
+    .lat_accel = 25, .lat_max = 10, .ground_damp = 3.2f, .air_damp = 0.5f, .air_control = 0.7f, .bank_pull = 0.75f,
     .land_window = 1.2f, .fall_depth = 18,
     /* airtime: the ball leaves the track over a real crest, where the slope
      * falls away by more than crest_slope (rise over run, about 6 degrees)
@@ -57,22 +57,20 @@ static const struct {
     .crest_margin = 1.5f, .crest_slope = .1f, .bounce = .25f, .bounce_min = 8, .bounce_max = 3,
 };
 
-static const struct {
-    float row_len, width, narrow_min, narrow_max;
-    float slope_deg, steep_min, steep_max, bank_min, bank_max;
-    float cube, pillar_w, gate_open_easy, gate_open_hard, difficulty_span;
-} GEN = {
-    .row_len = 2, .width = 6, .narrow_min = 1.9f, .narrow_max = 3,
-    .slope_deg = 15, .steep_min = 34, .steep_max = 42, .bank_min = 10, .bank_max = 25,
-    .cube = 1.7f, .pillar_w = 1.6f, .gate_open_easy = 3.4f, .gate_open_hard = 2.1f, .difficulty_span = 3200,
-};
+/* rows are row_len long; a standard platform is width across; a red
+ * block is cube on each side. The platform families' own shapes are with
+ * the generator, under "Track: platforms". */
+static const struct { float row_len, width, cube; } GEN = {.row_len = 2, .width = 6, .cube = 1.7f};
 
 enum { VIEW_ROWS = 56, RING = 128, PENDING = 512, MAX_HAZ = 3, CITY_SLICE = 12 };
 
 /* ---- Track rows ---- */
 
 enum { ROW_TRACK, ROW_GAP };
-enum { HAZ_CUBE, HAZ_PILLAR, HAZ_BARRIER };
+/* a cube stands still; a hor slides amp either side of x, phase seconds
+ * into its cycle; a vert rises amp above the track and falls again, after
+ * waiting rate seconds */
+enum { HAZ_CUBE, HAZ_HOR, HAZ_VERT };
 
 typedef struct {
     uint8_t kind;
@@ -81,25 +79,40 @@ typedef struct {
     float amp, rate, phase;
 } Hazard;
 
+/* Tunnels are long, low, hollow arches over a platform widened to TUN_W.
+ * Inside either kind is a half circle TUN_IN in radius (5 ball widths
+ * across, 2.5 high) over a floor three cells wide.
+ *
+ *   green: an ordinary tunnel, safe all over. Its outside flares out to
+ *          GREEN_E at the foot, about 52 degrees there and flat on top, so
+ *          a ball steering into the foot from the flat margin beside it
+ *          climbs the curve under its own push, and slides back down when
+ *          it stops. The roof is a surface like any other.
+ *   red:   a speed tunnel. The arch is red bricks inside and out, RED_OUT
+ *          across, and touching it ends the run. Its floor carries green
+ *          chevrons: the first time the ball rolls in, the run speeds up
+ *          (see fire_boost). Near the exit the floor rises into a ramp
+ *          that throws the ball over a gap. Beside the arch, green side
+ *          ramps climb gently along its length: the way round it. */
+enum { TUN_NONE, TUN_GREEN, TUN_RED };
+static const float TUN_IN = 2.5f, RED_OUT = 2.85f, GREEN_E = 3.6f, GREEN_H = 2.9f, TUN_W = 8.6f;
+static const float LANE_DEG = 6, LANE_TOP = 2, T_SLOPE_DEG = 7;
+/* how far from the middle a ball on the floor inside can roll before its
+ * side meets the curved wall */
+#define TUN_ROOM sqrtf((TUN_IN - P.radius) * (TUN_IN - P.radius) - P.radius * P.radius)
+
 typedef struct {
     int index;           /* absolute row, -1 when empty */
     uint8_t kind, hazards;
-    bool tunnel;         /* under an arch tunnel */
+    uint8_t tunnel;      /* TUN_GREEN or TUN_RED: under an arch */
     bool mark;           /* a new section starts here and scores a point */
+    uint16_t tid;        /* a red tunnel's number in the run, from 1 */
+    uint16_t sect;       /* the section it belongs to, from 0 */
+    uint8_t fam, gidx;   /* the family of its platform, and that platform's place in its group */
     float y0, y1, cx0, cx1, w0, w1, b0, b1; /* near (0) and far (1) edge: height, centre, width, bank */
+    float ln0, ln1;      /* a red tunnel's side ramps: height over the floor */
     Hazard haz[MAX_HAZ];
 } Row;
-
-/* Tunnels are arches: a half-circle band ARCH_OUT in radius, as wide as
- * the track, and ARCH_OUT - ARCH_IN thick. Under the arch is the speed
- * boost: a floor with chevrons between red walls, ARCH_IN in radius, which
- * end the run like anything red. Over it, the arch's green outside is a
- * surface too: roll along the track's edge into the arch's foot and the
- * ball goes up onto the curve; steer in and it rolls over the top. */
-static const float ARCH_IN = 2.3f, ARCH_OUT = 3.0f, T_SLOPE_DEG = 7;
-/* how far from the middle a ball on the floor inside can roll before its
- * side meets the curved wall */
-#define ARCH_ROOM sqrtf((ARCH_IN - P.radius) * (ARCH_IN - P.radius) - P.radius * P.radius)
 
 static Row rows[RING];
 static int generated;
@@ -107,8 +120,21 @@ static Row pending[PENDING];
 static int pend_head, pend_count;
 
 /* slope: of the last track row queued (has_slope: one is, since the last
- * gap); crest_ok: the next row may fall away sharply (a dive's top) */
-static struct { float y, cx, w, bank; bool opened; int last_template, lane; float distance, slope, v_hi; bool has_slope, crest_ok; } gen;
+ * gap) */
+static struct {
+    float y, cx, w, bank;            /* where the last row queued ends */
+    float distance, slope, v_hi;
+    bool opened, has_slope;
+    unsigned boosts;
+    int section, stage, last_stage, family, gidx, left;
+    uint8_t pick[3];                 /* this section's families: early, middle, late */
+    float group_cx, tunnel_cx, last_dx, hor_from;
+    /* how the last platform ends: the slope the ball leaves it at, and
+     * whether that is a ramp; alt, if has_alt, a second way off (a speed
+     * tunnel's side ramps): its slope and its height over the floor */
+    float exit_slope, alt[2];
+    bool exit_ramp, has_alt;
+} gen;
 static uint32_t rng;
 
 static uint32_t next_random(void)
@@ -124,12 +150,34 @@ static float lerp(float a, float b, float t) { return a + (b - a) * t; }
 static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 static float drop_for(float degrees) { return -GEN.row_len * tanf(degrees * pi / 180); }
 
+/* A green arch's outside: height over the floor at dx from the middle, and its slope. */
+static float green_top(float dx)
+{
+    float a = fabsf(dx) / GREEN_E;
+    return a >= 1 ? 0 : GREEN_H * cosf(a * pi / 2);
+}
+static float green_slope(float dx)
+{
+    float a = fabsf(dx) / GREEN_E;
+    return a >= 1 ? 0 : -copysignf(GREEN_H * pi / (2 * GREEN_E) * sinf(a * pi / 2), dx);
+}
+
+/* Speed tunnels: the k-th one of a run (from 0) adds dv to the speed, fed
+ * in over a second or so (the first, which opens every run, over about
+ * four), and lifts the steady push the ball gets from then on. */
+static float boost_dv(unsigned k) { return k == 0 ? 6 : 4 + 1.5f * (k < 6 ? k : 6); }
+static float base_accel_for(unsigned boosts)
+{
+    return fminf(P.base_accel_max, P.base_accel + .08f * (boosts > 1 ? boosts - 1 : 0));
+}
+
 /* ---- Game state ---- */
 
 static unsigned best;
 static bool picking, paused, dead, crashed, over, new_best;
 static int end_timer, boost_timer, hint_timer, menu_age;
 static unsigned frame, score;
+static uint32_t run_seed;
 /* frames the world has run this run: moving blocks keep to it, so they
  * stand still while paused. (frame starts at the system clock, far too
  * large to stay smooth once it is made a float.) */
@@ -139,6 +187,13 @@ static int scored_row;
 /* the ball */
 static float dist, speed, bx, by, vx, vy, last_ground_y;
 static bool grounded, in_tunnel, hit_red;
+/* speed tunnels taken this run, the last one's number, and the boost
+ * still to feed in, at boost_rate units/s each second */
+static unsigned boosts, boost_tid;
+static float boost_pool, boost_rate;
+/* where the ball is in the tunnel it is in: 0 not in one, 1 in the
+ * passage, 2 outside (on the roof, the margin or a side ramp, or above) */
+static uint8_t tun_region;
 static float orient[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1}, omega[3];
 
 /* the camera */
@@ -216,9 +271,10 @@ static Row *row_at(int index)
     return row->index == index ? row : NULL;
 }
 
-/* tunnel: under an arch (boost); roof: on an arch's outside; head: the
- * highest a ball's bottom can rise; floor: the platform under it all */
-typedef struct { float y, slope, bank, cx, w, head, floor; bool tunnel, roof; } Surface;
+/* tunnel: in an arch's passage; roof: on an arch's outside (red: on a red
+ * one); lane: on a red tunnel's side ramp; arch: which kind of tunnel;
+ * head: the highest a ball's bottom can rise; floor: the platform under it all */
+typedef struct { float y, slope, bank, cx, w, head, floor; bool tunnel, roof, red, lane; uint8_t arch; } Surface;
 
 /* The row's shape at fraction f along it. */
 static void row_shape(const Row *row, float f, float *cx, float *w, float *y, float *bank)
@@ -230,10 +286,11 @@ static void row_shape(const Row *row, float f, float *cx, float *w, float *y, fl
 }
 
 /* The surface under (x, d) that a ball whose bottom is at height yref rests
- * on or falls to, or false over a gap or past an edge. A row can stack up
- * to two surfaces: under an arch, the floor; over it, the arch's outside.
- * Which one depends on where the ball's centre is: inside the arch's inner
- * circle, or anywhere else over its foot. */
+ * on or falls to, or false over a gap or past an edge. A tunnel row stacks
+ * surfaces: under the arch, the floor; over it, the arch's outside; beside
+ * it, a green margin (at floor level) or a red tunnel's side ramp. Which
+ * one depends on where the ball's centre is: inside the arch's inner
+ * circle, or anywhere else. */
 static bool surface_at(float x, float d, float yref, Surface *s)
 {
     int r = (int)floorf(d / GEN.row_len);
@@ -249,19 +306,30 @@ static bool surface_at(float x, float d, float yref, Surface *s)
     s->cx = cx;
     s->w = w;
     s->head = 1e9f;
-    s->tunnel = s->roof = false;
-    if (row->tunnel && fabsf(dx) < ARCH_OUT) {
+    s->tunnel = s->roof = s->red = s->lane = false;
+    s->arch = row->tunnel;
+    if (row->tunnel) {
         /* the ball's centre above the floor; a ball below the floor counts as on it */
         float c = fmaxf(yref - y, 0) + P.radius;
-        if (fabsf(dx) < ARCH_IN && dx * dx + c * c < ARCH_IN * ARCH_IN) {
+        if (fabsf(dx) < TUN_IN && dx * dx + c * c < TUN_IN * TUN_IN) {
             s->tunnel = true;
-            s->head = y + ARCH_IN - 2 * P.radius - .05f;
+            s->head = y + TUN_IN - 2 * P.radius - .05f;
+        } else if (row->tunnel == TUN_GREEN) {
+            if (fabsf(dx) < GREEN_E) {
+                s->y = y + green_top(dx);
+                s->bank = atanf(green_slope(dx));
+                s->roof = true;
+            }
+        } else if (fabsf(dx) < RED_OUT) {
+            /* a red arch's outside, a half circle: anything landing on it is lost */
+            float root = sqrtf(RED_OUT * RED_OUT - dx * dx);
+            s->y = y + root;
+            s->bank = -atanf(dx / fmaxf(root, .15f));
+            s->roof = s->red = true;
         } else {
-            /* the outside: a half circle, steep at its foot, flat on top */
-            float u = clampf(dx / ARCH_OUT, -.985f, .985f), root = sqrtf(1 - u * u);
-            s->y = y + ARCH_OUT * root;
-            s->bank = -atanf(u / root);
-            s->roof = true;
+            s->y = y + lerp(row->ln0, row->ln1, f);
+            s->slope = (row->y1 + row->ln1 - row->y0 - row->ln0) / GEN.row_len;
+            s->lane = true;
         }
     }
     return true;
@@ -290,36 +358,29 @@ static Row *new_row(void)
     Row *row = &pending[(pend_head + pend_count) % PENDING];
     if (pend_count < PENDING) ++pend_count;
     memset(row, 0, sizeof(*row));
+    row->sect = (uint16_t)gen.section;
+    row->fam = (uint8_t)gen.family;
+    row->gidx = (uint8_t)gen.gidx;
     return row;
 }
 
 /* The fastest a ball doing v can leave a row of the given slope (rise over
- * run), rolling down it (ground) or flying over it, boosted or not: the
- * same forward push as physics_step, one row at a time. */
-static float row_gain(float v, float slope, bool ground, bool boost)
+ * run), rolling down it (ground) or flying over it, with the steady push
+ * base: the same forward push as physics_step, one row at a time. */
+static float row_gain(float v, float slope, bool ground, float base)
 {
-    float a = P.base_accel + (boost ? P.tunnel_accel : 0);
+    float a = base;
     if (ground) a -= P.gravity * slope / sqrtf(1 + slope * slope) * P.slope_accel;
     if (a > 0) a *= powf(1 - clampf(v / P.v_max, 0, 1), .7f);
     return clampf(v + GEN.row_len * a / v, P.v_start * .6f, P.v_max); /* dv/dd = a / v */
-}
-
-/* A row ahead is under an arch: the ball can be boosted along it. */
-static Row *mark_tunnel(Row *row)
-{
-    row->tunnel = true;
-    float v = gen.v_hi, a = P.tunnel_accel * powf(1 - clampf(v / P.v_max, 0, 1), .7f);
-    gen.v_hi = fminf(P.v_max, v + GEN.row_len * a / v);
-    return row;
 }
 
 /* A platform row from the current end state to the given one. */
 static Row *add_row_raw(float dy, float cx, float w, float bank)
 {
     gen.slope = dy / GEN.row_len;
-    gen.v_hi = row_gain(gen.v_hi, gen.slope, true, false);
+    gen.v_hi = row_gain(gen.v_hi, gen.slope, true, base_accel_for(gen.boosts));
     gen.has_slope = true;
-    gen.crest_ok = false;
     Row *row = new_row();
     row->kind = ROW_TRACK;
     row->y0 = gen.y; row->cx0 = gen.cx; row->w0 = gen.w; row->b0 = gen.bank;
@@ -331,11 +392,11 @@ static Row *add_row_raw(float dy, float cx, float w, float bank)
 
 /* A track row. Where the slope would fall away sharply from the last row
  * (a crest the ball would fly off), the slope steps down over a few rows
- * first: only a dive's top, marked crest_ok, throws the ball. */
+ * first: the ball leaves a platform only off its end. */
 static Row *add_row(float dy, float cx, float w, float bank)
 {
     float s = dy / GEN.row_len;
-    if (gen.has_slope && !gen.crest_ok)
+    if (gen.has_slope)
         for (float k = gen.slope - .08f; k > s + .02f; k -= .08f) add_row_raw(k * GEN.row_len, gen.cx, gen.w, gen.bank);
     return add_row_raw(dy, cx, w, bank);
 }
@@ -346,7 +407,7 @@ static void add_gap(int count)
 {
     gen.has_slope = false; /* the ball arrives in the air */
     for (int i = 0; i < count; ++i) {
-        gen.v_hi = row_gain(gen.v_hi, 0, false, false);
+        gen.v_hi = row_gain(gen.v_hi, 0, false, base_accel_for(gen.boosts));
         Row *row = new_row();
         row->kind = ROW_GAP;
         row->y0 = row->y1 = gen.y;
@@ -359,20 +420,8 @@ static void add_gap(int count)
 static void add_hazard(Row *row, uint8_t kind, float x, float w, float d, float h, float amp, float rate)
 {
     if (row->hazards >= MAX_HAZ) return;
-    row->haz[row->hazards++] = (Hazard){kind, x, GEN.row_len / 2, w, d, h, amp, rate, random_unit() * 2 * pi};
+    row->haz[row->hazards++] = (Hazard){kind, x, GEN.row_len / 2, w, d, h, amp, rate, 0};
 }
-
-/* Ease width, centre and bank to new values over n rows. */
-static void ease_to(int n, float cx, float w, float bank, float degrees)
-{
-    float c0 = gen.cx, w0 = gen.w, b0 = gen.bank;
-    for (int i = 1; i <= n; ++i) {
-        float t = (float)i / n;
-        add_row(drop_for(degrees), lerp(c0, cx, t), lerp(w0, w, t), lerp(b0, bank, t));
-    }
-}
-
-static float difficulty(void) { return clampf(gen.distance / GEN.difficulty_span, 0, 1); }
 
 /* The slowest and fastest the ball can be going when it reaches new rows.
  * Sections are queued well ahead of the ball (a tunnel and its run out can
@@ -415,208 +464,155 @@ static float flight_land(float v, float s0, float drop, float start, float s_lan
 /* Seconds of clear track a ball needs after landing to look and steer. */
 static const float LAND_CLEAR = .7f;
 
-/* Rows needed to change lanes by `lanes` at the highest expected speed. */
-static int lane_spacing(int lanes)
+/* Where the next section starts, the ball can be no faster than gen.v_hi:
+ * its speed now and the boost still to come in, carried over every row
+ * already queued ahead of it, taking every speed tunnel's boost. */
+static float project_row(float v, const Row *row, unsigned *k, unsigned *seen)
 {
-    float seconds = (lanes >= 2 ? 0.95f : 0.65f) * lerp(1.25f, 1.0f, difficulty());
-    return (int)ceilf(speed_high() * seconds / GEN.row_len);
+    if (row->tunnel == TUN_RED && row->tid != *seen) {
+        *seen = row->tid;
+        if (row->tid != boost_tid) { v = fminf(P.v_max, v + boost_dv(row->tid - 1)); *k = row->tid; }
+    }
+    return row->kind == ROW_GAP ? row_gain(v, 0, false, base_accel_for(*k))
+                                : row_gain(v, (row->y1 - row->y0) / GEN.row_len, true, base_accel_for(*k));
 }
 
-static void back_to_width(void)
+static void sync_speed(void)
 {
-    if (fabsf(gen.w - GEN.width) > .05f || fabsf(gen.bank) > .01f) ease_to(3, gen.cx, GEN.width, 0, GEN.slope_deg);
+    float v = fmaxf(speed, P.v_start) + boost_pool;
+    unsigned k = boosts, seen = boost_tid;
+    for (int r = (int)(dist / GEN.row_len) + 1; r < generated; ++r) {
+        const Row *row = row_at(r);
+        if (row) v = project_row(v, row, &k, &seen);
+    }
+    for (int i = 0; i < pend_count; ++i) v = project_row(v, &pending[(pend_head + i) % PENDING], &k, &seen);
+    gen.v_hi = fminf(P.v_max, v);
 }
 
-static void t_straight(void)
+/* ---- Track: platforms ----
+ *
+ * The track is a descending series of separate platforms, each a structure
+ * of its own, with a gap and a drop between one and the next. A platform
+ * is built from rows like everything else: a run-in where a ball coming off
+ * the last one lands, then its family's fixed layout, then its end, an edge
+ * it rolls off or a ramp that throws it. Only the run-in is sized to the
+ * ball's speed (a faster ball flies further before it comes down); every
+ * family's layout is the same however fast the ball is going, so a run
+ * gets harder by getting faster, not stranger.
+ *
+ * The platforms come in sections. Each has an early, a middle and a late
+ * group, and starts with a speed tunnel; every run opens in one. A group
+ * is one family, picked at random from the pool for its place and built
+ * several platforms running. From POOL_CHANGE points, straights and snakes
+ * leave the pools. The same family may come up in consecutive sections.
+ *
+ * Every number here is a starting value to tune by playing: the original
+ * game's weights, group lengths and sizes have not been measured. */
+enum { F_RNG, F_SLANTS, F_STRAIGHTS, F_TREBLOCKS, F_TUNNELS, F_SNAKES, F_HORS, F_VERTS, F_SPEED, F_COUNT };
+enum { S_EARLY, S_MIDDLE, S_LATE, S_SPEED };
+static const struct {
+    const char *name;
+    uint8_t stage, group;     /* the group it fills, and how many platforms */
+    float weight, weight_50;  /* its share of that pool before POOL_CHANGE points and from then (0: left out) */
+    float w;                  /* platform width (0: a tunnel's, TUN_W) */
+    float offset;             /* the most each platform shifts sideways from the last, at random (0: lined up) */
+    bool ramp;                /* ends in an exit ramp, not an edge */
+} FAMILY[F_COUNT] = {
+    [F_RNG]       = {"RNG Blocks", S_EARLY, 3, 1, 1, 8.0f, 0, false},
+    [F_SLANTS]    = {"Slants", S_EARLY, 3, 1, 1, 9.4f, 0, false},
+    [F_STRAIGHTS] = {"Straights", S_EARLY, 3, 1, 0, 2.4f, 0, true},
+    [F_TREBLOCKS] = {"Treblocks", S_MIDDLE, 3, 1, 1, 6.0f, 2.5f, false},
+    [F_TUNNELS]   = {"Tunnels", S_MIDDLE, 3, 1, 1, 0, 2.0f, true},
+    [F_SNAKES]    = {"Snakes", S_MIDDLE, 3, 1, 0, 2.6f, 2.0f, true},
+    [F_HORS]      = {"Hors", S_LATE, 3, 1, 1, 7.0f, 0, false},
+    [F_VERTS]     = {"Verts", S_LATE, 3, 1, 1, 6.0f, 0, false},
+    [F_SPEED]     = {"Speedtunnel", S_SPEED, 1, 0, 0, 0, 0, true},
+};
+static const unsigned POOL_CHANGE = 50;
+
+/* The drop from one platform's end to the next one's start, by the stage
+ * of each, and the extra before the first snake of a group. */
+static const float DROP[4][4] = {
+    /*            early  middle  late   speed */
+    [S_EARLY]  = {1.2f, 1.6f, 0, 0},
+    [S_MIDDLE] = {0, 1.4f, 1.6f, 0},
+    [S_LATE]   = {0, 0, 1.4f, 1.8f},
+    [S_SPEED]  = {1.5f, 0, 0, 0},
+};
+static const float SNAKE_DROP = 3.5f;
+
+/* Shapes. Lengths are in rows (GEN.row_len units). */
+static const float PLAT_DEG = 15, RAMP_LIP = 9; /* downhill slope; an exit ramp curves up over three rows to RAMP_LIP degrees up */
+static const int RUN_MIN = 2;                     /* the shortest run-in */
+static const float LAND_SETTLE = .3f;
+static const struct { int rows, block_row; } RNG_P = {8, 3};
+static const struct { int rows; float bank_deg; } SLANT_P = {12, 14};
+static const struct { int rows; } STRAIGHT_P = {20};
+/* Treblocks, from the entrance: blocks at both edges, a large block in
+ * the middle a little way on, then both edges again much further on */
+static const struct { int row2, row3, tail; float edge_w, mid_w; } TRE_P = {8, 24, 3, 1.4f, 2.0f};
+static const struct { int rows; float roof_chance; } TUNNEL_P = {10, .35f};
+static const struct { int rows; float amp, wave; } SNAKE_P = {52, 1.2f, 70}; /* wave: units per bend and back */
+static const struct { int rows, block_row; float cycle; } HOR_P = {10, 3, 4};
+/* Verts: with the delays a quarter cycle apart, at least one block is
+ * always more than lift * 5/12 up: room for the ball under it */
+static const struct { int rows, block_row; float cycle, lift, delay[3]; } VERT_P = {10, 3, 4, 2.4f, {0, 3, 6}};
+static const struct { int rows, opening_rows; } SPEED_P = {10, 28};
+
+/* Developer builds (-DSLANT_DEV=1) show the generator's state on screen,
+ * and can force one family into its stage's groups (-DSLANT_FORCE=n, an
+ * F_ number) or start runs at a score (-DSLANT_START_SCORE=49). */
+#ifndef SLANT_DEV
+#define SLANT_DEV 0
+#endif
+#ifndef SLANT_FORCE
+#define SLANT_FORCE -1
+#endif
+#ifndef SLANT_START_SCORE
+#define SLANT_START_SCORE 0
+#endif
+
+/* When each section started: the ball reached its speed tunnel (by
+ * distance, so going round the tunnel counts). Moving blocks keep to their
+ * section's clock, not to when the ball meets them or the track was built:
+ * the same blocks in a group move together. -1: not reached yet. */
+enum { SECTS = 16 };
+static int sect_t0[SECTS];
+
+static float sect_time(const Row *row)
 {
-    int n = 4 + (int)(next_random() % 5);
-    float deg = random_range(10, 20); /* gentle enough not to launch the ball */
-    for (int i = 0; i < n; ++i) add_plain(deg);
+    int t0 = sect_t0[row->sect % SECTS];
+    return t0 < 0 ? 0 : (int)(ticks - (unsigned)t0) / 60.0f;
+}
+
+/* 0 up to 1 over half a cycle and back over the other half */
+static float tri(float t, float cycle)
+{
+    float p = fmodf(t, cycle), half = cycle / 2;
+    return p < half ? p / half : (cycle - p) / half;
 }
 
 static float lane_x(int lane) { return (lane - 1) * gen.w / 3; }
 
-/* Cubes in a lane, now and then a tall pillar, sometimes a little off the
- * lane's centre. */
-static void t_cubes(void)
+static int pick_family(int stage)
 {
-    back_to_width();
-    int count = 2 + (int)(next_random() % 2), gap = lane_spacing(2) + 1;
-    float edge = (gen.w - GEN.cube) / 2;
-    for (int c = 0; c < count; ++c) {
-        for (int i = 0; i < gap - 1; ++i) add_plain(GEN.slope_deg);
-        Row *row = add_plain(GEN.slope_deg);
-        float x = lane_x((int)(next_random() % 3));
-        if (random_unit() < .3f) x = clampf(x + random_range(-.7f, .7f), -edge, edge);
-        if (random_unit() < .25f)
-            add_hazard(row, HAZ_PILLAR, x, GEN.pillar_w, GEN.pillar_w, GEN.cube * (2 + (int)(next_random() % 2)), 0, 0);
-        else
-            add_hazard(row, HAZ_CUBE, x, GEN.cube, GEN.cube, GEN.cube, 0, 0);
+#if SLANT_FORCE >= 0
+    if (FAMILY[SLANT_FORCE].stage == stage) return SLANT_FORCE;
+#endif
+    bool later = score >= POOL_CHANGE;
+    float total = 0;
+    for (int f = 0; f < F_COUNT; ++f)
+        if (FAMILY[f].stage == stage) total += later ? FAMILY[f].weight_50 : FAMILY[f].weight;
+    float r = random_unit() * total;
+    int last = -1;
+    for (int f = 0; f < F_COUNT; ++f) {
+        float w = FAMILY[f].stage == stage ? (later ? FAMILY[f].weight_50 : FAMILY[f].weight) : 0;
+        if (w <= 0) continue;
+        last = f;
+        if (r < w) return f;
+        r -= w;
     }
-    add_plain(GEN.slope_deg);
-}
-
-static void t_alternate(void)
-{
-    back_to_width();
-    int count = 3 + (int)(difficulty() * 3), lane = (int)(next_random() % 3);
-    for (int c = 0; c < count; ++c) {
-        int next = (lane + 1 + (int)(next_random() % 2)) % 3; /* always a different lane */
-        int gap = lane_spacing(abs(next - lane));
-        lane = next;
-        for (int i = 0; i < gap - 1; ++i) add_plain(GEN.slope_deg);
-        Row *row = add_plain(GEN.slope_deg);
-        add_hazard(row, HAZ_CUBE, lane_x(lane), GEN.cube, GEN.cube, GEN.cube, 0, 0);
-    }
-    for (int i = 0; i < 2; ++i) add_plain(GEN.slope_deg);
-}
-
-/* Set patterns of cubes, one row of them at a time: bit 0 blocks the left
- * lane, bit 1 the centre, bit 2 the right. Each row needs steering from the
- * last: left-right-left, two outer then the centre, a winding passage... */
-static void t_pattern(void)
-{
-    static const uint8_t patterns[][6] = {
-        {1, 4, 1}, {4, 1, 4}, {2, 1, 4}, {2, 4, 1}, {5, 2}, {5, 2, 5},
-        {1, 2, 4, 2, 1}, {3, 6, 3}, {6, 3, 6}, {3, 6, 3, 6, 3},
-    };
-    back_to_width();
-    int n = (int)(sizeof(patterns) / sizeof(patterns[0]));
-    /* the winding passages (two lanes shut at once) come later */
-    const uint8_t *p = patterns[(int)(next_random() % (difficulty() > .3f ? n : n - 3))];
-    int gap = lane_spacing(2);
-    for (int c = 0; c < 6 && p[c]; ++c) {
-        for (int i = 0; i < gap - 1; ++i) add_plain(GEN.slope_deg);
-        Row *row = add_plain(GEN.slope_deg);
-        for (int lane = 0; lane < 3; ++lane)
-            if (p[c] >> lane & 1) add_hazard(row, HAZ_CUBE, lane_x(lane), GEN.cube, GEN.cube, GEN.cube, 0, 0);
-    }
-    for (int i = 0; i < 2; ++i) add_plain(GEN.slope_deg);
-}
-
-/* Long blocks running along the track, a lane wide: one, or two that leave
- * a single lane open. The open lane moves from one set to the next. */
-static void t_long(void)
-{
-    back_to_width();
-    int count = 2 + (int)(difficulty() * 2), open = (int)(next_random() % 3);
-    for (int c = 0; c < count; ++c) {
-        int next = (open + 1 + (int)(next_random() % 2)) % 3;
-        for (int i = 0; i < lane_spacing(abs(next - open)); ++i) add_plain(GEN.slope_deg);
-        open = next;
-        int len = 3 + (int)(next_random() % 4);
-        bool pair = random_unit() < .3f + .4f * difficulty();
-        int single = (open + 1 + (int)(next_random() % 2)) % 3;
-        for (int i = 0; i < len; ++i) {
-            Row *row = add_plain(GEN.slope_deg);
-            for (int k = 0; k < 3; ++k)
-                if (k != open && (pair || k == single))
-                    add_hazard(row, HAZ_BARRIER, lane_x(k), GEN.cube, GEN.row_len, GEN.cube, 0, 0);
-        }
-    }
-    for (int i = 0; i < 3; ++i) add_plain(GEN.slope_deg);
-}
-
-static void t_pillars(void)
-{
-    back_to_width();
-    int count = 2 + (int)(next_random() % 2);
-    for (int c = 0; c < count; ++c) {
-        for (int i = 0; i < lane_spacing(2); ++i) add_plain(GEN.slope_deg);
-        /* a gateway: two pillars with an opening between them */
-        Row *row = add_plain(GEN.slope_deg);
-        float open = fminf(lerp(GEN.gate_open_easy, GEN.gate_open_hard, difficulty()), gen.w - 2 * GEN.pillar_w - .1f);
-        float room = fmaxf(0, gen.w / 2 - open / 2 - GEN.pillar_w); /* both pillars on the track */
-        float centre = random_range(-room, room);
-        float h = GEN.cube * (2 + (int)(next_random() % 3));
-        add_hazard(row, HAZ_PILLAR, centre - open / 2 - GEN.pillar_w / 2, GEN.pillar_w, GEN.pillar_w, h, 0, 0);
-        add_hazard(row, HAZ_PILLAR, centre + open / 2 + GEN.pillar_w / 2, GEN.pillar_w, GEN.pillar_w, h, 0, 0);
-    }
-    add_plain(GEN.slope_deg);
-}
-
-/* Two large blocks reaching in from the edges with an opening between:
- * centred, or pushed towards one side. */
-static void t_gateway(void)
-{
-    back_to_width();
-    for (int i = 0; i < lane_spacing(2); ++i) add_plain(GEN.slope_deg);
-    Row *row = add_plain(GEN.slope_deg);
-    float open = lerp(GEN.gate_open_easy, GEN.gate_open_hard, difficulty() * random_range(.6f, 1));
-    float room = gen.w / 2 - open / 2 - .5f; /* each block at least .5 wide */
-    float centre = random_unit() < .35f ? 0 : (random_unit() < .5f ? -1 : 1) * room * random_range(.5f, 1);
-    float left = centre - open / 2 + gen.w / 2, right = gen.w / 2 - (centre + open / 2);
-    add_hazard(row, HAZ_BARRIER, -gen.w / 2 + left / 2, left, GEN.cube, GEN.cube, 0, 0);
-    add_hazard(row, HAZ_BARRIER, gen.w / 2 - right / 2, right, GEN.cube, GEN.cube, 0, 0);
-    for (int i = 0; i < 3; ++i) add_plain(GEN.slope_deg);
-}
-
-/* A barrier half or two thirds of the way across, from one edge. */
-static void t_barrier(int side, bool lower_edge_of_bank)
-{
-    if (!lower_edge_of_bank) back_to_width();
-    for (int i = 0; i < lane_spacing(2); ++i) add_plain(GEN.slope_deg);
-    float frac = random_unit() < .35f + .45f * difficulty() ? .67f : .5f, bw = gen.w * frac;
-    Row *row = add_plain(GEN.slope_deg);
-    add_hazard(row, HAZ_BARRIER, side * (gen.w / 2 - bw / 2), bw, 1.6f, GEN.cube, 0, 0);
-    for (int i = 0; i < 3; ++i) add_plain(GEN.slope_deg);
-}
-
-/* Cubes sliding back and forth across the track: one at a time, or a pair
- * moving together with a steady gap between them. */
-static void t_moving(void)
-{
-    back_to_width();
-    int count = 2 + (int)(difficulty() * 2);
-    int gap = (int)ceilf(speed_high() * 1.1f / GEN.row_len);
-    for (int c = 0; c < count; ++c) {
-        for (int i = 0; i < gap - 1; ++i) add_plain(GEN.slope_deg);
-        Row *row = add_plain(GEN.slope_deg);
-        if (difficulty() > .3f && random_unit() < .4f) {
-            float bw = 1.3f, amp = gen.w / 4 - bw / 2 - .05f, rate = random_range(1.0f, 1.4f + difficulty() * .6f);
-            add_hazard(row, HAZ_CUBE, -gen.w / 4, bw, bw, GEN.cube, amp, rate);
-            add_hazard(row, HAZ_CUBE, gen.w / 4, bw, bw, GEN.cube, amp, rate);
-            row->haz[1].phase = row->haz[0].phase;
-        } else {
-            float amp = gen.w / 2 - GEN.cube / 2 - 0.05f;
-            add_hazard(row, HAZ_CUBE, 0, GEN.cube, GEN.cube, GEN.cube, amp, random_range(1.1f, 1.6f + difficulty()));
-        }
-    }
-    for (int i = 0; i < 3; ++i) add_plain(GEN.slope_deg);
-}
-
-/* A narrow strip, centred or along one edge, reached and left either
- * gradually or all at once. The narrowest are a third of the track. */
-static void t_narrow(void)
-{
-    back_to_width();
-    float d = difficulty();
-    float w = lerp(GEN.narrow_max, GEN.narrow_min, d * random_range(.6f, 1));
-    float shift = (random_unit() < .4f ? 0 : random_unit() < .5f ? -1 : 1) * (GEN.width - w) / 2;
-    if (random_unit() < .4f) {
-        /* abrupt: the wide platform stops and only the strip carries on */
-        add_plain(GEN.slope_deg);
-        gen.cx += shift;
-        gen.w = w;
-    } else {
-        ease_to(2, gen.cx + shift, w, 0, GEN.slope_deg);
-    }
-    int hold = 6 + (int)(next_random() % (5 + (int)(d * 8))) + (w < 2.3f ? 6 : 0);
-    for (int i = 0; i < hold; ++i) {
-        Row *row = add_plain(GEN.slope_deg);
-        /* a block on the narrow strip, once you're used to them */
-        if (i == hold / 2 && d > .4f && w >= 2.6f) {
-            float bw = 1.0f, side = random_unit() < .5f ? -1 : 1;
-            add_hazard(row, HAZ_CUBE, side * (w / 2 - bw / 2), bw, bw, GEN.cube, 0, 0);
-        }
-    }
-    if (random_unit() < .4f) {
-        gen.cx -= shift * .5f;
-        gen.w = GEN.width;
-        add_plain(GEN.slope_deg);
-    } else {
-        ease_to(2, gen.cx - shift * .5f, GEN.width, 0, GEN.slope_deg);
-    }
+    return last;
 }
 
 /* After an arch: a plain run out as long as the flight of the fastest ball
@@ -624,305 +620,282 @@ static void t_narrow(void)
 static void roof_exit(float top_deg)
 {
     float v = speed_high(), s = -tanf(T_SLOPE_DEG * pi / 180);
-    float land = flight_land(v, -tanf(top_deg * pi / 180), ARCH_OUT, 0, s);
+    float land = flight_land(v, -tanf(top_deg * pi / 180), GREEN_H, 0, s);
     int n = (int)clampf(ceilf((land + v * LAND_CLEAR) / GEN.row_len), 6, 90);
     for (int i = 0; i < n; ++i) add_plain(T_SLOPE_DEG);
 }
 
-/* n rows under an arch */
+/* n rows under a green arch */
 static void add_arch(int n, float degrees)
 {
-    for (int i = 0; i < n; ++i) mark_tunnel(add_plain(degrees));
+    for (int i = 0; i < n; ++i) add_plain(degrees)->tunnel = TUN_GREEN;
 }
 
-/* A drop to a lower platform. dx shifts the landing sideways. With roof set
- * the landing is the top of an arch, its floor lower. */
-static void gap_to_ex(float slope_out, float drop, float dx, float landing_w, bool roof)
+/* Rows of plain platform before a tunnel's mouth: about half a second at
+ * the fastest the ball can be going, to line up with the way past it. */
+static int apron(void) { return (int)clampf(ceilf(gen.v_hi * .45f / GEN.row_len), 3, 18); }
+
+/* From the end of the last platform to the start of the next: a gap the
+ * slowest ball clears, a drop, then the next platform's width, centre and
+ * bank (the centre as near cx as a ball off the main way can steer in its
+ * flight). Returns the run-in it needs: as far as the fastest ball flies
+ * before it comes down onto a platform sloping land_deg, and a moment to
+ * settle (LAND_SETTLE of LAND_CLEAR; all of it on an arch's top, which
+ * ends in a drop), at least min_rows. With roof set the landing is the top
+ * of a green arch, its floor GREEN_H lower.
+ *
+ * A speed tunnel's side ramps are a second way off (gen.alt): the gap is
+ * short enough for their flatter flight too. Where the next platform is
+ * narrow and set to one side, as Straights are, only the side ramp on that
+ * side lines up with it. */
+static int connect(float drop, float cx, float w, float bank, int min_rows, bool roof, float land_deg)
 {
-    float lo = speed_low(), hi = speed_high();
-    float span = clampf(reach(lo, slope_out, drop) * .62f, 4, 34);
-    int gap_rows = (int)fmaxf(2, floorf(span / GEN.row_len));
-    /* the landing slopes away under a long flight: follow it down */
-    float land_deg = roof ? 2 : 10, gap_len = gap_rows * GEN.row_len;
-    float far = flight_land(hi, slope_out, drop, gap_len, -tanf(land_deg * pi / 180));
-    int land_rows = (int)clampf(ceilf((far + hi * LAND_CLEAR - gap_len) / GEN.row_len), 8, 110);
-    /* only offset as far as the ball can steer in its shortest flight */
-    float t = flight_time(lo, slope_out, drop);
-    float limit = air_reach(t) * .6f + landing_w / 2 - 0.8f;
-    dx = clampf(dx, -limit, limit);
+    float lo = speed_low(), hi = speed_high(), s = gen.exit_slope;
+    /* a bank lowers one edge of the last platform and lifts one of the next */
+    drop += fabsf(tanf(gen.bank)) * gen.w / 2 + fabsf(tanf(bank)) * w / 2;
+    float alt_drop = drop + gen.alt[1];
+    float shortest = reach(lo, s, drop), t = flight_time(lo, s, drop);
+    if (gen.has_alt) shortest = fminf(shortest, reach(lo, gen.alt[0], alt_drop));
+    int gap_rows = (int)clampf(floorf(shortest * .62f / GEN.row_len), 1, 17);
+    float gap_len = gap_rows * GEN.row_len, land_s = -tanf(land_deg * pi / 180);
+    float far = flight_land(hi, s, drop, gap_len, land_s);
+    if (gen.has_alt) far = fmaxf(far, flight_land(hi, gen.alt[0], alt_drop, gap_len, land_s));
+    float limit = fmaxf(0, air_reach(t) * .6f + w / 2 - .8f);
+    float dx = clampf(cx - gen.cx, -limit, limit);
     add_gap(gap_rows);
-    gen.y -= drop;
+    gen.y -= drop + (roof ? GREEN_H : 0);
     gen.cx += dx;
-    gen.w = landing_w;
-    gen.bank = 0;
+    gen.w = w;
+    gen.bank = bank;
+    gen.has_alt = false;
+    gen.alt[1] = 0;
+    gen.last_dx = dx;
+    float settle = hi * LAND_CLEAR * (roof ? 1 : LAND_SETTLE);
+    return (int)fmaxf(min_rows, ceilf((far + settle - gap_len) / GEN.row_len));
+}
+
+/* A platform's end: an edge it rolls off, or a ramp curving up from the
+ * slope it had, deg down, to RAMP_LIP up. */
+static void finish(bool ramp, float deg)
+{
+    if (ramp) for (int i = 1; i <= 3; ++i) add_row(drop_for(deg - (deg + RAMP_LIP) * i / 3), gen.cx, gen.w, gen.bank);
+    gen.exit_slope = gen.slope;
+    gen.exit_ramp = ramp;
+}
+
+static void plain_rows(int n, float deg) { for (int i = 0; i < n; ++i) add_plain(deg); }
+
+/* RNG Blocks: a short wide platform with one red block, anywhere across it
+ * but the right sixth, which is always clear. */
+static void p_rng(int run)
+{
+    plain_rows(run, PLAT_DEG);
+    float w = gen.w, c = GEN.cube;
+    for (int i = 0; i < RNG_P.rows; ++i) {
+        Row *row = add_plain(PLAT_DEG);
+        if (i == RNG_P.block_row) add_hazard(row, HAZ_CUBE, random_range(-w / 2 + c / 2, w / 2 - w / 6 - c / 2), c, c, c, 0, 0);
+    }
+}
+
+/* Slants: a wide platform banked one way or the other, all of it. */
+static void p_slant(int run)
+{
+    plain_rows(run, PLAT_DEG);
+    plain_rows(SLANT_P.rows, PLAT_DEG);
+}
+
+/* Straights: a long narrow strip, nothing on it, a ramp at its end. */
+static void p_straight(int run) { plain_rows(run + STRAIGHT_P.rows, PLAT_DEG); }
+
+/* Treblocks: always the same five blocks. Centre, round the big one to
+ * either side, centre again. */
+static void p_treblock(int run)
+{
+    plain_rows(run, PLAT_DEG);
+    float w = gen.w, c = GEN.cube, e = TRE_P.edge_w;
+    for (int i = 0; i <= TRE_P.row3 + TRE_P.tail; ++i) {
+        Row *row = add_plain(PLAT_DEG);
+        if (i == 0 || i == TRE_P.row3) {
+            add_hazard(row, HAZ_CUBE, -w / 2 + e / 2, e, c, c, 0, 0);
+            add_hazard(row, HAZ_CUBE, w / 2 - e / 2, e, c, c, 0, 0);
+        } else if (i == TRE_P.row2) {
+            add_hazard(row, HAZ_CUBE, 0, TRE_P.mid_w, c, c, 0, 0);
+        }
+    }
+}
+
+/* Snakes: a narrow strip curving out to one side and back, out to the
+ * other and back, then a ramp. The same curve every time. */
+static void p_snake(int run)
+{
+    plain_rows(run, PLAT_DEG);
+    float base = gen.cx;
+    for (int i = 1; i <= SNAKE_P.rows; ++i)
+        add_row(drop_for(PLAT_DEG), base + SNAKE_P.amp * sinf(2 * pi * i * GEN.row_len / SNAKE_P.wave), gen.w, 0);
+}
+
+/* Hors: a wide platform with a red block sliding from edge to edge and
+ * back, half a cycle each way. */
+static void p_hor(int run)
+{
+    plain_rows(run, PLAT_DEG);
+    float c = GEN.cube;
+    for (int i = 0; i < HOR_P.rows; ++i) {
+        Row *row = add_plain(PLAT_DEG);
+        if (i != HOR_P.block_row) continue;
+        add_hazard(row, HAZ_HOR, 0, c, c, c, gen.w / 2 - c / 2 - .05f, 0);
+        row->haz[0].phase = gen.hor_from;
+    }
+}
+
+/* Verts: three blocks across the platform, rising and falling. Each waits
+ * its delay from the start of the section, then keeps to the cycle. */
+static void p_vert(int run)
+{
+    plain_rows(run, PLAT_DEG);
+    float c = GEN.cube, bw = gen.w / 3 - .2f;
+    for (int i = 0; i < VERT_P.rows; ++i) {
+        Row *row = add_plain(PLAT_DEG);
+        if (i == VERT_P.block_row)
+            for (int lane = 0; lane < 3; ++lane) add_hazard(row, HAZ_VERT, lane_x(lane), bw, c, c, VERT_P.lift, VERT_P.delay[lane]);
+    }
+}
+
+/* An ordinary green tunnel: through it, along the margin beside it, or up
+ * its side and over the top. After a ramp, sometimes the flight lands on
+ * the top. */
+static void p_green(float drop, float cx, bool roof)
+{
     if (roof) {
         /* nearly level, so the roof stays under a long flight */
-        gen.y -= ARCH_OUT;
-        gen.w = GEN.width;
-        add_arch(land_rows, land_deg);
-        roof_exit(land_deg);
-        return;
-    }
-    for (int i = 0; i < land_rows; ++i) add_plain(land_deg);
-    if (fabsf(gen.w - GEN.width) > .05f) ease_to(3, gen.cx, GEN.width, 0, GEN.slope_deg);
-}
-
-static void gap_to(float slope_out, float drop, float dx, float landing_w) { gap_to_ex(slope_out, drop, dx, landing_w, false); }
-
-/* A gap, short or long, sometimes onto a narrow or shifted landing. */
-static void t_gap(void)
-{
-    back_to_width();
-    for (int i = 0; i < 3; ++i) add_plain(GEN.slope_deg);
-    float d = difficulty();
-    float dx = random_unit() < .3f + d * .4f ? random_range(-3, 3) : 0;
-    float landing_w = random_unit() < .2f + d * .3f ? random_range(2.4f, 4) : GEN.width;
-    gap_to(-tanf(GEN.slope_deg * pi / 180), random_range(2.5f, 4 + d * 4), dx, landing_w);
-}
-
-/* A launch ramp, short and sharp or long and gradual, over a gap. */
-static void t_ramp(void)
-{
-    back_to_width();
-    float d = difficulty();
-    for (int i = 0; i < 3; ++i) add_plain(GEN.slope_deg);
-    float lip;
-    if (random_unit() < .35f) {
-        for (int i = 0; i < 7; ++i) add_row(lip = .12f + .03f * i, gen.cx, gen.w, 0);
+        int run = connect(drop, cx, TUN_W, 0, 0, true, 2);
+        add_arch(run > TUNNEL_P.rows ? run : TUNNEL_P.rows, 2);
+        roof_exit(2);
     } else {
-        /* curving up: each row a little steeper than the last */
-        static const float rise[] = {-.2f, .1f, .3f, .45f};
-        for (int i = 0; i < 4; ++i) add_row(lip = rise[i], gen.cx, gen.w, 0);
+        int run = connect(drop, cx, TUN_W, 0, apron(), false, T_SLOPE_DEG);
+        plain_rows(run, T_SLOPE_DEG);
+        add_arch(TUNNEL_P.rows, T_SLOPE_DEG);
+        roof_exit(T_SLOPE_DEG);
     }
-    float landing_w = d > .5f && random_unit() < .5f ? random_range(3.4f, 4.6f) : GEN.width;
-    float dx = random_unit() < .5f ? random_range(-2.5f, 2.5f) : 0;
-    gap_to(lip / GEN.row_len, random_range(2, 3.5f + d * 2), dx, landing_w);
+    finish(true, T_SLOPE_DEG);
 }
 
-/* The slope (rise over run) of the last row queued. */
-static float last_slope(void)
+/* A red speed tunnel: through it for the boost and off its exit ramp, or
+ * round it on a side ramp. Every run opens inside one. */
+static void p_speed(bool opening, float drop)
 {
-    if (!pend_count) return -tanf(GEN.slope_deg * pi / 180);
-    const Row *row = &pending[(pend_head + pend_count - 1) % PENDING];
-    return (row->y1 - row->y0) / GEN.row_len;
-}
-
-/* A dive of n rows at deg. Its top is a crest the ball flies off, so it is
- * followed by clear track as far as the fastest ball can fly, plus time to
- * steer after landing: nothing red waits where you come down blind. */
-static void add_dive(float deg, int n)
-{
-    float s0 = gen.has_slope ? gen.slope : last_slope(), sd = -tanf(deg * pi / 180), so = -tanf(GEN.slope_deg * pi / 180);
-    gen.crest_ok = true;
-    for (int i = 0; i < n; ++i) add_plain(deg);
-    add_plain((deg + GEN.slope_deg) / 2);
-    float v = speed_high(), end = (n + 1) * GEN.row_len, land = end;
-    for (float x = .25f; x < 400; x += .25f) {
-        float t = x / v, ball = s0 * x - .5f * P.gravity * t * t;
-        float track = x < n * GEN.row_len ? sd * x : sd * n * GEN.row_len + so * (x - n * GEN.row_len);
-        if (ball <= track) { land = x; break; }
+    if (opening) gen.w = TUN_W;
+    else plain_rows(connect(drop, gen.cx, TUN_W, 0, apron(), false, T_SLOPE_DEG), T_SLOPE_DEG);
+    gen.tunnel_cx = gen.cx;
+    unsigned k = gen.boosts++;
+    gen.v_hi = fminf(P.v_max, gen.v_hi + boost_dv(k)); /* the most it can add */
+    /* the side ramps climb LANE_DEG over the floor's slope, up to LANE_TOP,
+     * and over the exit ramp's rows curve up a little more, 2, 4 and 6
+     * degrees: a lip of their own, flatter than the exit ramp's, that
+     * throws the ball far enough to steer onto a platform in the middle */
+    int length = opening ? SPEED_P.opening_rows : SPEED_P.rows;
+    float base = gen.y, lane = 0, kick = 0, rise = GEN.row_len * tanf(LANE_DEG * pi / 180);
+    Row *row = NULL;
+    for (int i = 0; i < length; ++i) {
+        float deg = opening && i < 4 ? 4 : T_SLOPE_DEG, dy = drop_for(deg);
+        /* the exit ramp: 5, 10, then 15 degrees up from the floor's slope */
+        int up = i - (length - 3);
+        if (up >= 0) dy -= drop_for(5.0f * (up + 1));
+        row = add_row(dy, gen.cx, gen.w, 0);
+        row->tunnel = TUN_RED;
+        row->tid = (uint16_t)(k + 1);
+        row->ln0 = base + lane + kick - row->y0;
+        base += drop_for(deg);
+        lane = fminf(lane + rise, LANE_TOP);
+        if (up >= 0) kick += GEN.row_len * tanf(2.0f * (up + 1) * pi / 180);
+        row->ln1 = base + lane + kick - row->y1;
     }
-    int runout = (int)ceilf((land + v * LAND_CLEAR - end) / GEN.row_len);
-    for (int i = 0; i < (runout > 2 ? runout : 2); ++i) add_plain(GEN.slope_deg);
+    /* the ramp throws the ball onto the next platform; so do the side
+     * ramps, higher and flatter */
+    gen.exit_slope = gen.slope;
+    gen.exit_ramp = true;
+    gen.has_alt = true;
+    gen.alt[0] = (row->y1 + row->ln1 - row->y0 - row->ln0) / GEN.row_len;
+    gen.alt[1] = row->ln1;
 }
 
-static void t_steep(void)
+static void new_section(void)
 {
-    back_to_width();
-    add_plain(GEN.slope_deg);
-    add_dive(random_range(GEN.steep_min, GEN.steep_max), 4 + (int)(next_random() % 4));
+    ++gen.section;
+    sect_t0[gen.section % SECTS] = -1;
+    for (int s = S_EARLY; s <= S_LATE; ++s) gen.pick[s] = (uint8_t)pick_family(s);
 }
 
-static void t_bank(void)
+/* One platform of the family gen.family, the gidx'th of its group. */
+static void build_platform(int from_stage)
 {
-    float d = difficulty();
-    float bank = (random_unit() < .5f ? -1 : 1) * lerp(GEN.bank_min, GEN.bank_max, d * random_range(.5f, 1)) * pi / 180;
-    ease_to(3, gen.cx, GEN.width, bank, GEN.slope_deg);
-    int hold = 8 + (int)(next_random() % 5);
-    if (d > .3f) {
-        /* a barrier on the low side, where the slope pushes you */
-        for (int i = 0; i < hold / 2; ++i) add_plain(GEN.slope_deg);
-        t_barrier(bank > 0 ? -1 : 1, true);
-        for (int i = 0; i < hold / 2; ++i) add_plain(GEN.slope_deg);
-    } else {
-        for (int i = 0; i < hold; ++i) add_plain(GEN.slope_deg);
+    int f = gen.family;
+    bool first = gen.gidx == 0;
+    float drop = DROP[from_stage][FAMILY[f].stage] + (f == F_SNAKES && first ? SNAKE_DROP : 0);
+    float w = FAMILY[f].w > 0 ? FAMILY[f].w : TUN_W, cx;
+    if (first && f == F_SLANTS) cx = gen.tunnel_cx - TUN_W / 2 + w / 2;            /* left edges lined up: a little right */
+    else if (first && f == F_STRAIGHTS) {
+        /* in line with the tunnel, and dropped as far as it takes for a
+         * ball off either side ramp to steer onto it in the air */
+        cx = gen.tunnel_cx;
+        float side = (RED_OUT + TUN_W / 2) / 2 - (w / 2 - .8f);
+        while (gen.has_alt && drop < 8 && air_reach(flight_time(speed_low(), gen.alt[0], drop + gen.alt[1])) * .6f < side) drop += .25f;
     }
-    ease_to(3, gen.cx, GEN.width, 0, GEN.slope_deg);
-}
-
-/* Platforms set off to one side across a gap, alternating side to side
- * when there are several. */
-static void t_offset(void)
-{
-    back_to_width();
-    float d = difficulty();
-    int repeats = d > .4f ? 2 + (int)(next_random() % 2) : 1 + (random_unit() < .3f);
-    float dir = random_unit() < .5f ? -1 : 1;
-    for (int k = 0; k < repeats; ++k, dir = -dir) {
-        for (int i = 0; i < lane_spacing(1); ++i) add_plain(GEN.slope_deg);
-        if (repeats == 1 && random_unit() < .5f - d * .2f) {
-            /* a small step sideways, still joined */
-            add_plain(GEN.slope_deg);
-            gen.cx += dir * random_range(1.5f, 2.5f);
-            for (int i = 0; i < 5; ++i) add_plain(GEN.slope_deg);
-        } else {
-            gap_to(-tanf(GEN.slope_deg * pi / 180), random_range(1.5f, 3), dir * random_range(2.5f, 4.5f), GEN.width);
+    else if (FAMILY[f].offset > 0) cx = gen.cx + random_range(-FAMILY[f].offset, FAMILY[f].offset) - .25f * gen.cx; /* drifting back to the middle */
+    else cx = first ? gen.cx : gen.group_cx;
+    if (f == F_HORS && first) gen.hor_from = random_unit() < .5f ? 0 : HOR_P.cycle / 2;
+    if (f == F_TUNNELS) p_green(drop, cx, gen.exit_ramp && random_unit() < TUNNEL_P.roof_chance);
+    else {
+        float bank = f == F_SLANTS ? (random_unit() < .5f ? -1 : 1) * SLANT_P.bank_deg * pi / 180 : 0;
+        int run = connect(drop, cx, w, bank, RUN_MIN, false, PLAT_DEG);
+        switch (f) {
+        case F_RNG: p_rng(run); break;
+        case F_SLANTS: p_slant(run); break;
+        case F_STRAIGHTS: p_straight(run); break;
+        case F_TREBLOCKS: p_treblock(run); break;
+        case F_SNAKES: p_snake(run); break;
+        case F_HORS: p_hor(run); break;
+        default: p_vert(run); break;
         }
+        finish(FAMILY[f].ramp, PLAT_DEG);
     }
+    if (first) gen.group_cx = gen.cx;
 }
 
-/* An arch over the whole track: under it for the boost, or along the edge
- * and up over its curve onto the top. Every run opens under one. */
-static void t_tunnel(int length, bool opening)
-{
-    back_to_width();
-    /* now and then a short incline leads up to the mouth */
-    if (!opening && random_unit() < .35f) {
-        /* rounded over its top, so the ball doesn't fly into the mouth */
-        for (int i = 0; i < 3; ++i) add_row(.25f, gen.cx, gen.w, 0);
-        static const float round[] = {.12f, 0, -.12f}; /* slopes .06, 0, -.06 */
-        for (int i = 0; i < 3; ++i) add_row(round[i], gen.cx, gen.w, 0);
-    }
-    if (opening) {
-        for (int i = 0; i < length; ++i) mark_tunnel(add_plain(i < 4 ? 4 : T_SLOPE_DEG));
-    } else {
-        for (int i = 0; i < 3; ++i) add_plain(T_SLOPE_DEG);
-        add_arch(length, T_SLOPE_DEG);
-    }
-    /* out: a run long enough to come down off the top, then a launch or a
-     * dive into the city */
-    roof_exit(T_SLOPE_DEG);
-    if (!opening && random_unit() < .5f) {
-        for (int i = 0; i < 2; ++i) add_row(.25f * (i + 1), gen.cx, gen.w, 0);
-        gap_to(.25f, random_range(2.5f, 4), 0, GEN.width);
-    } else {
-        add_dive(28, 3);
-    }
-}
-
-/* A launch ramp throws the ball over a gap onto the top of an arch. */
-static void t_roof_launch(void)
-{
-    back_to_width();
-    for (int i = 0; i < 3; ++i) add_plain(GEN.slope_deg);
-    static const float rise[] = {-.2f, .1f, .3f, .45f};
-    for (int i = 0; i < 4; ++i) add_row(rise[i], gen.cx, gen.w, 0);
-    gap_to_ex(rise[3] / GEN.row_len, random_range(1.5f, 2.5f + difficulty()), 0, GEN.width, true);
-}
-
-/* A long stretch of scattered obstacles around a winding safe path: the
- * path drifts across the track no faster than a ball can steer, and every
- * few rows red cubes fill the lanes away from it, some sliding within
- * their own lane. Denser and closer together the further you get. */
-static void t_mixed(void)
-{
-    back_to_width();
-    float d = difficulty();
-    int rows = 24 + (int)(next_random() % 16) + (int)(d * 20);
-    int lane_rows = lane_spacing(1);                     /* rows to steer one lane across */
-    float step = .8f * (gen.w / 3) / lane_rows;          /* the path's drift per row */
-    float path = lane_x((int)(next_random() % 3)), target = path;
-    int every = 2 + (int)((1 - d) * 3), next = every;    /* rows between obstacle rows */
-    for (int i = 0; i < rows; ++i) {
-        if (fabsf(target - path) < .01f && random_unit() < .25f) target = lane_x((int)(next_random() % 3));
-        path += clampf(target - path, -step, step);
-        Row *row = add_plain(GEN.slope_deg);
-        if (--next > 0 || i < 2 || i > rows - 3) continue;
-        next = every + (int)(next_random() % 2);
-        float fill = .45f + .4f * d;
-        for (int lane = 0; lane < 3; ++lane) {
-            float x = lane_x(lane);
-            /* a cube's half width, the ball's radius and some room */
-            if (fabsf(x - path) < GEN.cube / 2 + P.radius + .45f || random_unit() > fill) continue;
-            if (d > .25f && random_unit() < .25f) {
-                /* sliding inside its own lane, never into the path's */
-                float amp = (gen.w / 3 - GEN.cube) / 2;
-                add_hazard(row, HAZ_CUBE, x, GEN.cube, GEN.cube, GEN.cube, amp, random_range(1.5f, 2.5f));
-            } else {
-                add_hazard(row, HAZ_CUBE, x, GEN.cube, GEN.cube, GEN.cube * (random_unit() < .2f ? 2 : 1), 0, 0);
-            }
-        }
-    }
-    for (int i = 0; i < 2; ++i) add_plain(GEN.slope_deg);
-}
-
-enum { T_STRAIGHT, T_CUBES, T_ALTERNATE, T_PILLARS, T_GATEWAY, T_BARRIER, T_MOVING, T_NARROW,
-       T_GAP, T_RAMP, T_STEEP, T_BANK, T_OFFSET, T_PATTERN, T_LONG, T_ROOF_LAUNCH,
-       T_TUNNEL, T_MIXED, T_COUNT };
-
-/* Where the next section starts, the ball can be no faster than gen.v_hi:
- * its speed now, carried over every row already queued ahead of it. */
-static void sync_speed(void)
-{
-    float v = fmaxf(speed, P.v_start);
-    for (int r = (int)(dist / GEN.row_len) + 1; r < generated; ++r) {
-        const Row *row = row_at(r);
-        if (row) v = row->kind == ROW_GAP ? row_gain(v, 0, false, false)
-                                          : row_gain(v, (row->y1 - row->y0) / GEN.row_len, true, row->tunnel);
-    }
-    for (int i = 0; i < pend_count; ++i) {
-        const Row *row = &pending[(pend_head + i) % PENDING];
-        v = row->kind == ROW_GAP ? row_gain(v, 0, false, false)
-                                 : row_gain(v, (row->y1 - row->y0) / GEN.row_len, true, row->tunnel);
-    }
-    gen.v_hi = v;
-}
-
+/* Queue the next platform: each scores a point when the ball reaches it. */
 static void run_template(void)
 {
     sync_speed();
+    int start = pend_count;
     if (!gen.opened) {
         gen.opened = true;
-        t_tunnel(26, true); /* every run starts in a speed tunnel */
-        pending[pend_head % PENDING].mark = false;
-        gen.last_template = T_TUNNEL;
+        gen.section = -1;
+        new_section();
+        gen.family = F_SPEED;
+        p_speed(true, 0); /* every run starts in a speed tunnel, scoring nothing */
+        gen.stage = S_EARLY;
+        gen.last_stage = S_SPEED;
         return;
     }
-    float d = difficulty();
-    /* weights: simple sections early, harder ones phase in */
-    float w[T_COUNT] = {
-        [T_STRAIGHT] = 3 - 2.5f * d, [T_CUBES] = 3.5f, [T_ALTERNATE] = 1 + 2 * d, [T_PILLARS] = .5f + 2 * d,
-        [T_GATEWAY] = .8f + 2.2f * d, [T_BARRIER] = 2.5f, [T_MOVING] = .3f + 3 * d, [T_NARROW] = 1 + 2.5f * d,
-        [T_GAP] = 2, [T_RAMP] = 1.5f + d, [T_STEEP] = .5f + 2 * d, [T_BANK] = 1 + 2 * d,
-        [T_OFFSET] = .5f + 2.5f * d, [T_PATTERN] = .8f + 2.5f * d, [T_LONG] = .4f + 2 * d,
-        [T_ROOF_LAUNCH] = .6f + .8f * d, [T_TUNNEL] = 1.6f + .6f * d, [T_MIXED] = 1.5f + 5 * d,
-    };
-    w[gen.last_template] *= .25f; /* rarely the same twice running */
-    float total = 0;
-    for (int i = 0; i < T_COUNT; ++i) total += w[i];
-    float pick = random_unit() * total;
-    int t = 0;
-    while (t < T_COUNT - 1 && pick >= w[t]) pick -= w[t++];
-    int start = pend_count;
-    switch (t) {
-    case T_STRAIGHT: t_straight(); break;
-    case T_CUBES: t_cubes(); break;
-    case T_ALTERNATE: t_alternate(); break;
-    case T_PILLARS: t_pillars(); break;
-    case T_GATEWAY: t_gateway(); break;
-    case T_BARRIER: t_barrier(random_unit() < .5f ? -1 : 1, false); break;
-    case T_MOVING: t_moving(); break;
-    case T_NARROW: t_narrow(); break;
-    case T_GAP:
-        t_gap(); /* then, later on, something red right after the landing */
-        if (d > .45f && random_unit() < .5f) t_gateway();
-        else if (d > .25f && random_unit() < .4f) t_cubes();
-        break;
-    case T_RAMP: t_ramp(); break;
-    case T_STEEP: t_steep(); if (d > .35f) t_alternate(); break;       /* a dive into alternating blocks */
-    case T_BANK: t_bank(); break;
-    case T_OFFSET: t_offset(); break;
-    case T_PATTERN: t_pattern(); break;
-    case T_LONG: t_long(); break;
-    case T_ROOF_LAUNCH: t_roof_launch(); break;
-    case T_MIXED: t_mixed(); break;
-    default: t_tunnel(14 + (int)(next_random() % 10), false); if (d > .4f) t_narrow(); break;
+    if (gen.stage == S_SPEED) {
+        new_section(); /* its rows belong to the section it starts */
+        gen.family = F_SPEED;
+        gen.gidx = 0;
+        p_speed(false, DROP[gen.last_stage][S_SPEED]);
+        gen.stage = S_EARLY;
+        gen.last_stage = S_SPEED;
+    } else {
+        if (!gen.left) { gen.family = gen.pick[gen.stage]; gen.left = FAMILY[gen.family].group; gen.gidx = 0; }
+        build_platform(gen.last_stage);
+        gen.last_stage = gen.stage;
+        ++gen.gidx;
+        if (--gen.left == 0) ++gen.stage;
     }
-    if (start < pend_count) pending[(pend_head + start) % PENDING].mark = true;
-    gen.last_template = t;
-    /* a short breather between sections early on; later the track is nonstop */
-    int calm = d < .35f ? 2 : 0;
-    for (int i = 0; i < calm; ++i) add_plain(GEN.slope_deg);
+    /* the point is for reaching the platform itself, past the gap */
+    for (int i = start; i < pend_count; ++i) {
+        Row *row = &pending[(pend_head + i) % PENDING];
+        if (row->kind == ROW_TRACK) { row->mark = true; break; }
+    }
 }
 
 static void fill_ahead(void)
@@ -943,8 +916,11 @@ static void hazard_box(const Row *row, const Hazard *h, float *x, float *base, f
 {
     float f = h->z / GEN.row_len, cx, w, y, bank;
     row_shape(row, f, &cx, &w, &y, &bank);
-    *x = cx + h->x + h->amp * sinf(ticks / 60.0f * h->rate + h->phase);
-    *base = y + (*x - cx) * tanf(bank) - fabsf(h->w / 2 * tanf(bank));
+    float t = sect_time(row), lift = 0;
+    *x = cx + h->x;
+    if (h->kind == HAZ_HOR) *x += h->amp * (2 * tri(t + h->phase, HOR_P.cycle) - 1);
+    if (h->kind == HAZ_VERT && t > h->rate) lift = h->amp * tri(t - h->rate, VERT_P.cycle);
+    *base = y + (*x - cx) * tanf(bank) - fabsf(h->w / 2 * tanf(bank)) + lift;
     *z = -(row->index * GEN.row_len + h->z);
 }
 
@@ -981,17 +957,20 @@ static void reset_track(uint32_t seed)
     pend_head = pend_count = 0;
     memset(&gen, 0, sizeof(gen));
     gen.w = GEN.width;
+    for (int i = 0; i < SECTS; ++i) sect_t0[i] = -1;
 }
 
 static void begin_run(void)
 {
-    reset_track(0x2545f491u ^ (frame * 2654435761u + 99));
-    dist = 6; speed = P.v_start * .6f; bx = 0; vx = 0; vy = 0;
-    grounded = true; in_tunnel = true;
+    run_seed = 0x2545f491u ^ (frame * 2654435761u + 99);
+    reset_track(run_seed);
+    dist = 6; speed = P.v_start; bx = 0; vx = 0; vy = 0;
+    grounded = true; in_tunnel = true; tun_region = 1;
+    boosts = boost_tid = 0; boost_pool = boost_rate = 0;
     memset(orient, 0, sizeof(orient));
     orient[0] = orient[4] = orient[8] = 1;
     memset(omega, 0, sizeof(omega));
-    score = 0;
+    score = SLANT_START_SCORE;
     ticks = 0;
     scored_row = (int)(dist / GEN.row_len);
     dead = crashed = over = new_best = paused = picking = false;
@@ -1002,6 +981,9 @@ static void begin_run(void)
     Surface s;
     by = surface_at(bx, dist, -1e9f, &s) ? s.y : 0;
     last_ground_y = by;
+    /* the ball drops in from above, under the tunnel's ceiling */
+    by = fminf(s.head, by + 1.4f);
+    grounded = false;
     cam_x = 0; cam_y = by; cam_fov = 72;
     audio_play(SFX_CONFIRM);
 }
@@ -1035,7 +1017,7 @@ static void finish_run(void)
     end_timer = 0;
     char text[32];
     snprintf(text, sizeof(text), "Score %u", score);
-    if (score > best) {
+    if (score > best && !SLANT_DEV) {
         best = score;
         new_best = true;
         save();
@@ -1113,31 +1095,65 @@ static bool touches_hazard(void)
     return false;
 }
 
-/* An arch is solid. Inside, its walls are red: touching one ends the run.
- * Rolling into the front of the band: its inner half pushes the ball in
- * under the arch, its outer half lifts it onto the curve outside. Returns
- * true if the ball hit a red wall. */
-static bool arch_walls(void)
+/* Speed tunnel number tid, rolled into for the first time: feed in its
+ * boost and lift the steady push. Once per tunnel, however long the ball
+ * stays on its chevrons. */
+static void fire_boost(unsigned tid)
+{
+    boost_tid = tid;
+    boost_pool += boost_dv(boosts);
+    boost_rate = boosts ? 6 : 1.5f;
+    ++boosts;
+    boost_timer = 70;
+    audio_play(SFX_BOOST);
+}
+
+/* The ball against the tunnel it is in, if any: its sphere against the
+ * arch's cross-section at the ball. Arriving at a mouth (or over an arch
+ * from the air) decides which side of the arch the ball is on. Red ends
+ * the run wherever the ball touches it, so this returns true. A green
+ * arch is safe: its inner wall knocks the ball back, its outside is a
+ * surface (surface_at), and a ball running into the front of the arch
+ * is moved the shortest way clear of it: into the passage, out to the
+ * margin, or up onto the curve where only a low foot stands in the way. */
+static bool tunnel_contact(void)
 {
     Row *row = row_at((int)floorf(dist / GEN.row_len));
-    Surface s;
-    if (!row || !row->tunnel || !surface_at(bx, dist, by, &s)) return false;
-    float dx = bx - s.cx;
-    if (s.tunnel && fabsf(dx) > ARCH_ROOM) {
-        bx = s.cx + copysignf(ARCH_ROOM, dx);
-        vx = 0;
-        return true;
-    }
-    if (s.roof && s.y > by + 1) {
-        if (fabsf(dx) < (ARCH_IN + ARCH_OUT) / 2) {
-            bx = s.cx + copysignf(ARCH_ROOM, dx);
-            vx = 0;
-        } else if (grounded || by > s.floor - .2f) {
-            by = s.y; /* up onto the foot of the curve */
-        } else {
-            bx = s.cx + copysignf(ARCH_OUT + .02f, dx); /* falling past the side */
+    if (!row || row->kind == ROW_GAP || !row->tunnel) { tun_region = 0; return false; }
+    float f = dist / GEN.row_len - row->index, cx, w, y, bank;
+    row_shape(row, f, &cx, &w, &y, &bank);
+    Vec3 c = ball_centre();
+    float r = P.radius, dx = c.x - cx, h = c.y - y, len = sqrtf(dx * dx + h * h), in = TUN_IN - r;
+    bool red = row->tunnel == TUN_RED;
+    if (!tun_region) {
+        if (red) {
+            if (len > in && len < RED_OUT + r) return true;
+        } else if (len > in && fabsf(dx) < GREEN_E && h - r < green_top(dx) - .1f) {
+            float side = dx < 0 ? -1 : 1;
+            /* into the passage, out to the margin, or up the foot */
+            float ix = side * fminf(fabsf(dx) * in / len, TUN_ROOM), iy = fmaxf(h * in / len, r);
+            float d_in = hypotf(ix - dx, iy - h), d_out = GREEN_E + .02f - fabsf(dx), d_up = green_top(dx) + r - h;
+            if (d_in <= d_out && d_in <= d_up) {
+                bx = cx + ix; by = y + iy - r; vx = 0;
+                tun_region = 1;
+                return false;
+            }
+            if (d_out <= d_up) { bx = cx + side * (GREEN_E + .02f); vx = 0; }
+            else by = y + green_top(dx);
+            tun_region = 2;
+            return false;
         }
+        tun_region = len < TUN_IN ? 1 : 2;
+        return false;
     }
+    if (tun_region == 1 && len > in) {
+        if (red) return true;
+        /* the green wall: back in, bouncing off a little */
+        float room = sqrtf(fmaxf(in * in - h * h, 0));
+        bx = cx + copysignf(fminf(room, TUN_ROOM), dx);
+        vx = -vx * .3f;
+    }
+    if (tun_region == 2 && red && len < RED_OUT + r - .02f) return true;
     return false;
 }
 
@@ -1147,13 +1163,20 @@ static void physics_step(float steer, float dt)
     bool floor_here = surface_at(bx, dist, by, &s);
     in_tunnel = floor_here && s.tunnel;
 
-    /* forward: a steady push, gravity along the slope, tunnel boost */
-    float accel = P.base_accel;
+    if (in_tunnel && s.arch == TUN_RED) {
+        Row *row = row_at((int)floorf(dist / GEN.row_len));
+        if (row && row->tid != boost_tid) fire_boost(row->tid);
+    }
+
+    /* forward: a steady push that grows with each speed tunnel taken,
+     * gravity along the slope, and any boost still feeding in */
+    float accel = base_accel_for(boosts);
     if (grounded && floor_here) accel += -P.gravity * s.slope / sqrtf(1 + s.slope * s.slope) * P.slope_accel; /* sin of the slope angle */
-    if (in_tunnel) accel += P.tunnel_accel;
     /* the closer to top speed, the slower it builds */
     if (accel > 0) accel *= powf(1 - clampf(speed / P.v_max, 0, 1), .7f);
-    speed = clampf(speed + accel * dt, picking ? 0 : P.v_start * .6f, P.v_max);
+    float fed = fminf(boost_pool, boost_rate * dt);
+    boost_pool -= fed;
+    speed = clampf(speed + accel * dt + fed, picking ? 0 : P.v_start * .6f, P.v_max);
 
     /* sideways: accelerate while steering, slide to a stop when not */
     /* a low hop just off the track (a bounce, a small crest) still steers */
@@ -1166,7 +1189,7 @@ static void physics_step(float steer, float dt)
 
     bx += vx * dt;
     dist += speed * dt;
-    if (arch_walls()) hit_red = true;
+    if (tunnel_contact()) hit_red = true;
     floor_here = surface_at(bx, dist, by, &s);
 
     if (grounded) {
@@ -1193,6 +1216,7 @@ static void physics_step(float steer, float dt)
         if (floor_here && by > s.head) { by = s.head; vy = fminf(vy, 0); }
         /* land on whatever is under the ball once it comes down to it */
         if (floor_here && by <= s.y && by > s.y - fmaxf(P.land_window, -vy * dt * 3)) {
+            if (s.red) hit_red = true; /* onto a red arch */
             float along = s.slope * speed, into = along - vy; /* how fast it meets the track */
             if (into > 9) audio_play(SFX_HIT);
             by = s.y;
@@ -1215,19 +1239,28 @@ static void physics_step(float steer, float dt)
     spin_ball(dt);
 }
 
+/* A section's clock starts when the ball first reaches one of its rows,
+ * by distance: over the top of a tunnel or round it counts too. */
+static void reach_section(void)
+{
+    const Row *row = row_at((int)floorf(dist / GEN.row_len));
+    if (row && sect_t0[row->sect % SECTS] < 0) sect_t0[row->sect % SECTS] = (int)ticks;
+}
+
 static void update_ball(Input input)
 {
     float steer = (input.held & PSP_CTRL_LEFT) ? -1 : (input.held & PSP_CTRL_RIGHT) ? 1
                 : fabsf(input.analog_x) > .15f ? input.analog_x : 0;
-    bool was_tunnel = in_tunnel;
-    for (int i = 0; i < 2; ++i) { /* fixed 120 Hz physics */
-        physics_step(steer, 1 / 120.0f);
+    /* fixed substeps, 120 Hz and more when fast: under 0.4 units each */
+    int steps = speed > 72 ? 4 : speed > 48 ? 3 : 2;
+    for (int i = 0; i < steps; ++i) {
+        physics_step(steer, 1.0f / (60 * steps));
         if (hit_red || touches_hazard()) { hit_red = false; crash(); return; }
     }
     if ((frame & 63) == 0) orthonormalize();
-    if (in_tunnel && !was_tunnel) { boost_timer = 70; audio_play(SFX_BOOST); }
 
-    /* a point for each new section reached */
+    reach_section();
+    /* a point for each new platform reached */
     int r = (int)floorf(dist / GEN.row_len);
     while (scored_row < r) {
         Row *row = row_at(++scored_row);
@@ -1267,6 +1300,7 @@ static void step(Input input)
         float cx, y;
         if (track_at(dist, &cx, &y)) { bx += (cx - bx) * .08f; by = y; }
         animate();
+        reach_section();
         if (input.pressed & PSP_CTRL_CROSS) begin_run();
         return;
     }
@@ -1314,16 +1348,16 @@ static void make_textures(void)
             /* city: thin lines */
             v = (x == 0 || y == 0) ? 255 : 0;
             texels[TEX_CITY][i] = RGB(v, v, v);
-            /* hazards and arch blocks: a heavy outline over a dim fill */
-            v = edge < 4 ? 255 : 70;
+            /* hazards and red bricks: a heavy outline on black */
+            v = edge < 4 ? 255 : 0;
             texels[TEX_HAZARD][i] = RGB(v, v, v);
             /* tunnel floor: a wide chevron pointing ahead (towards v = 0) */
             int arm = abs(y - (6 + abs(x - 16)));
             v = arm < 3 && y < 24 ? 255 : 0;
             texels[TEX_CHEVRON][i] = RGB(v, v, v);
-            /* ball: a line along two edges over a dim fill; patches that
+            /* ball: a thin line along two edges on black; patches that
              * shouldn't carry a line use only the lineless half */
-            v = (x < 4 || y < 4) ? 255 : 40;
+            v = (x < 7 || y < 9) ? 255 : 0;
             texels[TEX_BALL][i] = RGB(v, v, v);
         }
     for (int t = 0; t < TEX_COUNT; ++t) textures[t] = make_texture(texels[t], 32, 32);
@@ -1354,18 +1388,23 @@ static uint32_t abgr(float r, float g, float b)
 }
 static uint32_t shade(const uint8_t c[3], float k) { return abgr(c[0] * k, c[1] * k, c[2] * k); }
 
-/* a, b on the far edge (v = 0); c, d on the near edge (v = v1) */
-static void quad(int tex, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float u1, float v1, uint32_t color)
+/* a, b on the far edge (v = 0); c, d on the near edge (v = v1); u runs
+ * from u0 at a and d to u1 at b and c */
+static void quad_u(int tex, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float u0, float u1, float v1, uint32_t color)
 {
     use(tex);
     SceneVertex *o = &batch[batch_n];
-    o[0] = (SceneVertex){0, 0, color, a.x, a.y, a.z};
+    o[0] = (SceneVertex){u0, 0, color, a.x, a.y, a.z};
     o[1] = (SceneVertex){u1, 0, color, b.x, b.y, b.z};
     o[2] = (SceneVertex){u1, v1, color, c.x, c.y, c.z};
     o[3] = o[0];
     o[4] = o[2];
-    o[5] = (SceneVertex){0, v1, color, d.x, d.y, d.z};
+    o[5] = (SceneVertex){u0, v1, color, d.x, d.y, d.z};
     batch_n += 6;
+}
+static void quad(int tex, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float u1, float v1, uint32_t color)
+{
+    quad_u(tex, a, b, c, d, 0, u1, v1, color);
 }
 
 /* The palette: neon green, black and red, nothing else. */
@@ -1446,53 +1485,122 @@ static void draw_hazard(const Row *row, const Hazard *h, float fog)
     float x, base, z;
     hazard_box(row, h, &x, &base, &z);
     fog = fmaxf(fog, .7f); /* red stays readable far ahead */
-    float cell = h->kind == HAZ_BARRIER ? GEN.cube : h->w;
     draw_box(TEX_HAZARD, x - h->w / 2, x + h->w / 2, base, base + h->h, z + h->d / 2, z - h->d / 2,
-             C_HAZARD, C_HAZARD, fog, cell, h->kind == HAZ_PILLAR ? GEN.cube : h->h);
+             C_HAZARD, C_HAZARD, fog, h->w, h->h);
 }
 
-enum { ARCH_SEGS = 10 }; /* blocks around the half circle */
+/* Arch cross-sections, from the right foot over the top to the left: the
+ * inside, and a red or a green outside. Each has ARCH_SEGS panels round
+ * and the outward normal of each panel. */
+enum { ARCH_SEGS = 10 };
+typedef struct { float x[ARCH_SEGS + 1], y[ARCH_SEGS + 1], nx[ARCH_SEGS], ny[ARCH_SEGS]; } Profile;
+static Profile inner_profile, red_profile, green_profile;
 
-/* One row of an arch: its inner (red) and outer (green) curves as bands
- * of outlined blocks, and on the first row the front of the arch, a ring of blocks.
- * Whichever curve faces away from the camera goes first, so the near one
- * covers it: from under the arch that is the outside, from anywhere else
- * the inside. */
+static void make_profiles(void)
+{
+    for (int i = 0; i <= ARCH_SEGS; ++i) {
+        float c = cosf(pi * i / ARCH_SEGS), sn = sinf(pi * i / ARCH_SEGS);
+        inner_profile.x[i] = TUN_IN * c; inner_profile.y[i] = TUN_IN * sn;
+        red_profile.x[i] = RED_OUT * c; red_profile.y[i] = RED_OUT * sn;
+        green_profile.x[i] = GREEN_E * c; green_profile.y[i] = green_top(GREEN_E * c);
+    }
+    Profile *all[3] = {&inner_profile, &red_profile, &green_profile};
+    for (int k = 0; k < 3; ++k)
+        for (int i = 0; i < ARCH_SEGS; ++i) {
+            Profile *p = all[k];
+            float dx = p->x[i + 1] - p->x[i], dy = p->y[i + 1] - p->y[i], l = sqrtf(dx * dx + dy * dy);
+            p->nx[i] = dy / l; p->ny[i] = -dx / l;
+        }
+}
+
+/* One row of an arch: its inside and outside as bands of panels and, on
+ * its first row, the front of the arch between them. Whichever side faces
+ * away from the camera goes first, so the near one covers it: from inside
+ * the passage that is the outside, from anywhere else the inside. Red
+ * panels are laid like bricks, every other row shifted half a panel. */
 static void draw_arch(const Row *row, float f0, float fog)
 {
-    /* the corners and middles of the blocks around the half circle */
-    static float cs[ARCH_SEGS + 1], sn[ARCH_SEGS + 1], mc[ARCH_SEGS], ms[ARCH_SEGS];
-    static bool made;
-    if (!made) {
-        made = true;
-        for (int i = 0; i <= ARCH_SEGS; ++i) { cs[i] = cosf(pi * i / ARCH_SEGS); sn[i] = sinf(pi * i / ARCH_SEGS); }
-        for (int i = 0; i < ARCH_SEGS; ++i) { mc[i] = cosf(pi * (i + .5f) / ARCH_SEGS); ms[i] = sinf(pi * (i + .5f) / ARCH_SEGS); }
-    }
+    bool red = row->tunnel == TUN_RED;
+    const Profile *outside = red ? &red_profile : &green_profile;
     float cn, wn, yn, bn, cf_, wf, yf, bf;
     row_shape(row, f0, &cn, &wn, &yn, &bn);
     row_shape(row, 1, &cf_, &wf, &yf, &bf);
     float zn = -(row->index + f0) * GEN.row_len, zf = -(row->index + 1) * GEN.row_len, vlen = 1 - f0;
-    uint32_t c = shade(C_GREEN, fmaxf(fog, .6f)), red = shade(C_RED, fmaxf(fog, .7f));
+    uint32_t c = red ? shade(C_RED, fmaxf(fog, .7f)) : shade(C_GREEN, fmaxf(fog, .6f));
+    int tex = TEX_GRID; /* the same lines as the track, red or green */
+    float u0 = red && (row->index & 1) ? .5f : 0;
     float ex = eye.x - cn, ey = eye.y - yn;
-    bool under = ey > 0 && ex * ex + ey * ey < ARCH_IN * ARCH_IN;
+    bool under = ey > 0 && ex * ex + ey * ey < TUN_IN * TUN_IN;
     for (int pass = 0; pass < 2; ++pass) {
         bool outer = (pass == 0) == under;
-        float r = outer ? ARCH_OUT : ARCH_IN;
+        const Profile *p = outer ? outside : &inner_profile;
         for (int i = 0; i < ARCH_SEGS; ++i) {
-            /* a block turned away from the camera is inside the solid band,
+            /* a panel turned away from the camera is inside the solid band,
              * always covered: the outside faces out, the inside in. A little
-             * slack keeps blocks seen edge on. */
-            float facing = (ex - r * mc[i]) * mc[i] + (ey - r * ms[i]) * ms[i];
+             * slack keeps panels seen edge on. */
+            float mx = (p->x[i] + p->x[i + 1]) / 2, my = (p->y[i] + p->y[i + 1]) / 2;
+            float facing = (ex - mx) * p->nx[i] + (ey - my) * p->ny[i];
             if (outer ? facing < -.3f : facing > .3f) continue;
-            quad(TEX_HAZARD, v3(cf_ + r * cs[i], yf + r * sn[i], zf), v3(cf_ + r * cs[i + 1], yf + r * sn[i + 1], zf),
-                 v3(cn + r * cs[i + 1], yn + r * sn[i + 1], zn), v3(cn + r * cs[i], yn + r * sn[i], zn), 1, vlen, outer ? c : red);
+            quad_u(tex, v3(cf_ + p->x[i], yf + p->y[i], zf), v3(cf_ + p->x[i + 1], yf + p->y[i + 1], zf),
+                   v3(cn + p->x[i + 1], yn + p->y[i + 1], zn), v3(cn + p->x[i], yn + p->y[i], zn), u0, u0 + 1, vlen, c);
         }
     }
     const Row *nearer = row_at(row->index - 1);
     if (f0 == 0 && (!nearer || !nearer->tunnel) && eye.z > zn)
         for (int i = 0; i < ARCH_SEGS; ++i)
-            quad(TEX_HAZARD, v3(cn + ARCH_OUT * cs[i], yn + ARCH_OUT * sn[i], zn), v3(cn + ARCH_OUT * cs[i + 1], yn + ARCH_OUT * sn[i + 1], zn),
-                 v3(cn + ARCH_IN * cs[i + 1], yn + ARCH_IN * sn[i + 1], zn), v3(cn + ARCH_IN * cs[i], yn + ARCH_IN * sn[i], zn), 1, 1, c);
+            quad(tex, v3(cn + outside->x[i], yn + outside->y[i], zn), v3(cn + outside->x[i + 1], yn + outside->y[i + 1], zn),
+                 v3(cn + inner_profile.x[i + 1], yn + inner_profile.y[i + 1], zn), v3(cn + inner_profile.x[i], yn + inner_profile.y[i], zn), 1, 1, c);
+}
+
+/* What lies beside an arch on one side (-1 left, 1 right): a green
+ * tunnel's flat margin, or a red one's side ramp, a green-gridded wedge
+ * that climbs along the arch. */
+static void draw_tunnel_side(const Row *row, float f0, int side, float fog)
+{
+    float cn, wn, yn, bn, cf_, wf, yf, bf;
+    row_shape(row, f0, &cn, &wn, &yn, &bn);
+    row_shape(row, 1, &cf_, &wf, &yf, &bf);
+    float zn = -(row->index + f0) * GEN.row_len, zf = -(row->index + 1) * GEN.row_len, vlen = 1 - f0;
+    float thick = 1.2f, lane_n = 0, lane_f = 0, in = GREEN_E;
+    if (row->tunnel == TUN_RED) { lane_n = lerp(row->ln0, row->ln1, f0); lane_f = row->ln1; in = RED_OUT; }
+    uint32_t g = shade(C_GREEN, fog);
+    float xi_n = cn + side * in, xo_n = cn + side * wn / 2, xi_f = cf_ + side * in, xo_f = cf_ + side * wf / 2;
+    Vec3 top_in_n = v3(xi_n, yn + lane_n, zn), top_out_n = v3(xo_n, yn + lane_n, zn);
+    Vec3 top_in_f = v3(xi_f, yf + lane_f, zf), top_out_f = v3(xo_f, yf + lane_f, zf);
+    float cells = fmaxf(1, roundf((wn / 2 - in) / 1.4f));
+    quad(TEX_GRID, top_in_f, top_out_f, top_out_n, top_in_n, cells, vlen, g);
+    /* the outer face, down to the platform's underside */
+    if (side * (eye.x - xo_n) > 0)
+        quad(TEX_GRID, top_out_f, top_out_n, v3(xo_n, yn - thick, zn), v3(xo_f, yf - thick, zf), vlen, fmaxf(1, roundf((lane_n + thick) / 2)), shade(C_SIDE, fog));
+    /* a side ramp's inner face, down to the floor by the arch */
+    if (row->tunnel == TUN_RED && side * (eye.x - xi_n) < 0 && lane_f > .05f)
+        quad(TEX_GRID, top_in_n, top_in_f, v3(xi_f, yf, zf), v3(xi_n, yn, zn), vlen, fmaxf(1, roundf(lane_f / 2)), shade(C_SIDE, fog * .8f));
+}
+
+/* A tunnel row: the floor inside (with chevrons in a red one), what lies
+ * either side, and the arch. The side the camera is out beyond goes last,
+ * over the arch; the other goes first, under it. */
+static void draw_tunnel_row(const Row *row, float f0, float fog)
+{
+    float cn, wn, yn, bn, cf_, wf, yf, bf;
+    row_shape(row, f0, &cn, &wn, &yn, &bn);
+    row_shape(row, 1, &cf_, &wf, &yf, &bf);
+    float zn = -(row->index + f0) * GEN.row_len, zf = -(row->index + 1) * GEN.row_len, vlen = 1 - f0;
+    bool red = row->tunnel == TUN_RED;
+    uint32_t g = shade(C_TRACK, fog);
+    quad(TEX_GRID, v3(cf_ - TUN_IN, yf, zf), v3(cf_ + TUN_IN, yf, zf), v3(cn + TUN_IN, yn, zn), v3(cn - TUN_IN, yn, zn), 3, vlen, g);
+    if (red && (row->index & 1) == 0) {
+        /* a broad chevron on every other row, pointing to the exit */
+        float half = .75f * TUN_IN;
+        quad(TEX_CHEVRON, v3(cf_ - half, yf + .01f, zf), v3(cf_ + half, yf + .01f, zf),
+             v3(cn + half, yn + .01f, zn), v3(cn - half, yn + .01f, zn), 1, vlen, shade(C_ARROW, fog));
+    }
+    float ex = eye.x - cn, out = red ? RED_OUT : GREEN_E;
+    int near_side = fabsf(ex) > out ? (ex > 0 ? 1 : -1) : 0;
+    for (int side = -1; side <= 1; side += 2)
+        if (side != near_side) draw_tunnel_side(row, f0, side, fog);
+    draw_arch(row, f0, fog);
+    if (near_side) draw_tunnel_side(row, f0, near_side, fog);
 }
 
 /* One platform row, from fraction f0 (clipped at the camera) to its far edge. */
@@ -1508,6 +1616,7 @@ static void draw_row(const Row *row, float f0)
     Vec3 fl = v3(cf_ - wf / 2, yf - wf / 2 * tf, zf), fr = v3(cf_ + wf / 2, yf + wf / 2 * tf, zf);
     float thick = 1.2f, vlen = 1 - f0;
     const uint8_t *top = C_TRACK;
+    if (row->tunnel) { draw_tunnel_row(row, f0, fog); return; }
 
     /* sides, from whichever side the camera sees */
     if (nl.x > eye.x)
@@ -1522,18 +1631,25 @@ static void draw_row(const Row *row, float f0)
         float drop = nearer && nearer->kind != ROW_GAP ? fmaxf(thick, row->y0 - nearer->y1 + thick) : thick;
         quad(TEX_GRID, nl, nr, v3(nr.x, nr.y - drop, zn), v3(nl.x, nl.y - drop, zn), 3, drop / 2, shade(C_SIDE, fog * .8f));
     }
-    quad(TEX_GRID, fl, fr, nr, nl, 3, vlen, shade(top, fog));
-    if (row->tunnel) {
-        /* chevrons down the floor under the arch */
-        Vec3 cl_n = v3(cn - ARCH_IN, yn, zn), cr_n = v3(cn + ARCH_IN, yn, zn);
-        Vec3 cl_f = v3(cf_ - ARCH_IN, yf, zf), cr_f = v3(cf_ + ARCH_IN, yf, zf);
-        quad(TEX_CHEVRON, cl_f, cr_f, cr_n, cl_n, 1, vlen, shade(C_ARROW, fog));
-    }
+    /* three cells across, two units along: square on a standard platform.
+     * Where the row narrows or widens it is a trapezoid, and one textured
+     * quad would bend its lines at the diagonal, so each cell column is
+     * drawn on its own with its lines on its edges. */
+    uint32_t ct = shade(top, fog);
+    if (fabsf(wn - wf) < .01f && fabsf(bn - bf) < .001f) quad(TEX_GRID, fl, fr, nr, nl, 3, vlen, ct);
+    else
+        for (int k = 0; k < 3; ++k) {
+            float a = k / 3.0f, b = (k + 1) / 3.0f;
+            Vec3 fa = v3(lerp(fl.x, fr.x, a), lerp(fl.y, fr.y, a), zf), fb = v3(lerp(fl.x, fr.x, b), lerp(fl.y, fr.y, b), zf);
+            Vec3 na = v3(lerp(nl.x, nr.x, a), lerp(nl.y, nr.y, a), zn), nb = v3(lerp(nl.x, nr.x, b), lerp(nl.y, nr.y, b), zn);
+            quad(TEX_GRID, fa, fb, nb, na, 1, vlen, ct);
+        }
     for (int i = 0; i < row->hazards; ++i) draw_hazard(row, &row->haz[i], fog);
-    if (row->tunnel) draw_arch(row, f0, fog);
 }
 
-enum { LON = 12, LAT = 8 };
+/* The ball's mesh: fine enough for a round outline. Its grid is sparser:
+ * every third meridian and parallel, 8 round and 6 from pole to pole. */
+enum { LON = 24, LAT = 18, GRID_EVERY = 3 };
 
 static void draw_ball(void)
 {
@@ -1570,11 +1686,10 @@ static void draw_ball(void)
             Vec3 wb = v3(c.x + b.x * P.radius, c.y + b.y * P.radius, c.z + b.z * P.radius);
             Vec3 wd = v3(c.x + d.x * P.radius, c.y + d.y * P.radius, c.z + d.z * P.radius);
             Vec3 we = v3(c.x + e.x * P.radius, c.y + e.y * P.radius, c.z + e.z * P.radius);
-            /* each patch carries one latitude and one longitude line on its
-             * near edges, so the lines are fixed to the ball and roll with it */
-            /* four meridians and three parallels: other patches map to the
-             * texture's lineless half */
-            float u0 = j % 3 == 0 ? 0 : .5f, v0 = i % 2 == 0 && i ? 0 : .5f;
+            /* a patch on a grid line carries it along its edge, so the lines
+             * are fixed to the ball and roll with it; other patches map to
+             * the texture's lineless half */
+            float u0 = j % GRID_EVERY == 0 ? 0 : .5f, v0 = i % GRID_EVERY == 0 && i ? 0 : .5f;
             o[0] = (SceneVertex){u0, v0, color, wa.x, wa.y, wa.z};
             o[1] = (SceneVertex){1, v0, color, wb.x, wb.y, wb.z};
             o[2] = (SceneVertex){1, 1, color, we.x, we.y, we.z};
@@ -1602,7 +1717,9 @@ static void set_camera(void)
         if (surface_at(cam_x, cam_d + k, by, &s) && s.tunnel) height = fminf(height, s.head + .6f + k * .3f);
     float ahead_cx, ahead_y;
     float aim_y = cam_y - .6f;
-    if (track_at(dist + 12, &ahead_cx, &ahead_y)) aim_y = lerp(cam_y, ahead_y, .5f) - 1.6f; /* look down on the ball and the hill */
+    /* high above the ball, looking down on it and the hill, aimed so the
+     * ball sits about four fifths of the way down the screen */
+    if (track_at(dist + 12, &ahead_cx, &ahead_y)) aim_y = lerp(cam_y, ahead_y, .5f) + 1.8f;
     float want_fov = 72 + clampf((speed - P.v_start) / (P.v_max - P.v_start), 0, 1) * 12;
     cam_fov += (want_fov - cam_fov) * .05f;
     look_at(v3(cam_x, height, -cam_d), v3(cam_x * .5f + bx * .5f, aim_y, -dist - 12), cam_fov);
@@ -1613,7 +1730,7 @@ static void draw_sky(void) { rect(0, 0, WIDTH, HEIGHT, RGB(0, 0, 0)); }
 
 static void draw_world(void)
 {
-    if (!textures[0]) make_textures();
+    if (!textures[0]) { make_textures(); make_profiles(); }
     gpu_scene_begin(projection, view_matrix);
     batch_n = 0; batch_tex = -1;
     int ball_row = (int)floorf(dist / GEN.row_len);
@@ -1645,6 +1762,27 @@ static void draw_score(int y, unsigned value)
     label(WIDTH / 2 - w / 2, y, 3, C_TEXT, text);
 }
 
+/* Developer builds: the generator's state, where the ball is. */
+static void draw_dev(void)
+{
+#if SLANT_DEV
+    const Row *row = row_at((int)floorf(dist / GEN.row_len));
+    if (!row) return;
+    int f = row->fam, t0 = sect_t0[row->sect % SECTS];
+    float t = sect_time(row);
+    char lines[8][64];
+    snprintf(lines[0], 64, "score %u  seed %08x", score, (unsigned)run_seed);
+    snprintf(lines[1], 64, "section %u  started %.1fs", row->sect, t0 < 0 ? -1.0f : t0 / 60.0f);
+    snprintf(lines[2], 64, "%s %d/%d", FAMILY[f].name, row->gidx + 1, FAMILY[f].group);
+    snprintf(lines[3], 64, "speed %.1f  push %.2f", speed, base_accel_for(boosts));
+    snprintf(lines[4], 64, "next offset %+.2f", gen.last_dx);
+    snprintf(lines[5], 64, "pool %s", score >= POOL_CHANGE ? "50+" : "under 50");
+    snprintf(lines[6], 64, "vert %.1f/%.1f/%.1f  hor %.1f", fmodf(fmaxf(0, t - VERT_P.delay[0]), VERT_P.cycle),
+             fmodf(fmaxf(0, t - VERT_P.delay[1]), VERT_P.cycle), fmodf(fmaxf(0, t - VERT_P.delay[2]), VERT_P.cycle), fmodf(t, HOR_P.cycle));
+    for (int i = 0; i < 7; ++i) label(4, 4 + i * 11, 1, C_TEXT, lines[i]);
+#endif
+}
+
 static void draw_hud(void)
 {
     for (int i = 0; i < 48; ++i) {
@@ -1652,6 +1790,7 @@ static void draw_hud(void)
         if (s->life) rect((int)s->x, (int)s->y, 3, 3, s->color);
     }
     draw_score(6, score);
+    draw_dev();
     if (hint_timer > 0 && !paused)
         gameplay_guide(52, (const ControlHint[]){{BUTTON_DPAD_HORIZONTAL, "Steer"}, {BUTTON_START, "Pause"}}, 2);
     if (boost_timer > 0 && (boost_timer / 6) % 2 == 0 && hint_timer < 150)

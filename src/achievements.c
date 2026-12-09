@@ -41,11 +41,11 @@ static const AchievementInfo infos[ACH_COUNT] = {
     [ACH_BLOCKS_FIRST]   = {"First burst", "Clear a line", "Blockburst"},
     [ACH_BLOCKS_COMBO]   = {"Combo king", "Clear 3 lines with one piece", "Blockburst"},
     [ACH_BLOCKS_SCORE]   = {"High roller", "Score 5000 in Classic", "Blockburst"},
-    [ACH_RUN_FIRST]      = {"First steps", "Clear level 1", "Voidrun"},
-    [ACH_RUN_ALL]        = {"Into the void", "Clear all 20 levels", "Voidrun"},
-    [ACH_RUN_WALLS]      = {"Wall walker", "Run on every wall in one run", "Voidrun"},
-    [ACH_RUN_LONG]       = {"Long haul", "Score 2000 in Endless", "Voidrun"},
-    [ACH_RUN_CELLS]      = {"Power hungry", "Grab 50 power cells in one run", "Voidrun"},
+    [ACH_RUN_FIRST]      = {"First steps", "Clear Ignition, the first level", "Voidrun"},
+    [ACH_RUN_ALL]        = {"Into the void", "Clear the Starway Expedition", "Voidrun"},
+    [ACH_RUN_WALLS]      = {"Wall walker", "Touch every face of a tunnel in one run", "Voidrun"},
+    [ACH_RUN_LONG]       = {"Long haul", "Reach 2000 m Beyond the Rim", "Voidrun"},
+    [ACH_RUN_CELLS]      = {"Power hungry", "Collect 50 Flux Shards in one run", "Voidrun"},
 };
 
 #define SAVE_MAGIC 0x50414131u /* "PAA1" */
