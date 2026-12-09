@@ -54,6 +54,10 @@ void table_slot(Vec3 centre, float yaw, float size);
 void table_draw(void);
 /* True while a card is still on its way somewhere. */
 bool table_busy(void);
+/* Every card on the table flies back onto the deck, one after another
+ * (stop placing cards meanwhile); table_gathering() until they land. */
+void table_gather(CardPose deck_pose);
+bool table_gathering(void);
 
 /* Drawing order for something resting at `p`: nearer the camera is later. */
 float table_order(Vec3 p);

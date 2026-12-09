@@ -4,15 +4,26 @@
 #include "board.h"
 #include "cards.h"
 
-typedef enum { TITLE_SLITHER, TITLE_AGAR, TITLE_DIEP, TITLE_BOARDS, TITLE_CARDS, TITLE_GAME_COUNT } TitleGame;
-typedef enum {
-    TITLE_OPTIONS_CLOSED = -1, TITLE_DIFFICULTY, TITLE_MUSIC, TITLE_EFFECTS, TITLE_CARD_SPEED,
-    TITLE_BOARD_WARNINGS, TITLE_BOARD_THEME, TITLE_KILL_FEED, TITLE_OPTION_COUNT
-} TitleOption;
+typedef enum { TITLE_SLITHER, TITLE_AGAR, TITLE_DIEP, TITLE_BOARDS, TITLE_CARDS, TITLE_BLOCKS, TITLE_GAME_COUNT } TitleGame;
+/* Settings holds only what applies everywhere; each game's own options are on its setup screen. */
+typedef enum { TITLE_OPTIONS_CLOSED = -1, TITLE_MUSIC, TITLE_EFFECTS, TITLE_OPTION_COUNT } TitleOption;
 
-typedef enum { BOARD_SETUP_CLOSED = -1, BOARD_SETUP_MODE, BOARD_SETUP_DIFFICULTY, CARD_SETUP_LEVEL, CARD_SETUP_SCORING } BoardSetup;
+typedef enum {
+    BOARD_SETUP_CLOSED = -1, BOARD_SETUP_MODE, BOARD_SETUP_DIFFICULTY, CARD_SETUP_LEVEL, CARD_SETUP_SCORING,
+    SETUP_CARD_SPEED, SETUP_WARNINGS, SETUP_THEME, SETUP_ARENA_LEVEL, SETUP_KILL_FEED
+} BoardSetup;
+
+enum { SETUP_MAX_ROWS = 6 };
+/* The rows of a game's setup screen, in order. game is the arena game,
+ * TITLE_BOARDS or TITLE_CARDS; bots is the card game's bot count. */
+unsigned launcher_setup_rows(TitleGame game, CardTitle card, bool two_players, unsigned bots,
+                             BoardSetup rows[SETUP_MAX_ROWS]);
 
 typedef enum { QUIT_CLOSED, QUIT_FOCUS_CLOSE, QUIT_FOCUS_BACK } QuitPrompt;
+
+/* The corner buttons: focus -1 none, 0 settings, 1 trophies; trophies is
+ * the trophy case cursor, or -1 while it is closed. */
+void launcher_set_header(int focus, int trophies);
 
 void launcher_draw(TitleGame game, BoardTitle board, CardTitle card, unsigned setup_value,
                    Difficulty difficulty, TitleOption option, QuitPrompt quit, BoardSetup setup, bool two_players, unsigned card_level, bool low_score);

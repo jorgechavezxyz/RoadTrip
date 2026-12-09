@@ -1,6 +1,9 @@
+#include "celebrate.h"
+#include "achievements.h"
 #include "arcade.h"
 #include "audio.h"
 #include "launcher.h"
+#include "blocks.h"
 #include "board_bot.h"
 #include <math.h>
 #include <stddef.h>
@@ -10,12 +13,13 @@
 #include <pspkernel.h>
 #include <psppower.h>
 
-PSP_MODULE_INFO("Pocket Arcade", PSP_MODULE_USER, 1, 0);
+PSP_MODULE_INFO("Roadtrip", PSP_MODULE_USER, 1, 0);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER);
 
 static const Game *const games[TITLE_GAME_COUNT] = {
     [TITLE_SLITHER] = &coil_game, [TITLE_AGAR] = &mote_game,
-    [TITLE_DIEP] = &tank_game, [TITLE_BOARDS] = &board_game, [TITLE_CARDS] = &card_game
+    [TITLE_DIEP] = &tank_game, [TITLE_BOARDS] = &board_game, [TITLE_CARDS] = &card_game,
+    [TITLE_BLOCKS] = &blocks_game
 };
 static const unsigned dpad = PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_LEFT | PSP_CTRL_RIGHT;
 
@@ -264,23 +268,10 @@ static void perf_hud(const Game *current, uint32_t step_us, uint32_t draw_us)
 }
 #endif
 
-static void adjust_title_option(TitleOption option, Difficulty *difficulty, int change)
+static void adjust_title_option(TitleOption option)
 {
-    if (option == TITLE_DIFFICULTY) {
-        *difficulty = (*difficulty + DIFFICULTY_COUNT + change) % DIFFICULTY_COUNT;
-    } else if (option == TITLE_MUSIC) {
-        audio_toggle_music();
-    } else if (option == TITLE_EFFECTS) {
-        audio_toggle_effects();
-    } else if (option == TITLE_CARD_SPEED) {
-        arcade_options.fast_cards = !arcade_options.fast_cards;
-    } else if (option == TITLE_BOARD_WARNINGS) {
-        arcade_options.board_warnings = !arcade_options.board_warnings;
-    } else if (option == TITLE_BOARD_THEME) {
-        arcade_options.board_theme = (arcade_options.board_theme + THEME_COUNT + change) % THEME_COUNT;
-    } else {
-        arcade_options.kill_feed = !arcade_options.kill_feed;
-    }
+    if (option == TITLE_MUSIC) audio_toggle_music();
+    else audio_toggle_effects();
 }
 
 enum { FADE_FRAMES = 11 };
@@ -351,17 +342,16 @@ static unsigned minimum_card_bots(CardTitle card, bool two_players)
     return !two_players && card != CARD_SOLITAIRE && card != CARD_21;
 }
 
-static BoardSetup move_setup_focus(BoardSetup setup, int step, unsigned tab, CardTitle card,
+static BoardSetup move_setup_focus(BoardSetup setup, int step, unsigned tab, TitleGame arena, CardTitle card,
                                    bool two_players, unsigned bots)
 {
-    if (tab == 2 && card == CARD_COLOR) {
-        int next = (int)setup + step;
-        if (!bots && next == CARD_SETUP_LEVEL) next += step;
-        if (next >= BOARD_SETUP_MODE && next <= CARD_SETUP_SCORING) return next;
-        return setup;
-    }
-    bool second_row = tab == 2 ? card != CARD_SOLITAIRE : !two_players;
-    return step > 0 && second_row ? BOARD_SETUP_DIFFICULTY : BOARD_SETUP_MODE;
+    BoardSetup rows[SETUP_MAX_ROWS];
+    TitleGame game = tab == 2 ? TITLE_CARDS : tab == 1 ? TITLE_BOARDS : arena;
+    unsigned count = launcher_setup_rows(game, card, two_players, bots, rows), at = 0;
+    while (at < count && rows[at] != setup) ++at;
+    if (at == count) return rows[0];
+    int next = (int)at + step;
+    return next >= 0 && next < (int)count ? rows[next] : setup;
 }
 
 static MenuAction move_menu_focus(MenuAction focus, unsigned direction, bool stats, bool restart)
@@ -392,7 +382,10 @@ int main(void)
     unsigned board_levels[BOARD_TITLE_COUNT] = {5, 5, 5, 5, 5, 5};
     CardTitle card = CARD_SOLITAIRE;
     unsigned card_bots[CARD_TITLE_COUNT] = {0, 0, 2, 2, 2, 2};
-    unsigned tab = 0;
+    unsigned tab = 0, trophy_cursor = 0;
+    int header_focus = -1;     /* -1 the games, 0 the settings cog, 1 the trophy button */
+    bool trophies_open = false;
+    achievements_load();
     QuitPrompt quit = QUIT_CLOSED;
     bool two_players = false, card_two_players = false;
     TitleOption options = TITLE_OPTIONS_CLOSED;
@@ -411,7 +404,7 @@ int main(void)
         if (!settings.effects == audio_effects_enabled()) audio_toggle_effects();
         if (settings.difficulty < DIFFICULTY_COUNT) difficulty = settings.difficulty;
         if (settings.tab <= 2) tab = settings.tab;
-        if (settings.arena <= TITLE_DIEP) arena = settings.arena;
+        if (settings.arena <= TITLE_DIEP || settings.arena == TITLE_BLOCKS) arena = settings.arena;
         if (settings.board < BOARD_TITLE_COUNT) board = settings.board;
         if (settings.card < CARD_TITLE_COUNT) card = settings.card;
         two_players = settings.two_players;
@@ -476,6 +469,7 @@ int main(void)
         if (returned_to_launcher) {
             audio_music(MUSIC_MENU);
             audio_cancel_pending();
+            celebrate_stop();
             audio_play(SFX_CANCEL);
             current = NULL;
             stick_held = fabsf(input.analog_x) >= 0.32f || fabsf(input.analog_y) >= 0.32f;
@@ -484,7 +478,18 @@ int main(void)
         } else if (!current) {
             unsigned direction = launcher_direction(input, &stick_held, &dpad_latched);
             const Game *launch = NULL;
-            if (quit != QUIT_CLOSED) {
+            if (trophies_open) {
+                int next = (int)trophy_cursor;
+                if (direction == PSP_CTRL_LEFT && next % 2) --next;
+                else if (direction == PSP_CTRL_RIGHT && !(next % 2) && next + 1 < ACH_COUNT) ++next;
+                else if (direction == PSP_CTRL_UP && next >= 2) next -= 2;
+                else if (direction == PSP_CTRL_DOWN && next + 2 < ACH_COUNT) next += 2;
+                if ((unsigned)next != trophy_cursor) { trophy_cursor = (unsigned)next; audio_play(SFX_MENU); }
+                if (input.pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_SQUARE)) {
+                    trophies_open = false;
+                    audio_play(SFX_CANCEL);
+                }
+            } else if (quit != QUIT_CLOSED) {
                 if (direction == PSP_CTRL_LEFT || direction == PSP_CTRL_RIGHT) {
                     QuitPrompt next = direction == PSP_CTRL_LEFT ? QUIT_FOCUS_CLOSE : QUIT_FOCUS_BACK;
                     if (quit != next) audio_play(SFX_MENU);
@@ -506,7 +511,10 @@ int main(void)
                     audio_play(SFX_CANCEL);
                 } else if (input.pressed & PSP_CTRL_CROSS) {
                     setup = BOARD_SETUP_CLOSED;
-                    if (tab == 2) {
+                    if (tab == 0) {
+                        launch = games[arena];
+                        achievement_game_played((unsigned)arena);
+                    } else if (tab == 2) {
                         card_two_players = setup_two_players;
                         card_bots[card] = setup_level;
                         if (card == CARD_COLOR) {
@@ -515,20 +523,38 @@ int main(void)
                         }
                         card_select_game(card, card_two_players ? 2 : 1, setup_level,
                                          setup_color_level, setup_low_score);
+                        achievement_game_played(ACH_CARD_SLOT + card);
                         launch = &card_game;
                     } else {
                         two_players = setup_two_players;
                         board_levels[board] = setup_level;
                         board_select_game(board, setup_level, two_players);
+                        achievement_game_played(ACH_BOARD_SLOT + board);
                         launch = &board_game;
                     }
                 } else if (direction == PSP_CTRL_UP || direction == PSP_CTRL_DOWN) {
                     int step = direction == PSP_CTRL_DOWN ? 1 : -1;
-                    BoardSetup next = move_setup_focus(setup,step,tab,card,setup_two_players,setup_level);
+                    BoardSetup next = move_setup_focus(setup, step, tab, arena, card, setup_two_players, setup_level);
                     if (setup != next) audio_play(SFX_MENU);
                     setup = next;
                 } else if (direction == PSP_CTRL_LEFT || direction == PSP_CTRL_RIGHT) {
-                    if (setup == BOARD_SETUP_MODE) {
+                    int change = direction == PSP_CTRL_LEFT ? -1 : 1;
+                    if (setup == SETUP_ARENA_LEVEL) {
+                        difficulty = (Difficulty)((difficulty + DIFFICULTY_COUNT + change) % DIFFICULTY_COUNT);
+                        audio_play(SFX_MENU);
+                    } else if (setup == SETUP_KILL_FEED) {
+                        arcade_options.kill_feed = !arcade_options.kill_feed;
+                        audio_play(SFX_MENU);
+                    } else if (setup == SETUP_WARNINGS) {
+                        arcade_options.board_warnings = !arcade_options.board_warnings;
+                        audio_play(SFX_MENU);
+                    } else if (setup == SETUP_THEME) {
+                        arcade_options.board_theme = (arcade_options.board_theme + THEME_COUNT + change) % THEME_COUNT;
+                        audio_play(SFX_MENU);
+                    } else if (setup == SETUP_CARD_SPEED) {
+                        arcade_options.fast_cards = !arcade_options.fast_cards;
+                        audio_play(SFX_MENU);
+                    } else if (setup == BOARD_SETUP_MODE) {
                         bool next = direction == PSP_CTRL_RIGHT;
                         if (setup_two_players != next) audio_play(SFX_MENU);
                         setup_two_players = next;
@@ -560,7 +586,7 @@ int main(void)
                 audio_play(SFX_MENU);
             } else if (input.pressed & PSP_CTRL_TRIANGLE) {
                 if (options != TITLE_OPTIONS_CLOSED) SAVE_SETTINGS();
-                options = options == TITLE_OPTIONS_CLOSED ? TITLE_DIFFICULTY : TITLE_OPTIONS_CLOSED;
+                options = options == TITLE_OPTIONS_CLOSED ? TITLE_MUSIC : TITLE_OPTIONS_CLOSED;
                 audio_play(SFX_MENU);
             } else if (options != TITLE_OPTIONS_CLOSED) {
                 if (input.pressed & PSP_CTRL_CIRCLE) {
@@ -573,8 +599,7 @@ int main(void)
                     audio_play(SFX_MENU);
                 } else if ((direction & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)) ||
                            (input.pressed & PSP_CTRL_CROSS)) {
-                    adjust_title_option(options, &difficulty,
-                                        direction & PSP_CTRL_LEFT ? -1 : 1);
+                    adjust_title_option(options);
                     audio_play(SFX_MENU);
                 }
             } else {
@@ -584,16 +609,40 @@ int main(void)
                 CardTitle previous_card = card;
                 if (input.pressed & PSP_CTRL_LTRIGGER) { if (tab) --tab; }
                 else if (input.pressed & PSP_CTRL_RTRIGGER) { if (tab < 2) ++tab; }
+                else if (header_focus >= 0) {
+                    /* the corner buttons: left and right between them, down back to the games */
+                    if (direction == PSP_CTRL_LEFT && header_focus == 1) { header_focus = 0; audio_play(SFX_MENU); }
+                    else if (direction == PSP_CTRL_RIGHT && header_focus == 0) { header_focus = 1; audio_play(SFX_MENU); }
+                    else if (direction == PSP_CTRL_DOWN) { header_focus = -1; audio_play(SFX_MENU); }
+                }
+                else if (direction == PSP_CTRL_UP && (tab == 0 ? arena != TITLE_BLOCKS : tab == 1 ? board < 3 : card < 3)) {
+                    header_focus = 0;
+                    audio_play(SFX_MENU);
+                }
                 else if (tab == 2) card = move_card_focus(card, direction);
                 else if (tab == 1) board = move_board_focus(board, direction);
-                else if (direction == PSP_CTRL_LEFT || direction == PSP_CTRL_RIGHT) {
-                    int offset = direction == PSP_CTRL_LEFT ? -1 : 1;
-                    int next = (int)arena + offset;
-                    if (next >= TITLE_SLITHER && next <= TITLE_DIEP) arena = (TitleGame)next;
+                else {
+                    /* web games: Slither, Agar, Diep on top, Blockburst below Slither */
+                    if (arena == TITLE_BLOCKS) {
+                        if (direction == PSP_CTRL_UP) arena = TITLE_SLITHER;
+                    } else if (direction == PSP_CTRL_DOWN) {
+                        arena = TITLE_BLOCKS;
+                    } else if (direction == PSP_CTRL_LEFT || direction == PSP_CTRL_RIGHT) {
+                        int next = (int)arena + (direction == PSP_CTRL_LEFT ? -1 : 1);
+                        if (next >= TITLE_SLITHER && next <= TITLE_DIEP) arena = (TitleGame)next;
+                    }
                 }
                 if (tab != previous_tab || arena != previous_arena || board != previous_board || card != previous_card)
                     audio_play(SFX_MENU);
-                if (input.pressed & PSP_CTRL_CROSS) {
+                if ((input.pressed & PSP_CTRL_CROSS) && header_focus >= 0) {
+                    if (header_focus == 0) options = TITLE_MUSIC;
+                    else { trophies_open = true; trophy_cursor = 0; }
+                    audio_play(SFX_MENU);
+                } else if (input.pressed & PSP_CTRL_SQUARE) {
+                    trophies_open = true;
+                    trophy_cursor = 0;
+                    audio_play(SFX_MENU);
+                } else if (input.pressed & PSP_CTRL_CROSS) {
                     if (tab) {
                         setup = BOARD_SETUP_MODE;
                         setup_two_players = tab == 2 ? card_two_players : two_players;
@@ -604,8 +653,11 @@ int main(void)
                             setup_level = setup_two_players ? 2 : 3;
                         if (tab == 2 && setup_level < minimum_card_bots(card, setup_two_players)) ++setup_level;
                         audio_play(SFX_MENU);
+                    } else if (arena == TITLE_BLOCKS) {
+                        launch = games[arena]; /* Blockburst has its own setup screen */
                     } else {
-                        launch = games[arena];
+                        setup = SETUP_ARENA_LEVEL;
+                        audio_play(SFX_MENU);
                     }
                 }
             }
@@ -613,6 +665,7 @@ int main(void)
                 SAVE_SETTINGS();
                 audio_play(SFX_CONFIRM);
                 current = launch;
+                celebrate_stop();
                 current->start(sceKernelGetSystemTimeLow(), difficulty);
                 launched = true;
             }
@@ -633,15 +686,20 @@ int main(void)
         {
             static unsigned last_screen = ~0u;
             unsigned screen = current ? (unsigned)(uintptr_t)current
-                                      : 1u + (setup != BOARD_SETUP_CLOSED ? 2u : 0u) + (options != TITLE_OPTIONS_CLOSED ? 4u : 0u);
+                                      : 1u + (setup != BOARD_SETUP_CLOSED ? 2u : 0u) + (options != TITLE_OPTIONS_CLOSED ? 4u : 0u) +
+                                        (trophies_open ? 8u : 0u);
             if (screen != last_screen) {
                 if (last_screen != ~0u) screen_fade = FADE_FRAMES;
                 last_screen = screen;
             }
         }
         if (current) current->draw(menu_focus);
-        else launcher_draw(tab == 2 ? TITLE_CARDS : tab == 1 ? TITLE_BOARDS : arena, board, card, setup_level,
+        else {
+            launcher_set_header(options == TITLE_OPTIONS_CLOSED && !trophies_open ? header_focus : -1,
+                                trophies_open ? (int)trophy_cursor : -1);
+            launcher_draw(tab == 2 ? TITLE_CARDS : tab == 1 ? TITLE_BOARDS : arena, board, card, setup_level,
                            difficulty, options, quit, setup, setup_two_players, setup_color_level, setup_low_score);
+        }
         if (screen_fade) {
             /* black, then 7/8, 3/4 and 1/2 dark over the new screen */
             unsigned layers = screen_fade > FADE_FRAMES - 2 ? 4 : (screen_fade + 2) / 3;
@@ -649,6 +707,8 @@ int main(void)
             else for (unsigned i = 0; i < layers; ++i) half_tint_rect(0, 0, WIDTH, HEIGHT, RGB(0, 0, 0));
             --screen_fade;
         }
+        if (current) celebrate_draw();
+        achievements_draw_banner();
 #ifdef PERF_HUD
         uint32_t t2 = sceKernelGetSystemTimeLow();
         perf_hud(current, t1 - t0, t2 - t1);

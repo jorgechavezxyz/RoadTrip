@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the Pocket Arcade timing EBOOT in its own build directory.
+# Build the Roadtrip timing EBOOT in its own build directory.
 set -euo pipefail
 export PSPDEV="${PSPDEV:-$HOME/pspdev}"
 export PATH="$PSPDEV/bin:$PATH"

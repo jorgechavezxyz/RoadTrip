@@ -1,3 +1,4 @@
+#include "achievements.h"
 #include "arcade.h"
 #include "audio.h"
 #include "arena_grid.h"
@@ -878,6 +879,8 @@ static void tank_feed(unsigned by, unsigned id)
     if (!id) return;
     if (!by) {
         ++run_kills;
+        achievement_unlock(ACH_DIEP_FIRST);
+        if (run_kills >= 5) achievement_unlock(ACH_DIEP_FIVE);
         feed_push(RGB(255, 214, 110), "You destroyed %s", rivals[id].name);
     } else if (tanks[id].score >= 4000) {
         feed_push(UI_MUTED, "%s destroyed %s", rivals[by].name, rivals[id].name);
@@ -1448,6 +1451,8 @@ static void step(Input input)
         for (unsigned i = 1; i < PILOTS; ++i) rank += tanks[i].hp && tanks[i].score > player->score;
         if (rank < run_best_rank) run_best_rank = rank;
         if (player->score > run_peak) run_peak = player->score;
+        if (rank == 1 && frames - run_born > 60) achievement_unlock(ACH_DIEP_TOP);
+        if (player->score >= MAX_LEVEL_SCORE) achievement_unlock(ACH_DIEP_MAX);
     }
     Point focus = player->pos;
     if (player->build == T_PREDATOR && (input.held & PSP_CTRL_CIRCLE))

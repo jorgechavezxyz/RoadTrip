@@ -171,6 +171,8 @@ void ui_tabs(int y, int tab_width, const char *const *names, unsigned count, uns
 void ui_card(int x, int y, int width, int height, bool focused);
 void ui_panel(int x, int y, int width, int height);
 void ui_action(int x, int y, int width, int height, const char *text, Button button, bool focused);
+/* Overrides "Respawn" on the next run-ended menu; NULL keeps it. */
+extern const char *ui_menu_primary;
 void ui_game_menu(const char *game, const char *title, const char *detail, bool paused, bool stats,
                   MenuAction focus);
 

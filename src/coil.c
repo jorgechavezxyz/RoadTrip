@@ -1,3 +1,4 @@
+#include "achievements.h"
 #include "arcade.h"
 #include "audio.h"
 #include "arena_grid.h"
@@ -1036,6 +1037,8 @@ static void simulate(void)
         if (hit[i]) {
             if (i && crash_killer[i] == 0 && snakes[0].alive) {
                 ++run_kills;
+                achievement_unlock(ACH_SLITHER_FIRST);
+                if (run_kills >= 5) achievement_unlock(ACH_SLITHER_FIVE);
                 feed_push(RGB(255, 214, 110), "You took out %s", rivals[i].name);
             } else if (i && crash_killer[i] > 0 && snake->mass >= 150) {
                 /* bot on bot: only the big ones, so the feed stays quiet */
@@ -1051,6 +1054,8 @@ static void simulate(void)
         for (int i = 1; i < SNAKES; ++i) rank += snakes[i].alive && snakes[i].mass > snakes[0].mass;
         if (rank < run_best_rank) run_best_rank = rank;
         if (snakes[0].mass > run_peak) run_peak = snakes[0].mass;
+        if (rank == 1 && ticks - run_start > 60) achievement_unlock(ACH_SLITHER_TOP);
+        if (snakes[0].mass >= 300) achievement_unlock(ACH_SLITHER_LONG);
     }
     PERF_SPLIT(6);
     for (int i = 0; i < SNAKES; ++i)

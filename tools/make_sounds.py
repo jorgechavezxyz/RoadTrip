@@ -339,6 +339,23 @@ def your_turn():
     return add(note(880, .22, (1, .2), .09), note(1175, .3, (1, .2), .12), at=[0, .09])
 
 
+def trophy():
+    # an achievement: a rising sparkle of bells over a warm chord
+    chord = add(*[scale(note(f, .9, (1, .3, .1), .35), .5) for f in (523, 659, 784)])
+    bells = add(*[note(f, .45, (1, .5, .2), .14) for f in (1047, 1319, 1568, 2093)], at=[0, .07, .14, .21])
+    return add(chord, bells, at=[0, .02])
+
+
+def confetti():
+    # a party popper: a pop, a paper hiss, and a scatter of tiny ticks
+    pop = add(tone(.08, 220, 90, harmonics=(1, .4), decay=.025, attack=.001),
+              scale(envelope(highpass(noise(int(.03 * RATE), 97), 900), .0005, .008), .8))
+    hiss = scale(envelope(highpass(noise(int(.5 * RATE), 98), 4000), .01, .18), .3)
+    rng = random.Random(99)
+    ticks = [scale(strike([(rng.uniform(3000, 6500), 25, 1.0)], .05, .001, 120 + k), .25) for k in range(10)]
+    return add(pop, hiss, *ticks, at=[0, .02] + [.05 + rng.uniform(0, .45) for _ in ticks])
+
+
 def denied():
     # a dull wooden knock
     return strike([(180, 8, 1.0), (420, 10, .4)], .12, .002, 95)
@@ -359,7 +376,8 @@ SOUNDS = {
     "hit": (hit(), 2000), "shatter": (shatter(), 2100),
     "card_flip": (card_flip(), 1500), "foundation": (foundation(), 1900), "book": (book(), 1700),
     "bust": (bust(), 1800), "action": (action(), 1600), "your_turn": (your_turn(), 1200),
-    "knock": (denied(), 1600),
+    "knock": (denied(), 1600), "trophy": (trophy(), 1900),
+    "confetti": (confetti(), 2000),
 }
 
 os.makedirs(OUT, exist_ok=True)

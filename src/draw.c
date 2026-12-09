@@ -972,6 +972,8 @@ void ui_action(int x, int y, int width, int height, const char *text, Button but
 
 /* Drawn over the frozen game: the scene stays visible, darkened, behind a
  * centred panel. `detail` is an optional line such as the run's score. */
+const char *ui_menu_primary;
+
 void ui_game_menu(const char *game, const char *title, const char *detail, bool paused, bool stats,
                   MenuAction focus)
 {
@@ -1006,7 +1008,7 @@ void ui_game_menu(const char *game, const char *title, const char *detail, bool 
     rect(x + 10, y + header - 7, width - 20, 1, UI_BORDER);
     int row = y + header;
     /* After a run ends: respawn into the same arena, or start a fresh one. */
-    ui_action(x, row, width, row_h, paused ? "Resume" : "Respawn",
+    ui_action(x, row, width, row_h, paused ? "Resume" : ui_menu_primary ? ui_menu_primary : "Respawn",
               paused ? BUTTON_START : BUTTON_CONFIRM, focus == MENU_PRIMARY);
     row += row_h + row_gap;
     if (stats) {

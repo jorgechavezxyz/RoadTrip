@@ -1,3 +1,5 @@
+#include "celebrate.h"
+#include "achievements.h"
 #include "cards.h"
 #include "audio.h"
 #include <pspctrl.h>
@@ -76,6 +78,9 @@ static void reset_table(void);
 /* L: look down on the whole table, every card laid flat, then L again to
  * return to the seat. Play carries on meanwhile; only the viewer waits. */
 static bool look_around;
+/* Replay: the cards are flying back into the deck before the next deal. */
+static bool gathering;
+static CardPose stock_pose(void);
 
 static void new_round(bool next)
 {
@@ -101,6 +106,8 @@ static void new_round(bool next)
     notice = "";
     for (unsigned i = 0; i < 13; ++i) book_owner[i] = -1;
     for (unsigned i = 0; i < CARD_SEATS; ++i) books_seen[i] = 0;
+    gathering = false;
+    celebrate_stop();
     reset_table();
     audio_music(title == CARD_SOLITAIRE ? MUSIC_SOLITAIRE : title == CARD_FISH ? MUSIC_FISH :
                 title == CARD_COLOR ? MUSIC_PARTY : title == CARD_CHEAT ? MUSIC_SNEAK : MUSIC_CASINO);
@@ -144,7 +151,17 @@ static void turn_changed(unsigned before)
                 for (unsigned i = 0; i < match.seats; ++i)
                     if (color_scores[i] == boundary) match_winners |= 1u << i;
         }
-        audio_play(match.winners & ((1u << match.humans) - 1) ? SFX_BOARD_WIN : SFX_BOARD_LOSS);
+        bool human_won = match.winners & ((1u << match.humans) - 1);
+        if (human_won && match.seats > match.humans) achievement_card_won(title);
+        if (human_won) {
+            char head[24];
+            if (match.humans == 2 && __builtin_popcount(match.winners & 3) == 1)
+                snprintf(head, sizeof(head), "Player %u wins!", match.winners & 1 ? 1u : 2u);
+            else
+                snprintf(head, sizeof(head), "You win!");
+            celebrate_start(head, title == CARD_COLOR && !match_winners ? "Round won" : titles[title], 10);
+        }
+        audio_play(human_won ? SFX_BOARD_WIN : SFX_BOARD_LOSS);
         return;
     }
     if (before == match.turn) {
@@ -241,6 +258,8 @@ static void sol_step(Input input, unsigned direction)
         if (solitaire_won(sol)) {
             match.finished = true;
             match.winners = (1u << match.humans) - 1;
+            achievement_card_won(CARD_SOLITAIRE);
+            celebrate_start("You win!", "Every card is home", 30);
             audio_play(SFX_CASCADE);
         } else if (match.humans == 2) {
             unsigned before = match.turn;
@@ -265,8 +284,18 @@ static void finish_animation(void)
 
 static void step(Input input)
 {
+    if (gathering) {
+        if (!table_gathering()) new_round(true);
+        return;
+    }
     if (match.finished && !resolve_turn) {
-        if (input.pressed & PSP_CTRL_CROSS) new_round(true);
+        if (input.pressed & PSP_CTRL_CROSS) {
+            /* sweep every card back onto the deck, then deal again */
+            celebrate_dismiss();
+            gathering = true;
+            table_gather(stock_pose());
+            audio_play(SFX_CARD_SHUFFLE);
+        }
         return;
     }
     if (input.pressed & PSP_CTRL_START) { paused = !paused; return; }
@@ -352,6 +381,11 @@ static void step(Input input)
 
     unsigned before = match.turn;
     CardPile *hand = &match.hands[before];
+    /* hands worth an achievement, looked at whenever a player is to move */
+    if (before < match.humans && !match.finished) {
+        if (title == CARD_21 && hand->count == 2 && card_21_total(hand) == 21) achievement_unlock(ACH_BLACKJACK);
+        if (title == CARD_POKER && hand->count == 5 && (card_poker_value(hand) >> 20) >= 5) achievement_unlock(ACH_POKER_FLUSH);
+    }
     unsigned old_cards = hand->count, old_deck = match.deck.count, exchange = 0;
     unsigned old_discard = match.discard.count, old_books = 0;
     for (unsigned i = 0; i < match.seats; ++i) old_books += match.books[i];
@@ -838,7 +872,7 @@ static void spot_label(Vec3 spot, int dy, Color color, const char *text)
 
 static void draw_table(void)
 {
-    place_cards();
+    if (!gathering) place_cards();
     gpu_begin();
     table_draw();
     half_tint_rect(0, 0, WIDTH, 22, RGB(10, 8, 6));
@@ -1112,6 +1146,7 @@ static void draw_view(MenuAction focus)
         return;
     }
     if (reveal_challenge) { draw_challenge(); return; }
+    if (gathering) { draw_table(); return; }
     if (match.finished && !resolve_turn) { draw_results(focus); return; }
     PERF_PLAY_DRAW();
     draw_table();

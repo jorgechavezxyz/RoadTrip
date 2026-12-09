@@ -321,6 +321,38 @@ void table_slot(Vec3 centre, float yaw, float size)
     if (slot_count < sizeof(slots) / sizeof(slots[0])) slots[slot_count++] = (Slot){centre, yaw, size};
 }
 
+void table_gather(CardPose deck_pose)
+{
+    if (deck_pose.size <= 0) deck_pose.size = 1;
+    unsigned saved_gap = deal_gap;
+    /* the whole table sweeps in within about a second and a half */
+    deal_gap = placed_count > 60 ? 1 : 2;
+    float order = table_order(deck_pose.pos);
+    unsigned count = placed_count, cards[TABLE_MAX_CARDS];
+    memcpy(cards, placed_list, count * sizeof(cards[0]));
+    for (unsigned k = 0; k < count; ++k) {
+        /* last placed (nearest the top) first, stacking up on the deck */
+        unsigned card = cards[count - 1 - k];
+        Actor *a = &actors[card];
+        CardPose pose = deck_pose;
+        pose.pos.y += .006f * k;
+        pose.yaw += ((card * 2654435761u >> 24) / 255.f - .5f) * .12f; /* a slightly squared-up pile */
+        a->fresh = true;
+        a->to.pos.x += 1; /* force a new flight even if it already sits there */
+        table_place(card, pose, order + .001f * k, 0, k);
+    }
+    deal_gap = saved_gap;
+}
+
+bool table_gathering(void)
+{
+    for (unsigned i = 0; i < placed_count; ++i) {
+        const Actor *a = &actors[placed_list[i]];
+        if (a->t < a->delay + a->duration) return true;
+    }
+    return false;
+}
+
 bool table_busy(void)
 {
     if (layout_pending) return true;

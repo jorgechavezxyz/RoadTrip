@@ -1,10 +1,10 @@
-# Pocket Arcade
+# Roadtrip
 
-Pocket Arcade is a PSP homebrew collection with 15 offline arena, board, and card games. Use L and R to switch tabs, the D-pad to choose a game, and Cross to launch it. Triangle opens the title options, including the shared arena difficulty and audio toggles. Board and card games open their own setup after you select them.
+Roadtrip is a PSP homebrew collection with 16 offline web, board, and card games. Use L and R to switch tabs, the D-pad to choose a game, and Cross to open its setup screen, where you pick that game's options before playing. The cog in the top corner (or Triangle) opens Settings for music and sound effects, and the trophy button (or Square) shows the 32 achievements.
 
 ## Play
 
-Download `PocketArcade-PSP.zip` from [Releases](https://github.com/jorgechavezxyz/pocket-arcade/releases). In PPSSPP, open `PSP/GAME/PocketArcade/EBOOT.PBP` after extracting the ZIP. On a PSP set up to run homebrew, extract the ZIP to the root of the game storage, then launch Pocket Arcade from the Game menu.
+Download `PocketArcade-PSP.zip` from [Releases](https://github.com/jorgechavezxyz/pocket-arcade/releases). In PPSSPP, open `PSP/GAME/PocketArcade/EBOOT.PBP` after extracting the ZIP. On a PSP set up to run homebrew, extract the ZIP to the root of the game storage, then launch Roadtrip from the Game menu.
 
 | PSP input | Action |
 | --- | --- |
@@ -59,7 +59,7 @@ The build produces `build/EBOOT.PBP`. Put it in `PSP/GAME/PocketArcade/`.
 
 To profile, add `-DPERF_HUD=ON` when configuring. A strip along the bottom of the screen then shows the average and worst time, in microseconds, spent on game logic, drawing, and finishing each frame on the GPU over the last 30 frames. In slither the GPU draws the arena, so DRAW is the CPU recording sprites and GPU is the wait for the GPU to draw them. A frame at 60fps has 16,667 microseconds to spare.
 
-For a log on PSP hardware, build with `tools/timing_build.sh` and run **Pocket Arcade timing**. Play any of the three games, then use **Return to Title** to save `perf.txt`. Each gameplay sample identifies the game and reports missed vblanks. Slither also records its drawing and game logic splits and marks stress and spark burst samples. If the buffer fills, the HUD shows **LOG FULL** and the saved log reports how many frames were dropped.
+For a log on PSP hardware, build with `tools/timing_build.sh` and run **Roadtrip timing**. Play any of the three games, then use **Return to Title** to save `perf.txt`. Each gameplay sample identifies the game and reports missed vblanks. Slither also records its drawing and game logic splits and marks stress and spark burst samples. If the buffer fills, the HUD shows **LOG FULL** and the saved log reports how many frames were dropped.
 
 Each game supplies a `Game` descriptor with its name, description, and callbacks for starting, updating, drawing, and checking whether its pause menu is open. Register the descriptor in `src/main.c` and list the source in `CMakeLists.txt` to add a game to the launcher.
 
@@ -73,4 +73,4 @@ To regenerate the tables with Pillow installed, run `python tools/make_ui_fonts.
 
 The title screen uses [Game Music Loop 6 by XtremeFreddy](https://pixabay.com/sound-effects/musical-game-music-loop-6-144641/) under the [Pixabay Content License](https://pixabay.com/service/license-summary/). The in-game version is downmixed, trimmed for looping, and encoded for PSP playback. This recording is covered by its own license.
 
-Navigation, stat confirmation, denied actions, panel opening, and card draws use [Kenney Interface Sounds](https://kenney.nl/assets/interface-sounds) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The clips come from `click_001`, `confirmation_001`, `error_001`, `open_001`, and `drop_001`. The other tracks and synthesized cues are original to Pocket Arcade.
+Navigation, stat confirmation, denied actions, panel opening, and card draws use [Kenney Interface Sounds](https://kenney.nl/assets/interface-sounds) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The clips come from `click_001`, `confirmation_001`, `error_001`, `open_001`, and `drop_001`. The other tracks and synthesized cues are original to Roadtrip.

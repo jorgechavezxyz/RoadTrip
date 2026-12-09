@@ -1,3 +1,5 @@
+#include "celebrate.h"
+#include "achievements.h"
 #include "table_match.h"
 #include "board.h"
 #include "audio.h"
@@ -50,6 +52,12 @@ static void finish(unsigned result, const char *message)
     view.result = result;
     memset(view.hints, 0, sizeof(view.hints));
     snprintf(view.detail,sizeof(view.detail),"%s",message);
+    static const Achievement wins[TABLE_COUNT] = {ACH_XIANGQI_WIN, ACH_GO_WIN, ACH_SHOGI_WIN, ACH_REVERSI_WIN};
+    if (result == TABLE_WIN && !local_players) celebrate_start("You win!", message, BOARD_HOP_FRAMES + 12);
+    else if (local_players && result != TABLE_DRAW)
+        celebrate_start(result == TABLE_WIN ? "Player 1 wins!" : "Player 2 wins!", message, BOARD_HOP_FRAMES + 12);
+    if (local_players) achievement_unlock(ACH_BOARD_DUEL);
+    else if (result == TABLE_WIN) achievement_unlock(wins[view.game]);
     audio_play_after(result == TABLE_WIN || (local_players && result == TABLE_LOSS) ? SFX_BOARD_WIN :
                      result == TABLE_LOSS ? SFX_BOARD_LOSS : SFX_DRAW, BOARD_LAND_MS + 150);
 }
@@ -147,6 +155,7 @@ static void prepare_turn(void)
 void table_match_start(TableGame game, unsigned level, uint32_t seed, bool two_players)
 {
     random_state = seed ? seed : 1;
+    celebrate_stop();
     local_players = two_players;
     view = (TableView){.game = game, .level = level, .selected = -1};
     table_start(&view.position, game);

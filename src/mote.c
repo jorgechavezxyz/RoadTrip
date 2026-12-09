@@ -1,3 +1,4 @@
+#include "achievements.h"
 #include "arcade.h"
 #include "audio.h"
 #include "arena_grid.h"
@@ -824,6 +825,8 @@ static void eat(void)
         if (!mass_before[n] || total_mass(&swimmers[n])) continue;
         if (bitten_by_player[n] && run_alive) {
             ++run_kills;
+            achievement_unlock(ACH_AGAR_FIRST);
+            if (run_kills >= 5) achievement_unlock(ACH_AGAR_FIVE);
             feed_push(RGB(255, 214, 110), "You ate %s", rivals[n].name);
         } else if (eaten_by[n] > 0 && mass_before[n] >= 500) {
             feed_push(UI_MUTED, "%s ate %s", rivals[eaten_by[n]].name, rivals[n].name);
@@ -839,6 +842,8 @@ static void eat(void)
             for (unsigned n = 1; n < SWIMMERS; ++n) rank += total_mass(&swimmers[n]) > mine;
             if (rank < run_best_rank) run_best_rank = rank;
             if (mine > run_peak) run_peak = mine;
+            if (rank == 1 && frames - run_start > 60) achievement_unlock(ACH_AGAR_TOP);
+            if (mine >= 6000) achievement_unlock(ACH_AGAR_BIG);
         }
     }
     /* No single piece grows past the cap: it buds off a half towards where its

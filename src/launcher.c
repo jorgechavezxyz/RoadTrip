@@ -1,3 +1,4 @@
+#include "achievements.h"
 #include "launcher.h"
 #include "audio.h"
 #include <pspkernel.h>
@@ -6,6 +7,7 @@
 #include <stdio.h>
 
 #include "launcher_art.h"
+#include "blocks.h"
 #include "board_cover_art.h"
 #include "card_cover_art.h"
 
@@ -13,7 +15,7 @@ static const Color header = RGB(24, 35, 47);
 static const Color line = RGB(72, 98, 123);
 static const Color sky = RGB(178, 219, 249);
 static const char *const difficulty_names[] = {"Easy", "Normal", "Hard"};
-static const char *const arena_descriptions[] = {"Snake arena", "Cell arena", "Tank arena"};
+static const char *const arena_names[] = {"Slither", "Agar", "Diep", "Blockburst"};
 
 static void draw_status(void)
 {
@@ -32,7 +34,7 @@ static void draw_status(void)
                      (unsigned)time.month, (unsigned)time.day,
                      (unsigned)time.hour, (unsigned)time.minute);
     }
-    int x = 462 - label_width(1, clock);
+    int x = WIDTH - 78 - label_width(1, clock); /* left of the corner buttons */
     label(x, 11, 1, UI_MUTED, clock);
     if (battery >= 0 && battery <= 100) {
         char text[6];
@@ -52,7 +54,9 @@ static const char *const arena_blurbs[] = {
     "Eat glowing orbs to grow longer. Cut across rival snakes to make them crash.",
     "Eat anything smaller than you. Split to catch prey and steer clear of giants.",
     "Break shapes and rival tanks for points, then upgrade your class and stats.",
+    "Fit pieces on the grid and fill whole rows or columns to clear them.",
 };
+static const char *const arena_players[] = {"Snake arena", "Cell arena", "Tank arena", "Block puzzle"};
 static const char *const board_blurbs[] = {
     "The classic duel of kings", "Jump pieces and crown your kings", "Chinese chess across the river",
     "Surround territory and capture stones", "Japanese chess, with captured pieces dropped back",
@@ -66,7 +70,7 @@ static const char *const card_blurbs[] = {
 static const char *const card_players[] = {"1-2 players", "1-2 players + bots", "1-2 players + bots",
     "1-2 players + bots", "1-2 players + bots", "1-2 players + bots"};
 
-static const Color dim = RGB(12, 18, 26), focus_glow = RGB(52, 86, 116);
+static const Color focus_glow = RGB(52, 86, 116);
 
 /* A gentle top-to-bottom fade behind everything. */
 static void draw_backdrop(void)
@@ -104,20 +108,22 @@ static int draw_wrapped(int x, int y, int width, int lines, Color color, const c
 /* A cover with a focus ring; covers out of focus are dimmed. */
 static void draw_cover(int x, int y, const Color *art, bool active)
 {
+    /* every cover stays bright; the one in focus gets a glowing ring */
     if (active) {
-        rect(x - 5, y - 4, COVER_W + 10, COVER_H + 8, focus_glow);
-        rect(x - 4, y - 5, COVER_W + 8, COVER_H + 10, focus_glow);
-        rect(x - 2, y - 2, COVER_W + 4, COVER_H + 4, sky);
+        rect(x - 6, y - 5, COVER_W + 12, COVER_H + 10, focus_glow);
+        rect(x - 5, y - 6, COVER_W + 10, COVER_H + 12, focus_glow);
+        rect(x - 4, y - 3, COVER_W + 8, COVER_H + 6, RGB(120, 190, 240));
+        rect(x - 3, y - 4, COVER_W + 6, COVER_H + 8, RGB(120, 190, 240));
+        rect(x - 2, y - 2, COVER_W + 4, COVER_H + 4, RGB(236, 248, 255));
     } else {
         rect(x - 1, y - 1, COVER_W + 2, COVER_H + 2, line);
     }
     blit_cpu_image(x, y, COVER_W, COVER_H, art);
-    if (!active) half_tint_rect(x, y, COVER_W, COVER_H, dim);
 }
 
 static void draw_tabs(unsigned tab)
 {
-    static const char *const names[] = {".io Games", "Board Games", "Card Games"};
+    static const char *const names[] = {"Web Games", "Board Games", "Card Games"};
     ui_tabs(37, 116, names, 3, tab);
 }
 
@@ -137,19 +143,18 @@ static void draw_focus_line(int y, const char *name, const char *blurb, const ch
 
 static void draw_arenas(TitleGame game, Difficulty difficulty)
 {
-    for (int i = TITLE_SLITHER; i <= TITLE_DIEP; ++i) {
-        int x = 20 + i * 150;
-        bool active = i == (int)game;
-        draw_cover(x, 76, covers[i], active);
-        ui_center(x + COVER_W / 2, 154, 1, active ? UI_TEXT : UI_MUTED, arena_descriptions[i]);
+    /* the web games in the same grid as the other tabs: three, then one more */
+    int focus = game == TITLE_BLOCKS ? 3 : (int)game;
+    for (int i = 0; i < 4; ++i) {
+        const Color *art = i == 3 ? blocks_cover() : covers[i];
+        draw_cover(20 + i % 3 * 150, 70 + i / 3 * 77, art, i == focus);
     }
-    ui_card(20, 174, 440, 52, false);
-    rect(20, 174, 2, 52, sky);
-    draw_wrapped(32, 183, 300, 3, UI_TEXT, arena_blurbs[game]);
-    rect(344, 182, 1, 36, line);
-    label(356, 183, 1, UI_MUTED, "Difficulty");
-    label(356, 199, 1, sky, difficulty_names[difficulty]);
-    label(356 + label_width(1, difficulty_names[difficulty]) + 6, 199, 1, UI_MUTED, "(Options)");
+    /* the arena difficulty sits in the empty spots of the second row */
+    (void)difficulty;
+    ui_card(170, 147, 290, 70, false);
+    label(182, 158, 1, UI_MUTED, arena_names[focus]);
+    draw_wrapped(182, 174, 266, 3, UI_TEXT, arena_blurbs[focus]);
+    draw_focus_line(225, arena_names[focus], focus < 3 ? arena_blurbs[focus] : "Clear rows and columns", arena_players[focus]);
 }
 
 static void draw_board_collection(BoardTitle board)
@@ -194,54 +199,97 @@ static void draw_setup_frame(const Color *art, const char *name, const char *blu
     rect(184, 80, 1, 136, line);
 }
 
-static void draw_board_setup(BoardTitle board, unsigned level, BoardSetup setup, bool two_players)
+unsigned launcher_setup_rows(TitleGame game, CardTitle card, bool two_players, unsigned bots,
+                             BoardSetup rows[SETUP_MAX_ROWS])
 {
-    draw_setup_frame(board_covers[board], board_title_name(board), board_blurbs[board]);
-    draw_setting(196, 82, 256, "Players", two_players ? "2 players" : "1 player", setup == BOARD_SETUP_MODE);
-    if (!two_players) {
-        char difficulty[19];
-        snprintf(difficulty, sizeof(difficulty), "Level %u / 10", level);
-        draw_setting(196, 113, 256, "Bot difficulty", difficulty, setup == BOARD_SETUP_DIFFICULTY);
+    unsigned count = 0;
+    if (game == TITLE_BOARDS) {
+        rows[count++] = BOARD_SETUP_MODE;
+        if (!two_players) rows[count++] = BOARD_SETUP_DIFFICULTY;
+        rows[count++] = SETUP_WARNINGS;
+        rows[count++] = SETUP_THEME;
+    } else if (game == TITLE_CARDS) {
+        rows[count++] = BOARD_SETUP_MODE;
+        if (card != CARD_SOLITAIRE) rows[count++] = BOARD_SETUP_DIFFICULTY;
+        if (card == CARD_COLOR && bots) rows[count++] = CARD_SETUP_LEVEL;
+        if (card == CARD_COLOR) rows[count++] = CARD_SETUP_SCORING;
+        rows[count++] = SETUP_CARD_SPEED;
     } else {
-        draw_wrapped(208, 120, 236, 2, UI_MUTED, "Pass the PSP between turns.");
+        rows[count++] = SETUP_ARENA_LEVEL;
+        rows[count++] = SETUP_KILL_FEED;
     }
-    control_guide(246, (const ControlHint[]){
-        {BUTTON_DPAD_VERTICAL, "Choose"}, {BUTTON_DPAD_HORIZONTAL, "Adjust"},
-        {BUTTON_CONFIRM, "Play"}, {BUTTON_BACK, "Back"}
-    } + (two_players ? 1 : 0), two_players ? 3 : 4);
+    return count;
 }
 
-static void draw_card_setup(CardTitle card, unsigned bots, BoardSetup setup, bool two_players,
-                            unsigned level, bool low_score)
+/* One setup screen for every game: art and blurb on the left, its options on the right. */
+static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, unsigned value, BoardSetup focus,
+                            bool two_players, unsigned color_level, bool low_score, Difficulty difficulty)
 {
-    bool solitaire = card == CARD_SOLITAIRE;
-    bool color = card == CARD_COLOR;
-    draw_setup_frame(card_covers[card], card_title_name(card),
-                     solitaire && two_players ? "Solve together, one move each" : card_blurbs[card]);
-    draw_setting(196, 82, 256, "Players", two_players ? "2 players" : "1 player", setup == BOARD_SETUP_MODE);
-    if (!solitaire) {
-        char value[10];
-        snprintf(value, sizeof(value), "%u", bots);
-        draw_setting(196, 113, 256, "Bots", value, setup == BOARD_SETUP_DIFFICULTY);
+    static const char *const about[] = {
+        [BOARD_SETUP_MODE] = NULL, [BOARD_SETUP_DIFFICULTY] = NULL,
+        [CARD_SETUP_LEVEL] = "How sharp the bots play", [CARD_SETUP_SCORING] = "How a match is won",
+        [SETUP_CARD_SPEED] = "Fast: quicker card moves and bot turns",
+        [SETUP_WARNINGS] = "Marks check and pieces that can be taken",
+        [SETUP_THEME] = "Colours of the 3D board",
+        [SETUP_ARENA_LEVEL] = "How sharp the bots are",
+        [SETUP_KILL_FEED] = "Short lines when someone is taken out",
+    };
+    if (game == TITLE_BOARDS)
+        draw_setup_frame(board_covers[board], board_title_name(board), board_blurbs[board]);
+    else if (game == TITLE_CARDS)
+        draw_setup_frame(card_covers[card], card_title_name(card),
+                         card == CARD_SOLITAIRE && two_players ? "Solve together, one move each" : card_blurbs[card]);
+    else
+    {
+        /* shorter than the menu blurbs, to fit three lines beside the art */
+        static const char *const short_blurbs[] = {
+            "Eat orbs to grow. Cut off rival snakes to make them crash.",
+            "Eat smaller cells, split to catch prey and avoid giants.",
+            "Break shapes and tanks, then upgrade your class.",
+        };
+        draw_setup_frame(covers[game], arena_names[game], short_blurbs[game]);
     }
-    if (color) {
-        char value[16];
-        snprintf(value,sizeof(value),"Level %u / 10",level);
-        if (bots) draw_setting(196, 144, 256, "Bot difficulty", value, setup == CARD_SETUP_LEVEL);
-        draw_setting(196, bots ? 175 : 144, 256, "Scoring", low_score ? "Lowest total" : "First to 500",
-                     setup == CARD_SETUP_SCORING);
+
+    BoardSetup rows[SETUP_MAX_ROWS];
+    unsigned count = launcher_setup_rows(game, card, two_players, value, rows);
+    setting_height = count > 4 ? 22 : 24;
+    int gap = count > 4 ? 25 : 31, top = count > 4 ? 78 : 82;
+    for (unsigned i = 0; i < count; ++i) {
+        char text[20];
+        const char *name = "", *shown = text;
+        switch (rows[i]) {
+        case BOARD_SETUP_MODE: name = "Players"; shown = two_players ? "2 players" : "1 player"; break;
+        case BOARD_SETUP_DIFFICULTY:
+            if (game == TITLE_CARDS) { name = "Bots"; snprintf(text, sizeof(text), "%u", value); }
+            else { name = "Bot difficulty"; snprintf(text, sizeof(text), "Level %u / 10", value); }
+            break;
+        case CARD_SETUP_LEVEL: name = "Bot difficulty"; snprintf(text, sizeof(text), "Level %u / 10", color_level); break;
+        case CARD_SETUP_SCORING: name = "Scoring"; shown = low_score ? "Lowest total" : "First to 500"; break;
+        case SETUP_CARD_SPEED: name = "Card speed"; shown = arcade_options.fast_cards ? "Fast" : "Normal"; break;
+        case SETUP_WARNINGS: name = "Warnings"; shown = arcade_options.board_warnings ? "On" : "Off"; break;
+        case SETUP_THEME: name = "Board theme"; shown = board_theme_names[arcade_options.board_theme]; break;
+        case SETUP_ARENA_LEVEL: name = "Difficulty"; shown = difficulty_names[difficulty]; break;
+        case SETUP_KILL_FEED: name = "Kill feed"; shown = arcade_options.kill_feed ? "On" : "Off"; break;
+        default: break;
+        }
+        draw_setting(196, top + (int)i * gap, 256, name, shown, rows[i] == focus);
     }
+    /* a plain line on the focused option, or the pass-and-play note */
+    const char *note = focus >= 0 && focus < (int)(sizeof(about) / sizeof(about[0])) ? about[focus] : NULL;
+    if (!note && game == TITLE_BOARDS && two_players) note = "Pass the PSP between turns";
+    if (note) draw_wrapped(200, top + (int)count * gap + 4, 248, 1, UI_MUTED, note);
+    setting_height = 24;
     control_guide(246, (const ControlHint[]){
         {BUTTON_DPAD_VERTICAL, "Choose"}, {BUTTON_DPAD_HORIZONTAL, "Adjust"},
         {BUTTON_CONFIRM, "Play"}, {BUTTON_BACK, "Back"}
-    } + solitaire, solitaire ? 3 : 4);
+    }, 4);
 }
 
 static void draw_quit_confirmation(bool back_focused)
 {
     half_tint_rect(0, 0, WIDTH, HEIGHT, RGB(6, 9, 13));
     ui_panel(96, 83, 288, 105);
-    ui_center(WIDTH / 2, 99, 2, UI_TEXT, "Close Pocket Arcade?");
+    ui_center(WIDTH / 2, 99, 2, UI_TEXT, "Close Roadtrip?");
     ui_center(WIDTH / 2, 123, 1, UI_MUTED, "Your settings are saved.");
     ui_action(108, 145, 130, 30, "Close app", BUTTON_START, !back_focused);
     ui_action(244, 145, 128, 30, "Back", BUTTON_BACK, back_focused);
@@ -251,34 +299,105 @@ static void draw_quit_confirmation(bool back_focused)
     }, 3);
 }
 
-static void draw_options(Difficulty difficulty, TitleOption option)
+static void draw_options(TitleOption option)
 {
-    static const char *const names[] = {
-        "Arena difficulty", "Music", "Sound effects", "Card speed", "Board warnings", "Board theme", "Kill feed"
-    };
-    /* one plain line on what the focused option does */
+    static const char *const names[] = {"Music", "Sound effects"};
     static const char *const about[] = {
-        "How sharp the bots are in Slither, Agar and Diep",
-        "Background music in menus and games",
-        "Sounds for moves, hits and menus",
-        "Fast: quicker card moves and bot turns",
-        "Marks check and pieces that can be taken",
-        "Colours of the 3D board and table",
-        "Short lines when you or a leader takes someone out",
+        "Background music in menus and games", "Sounds for moves, hits and menus",
     };
     const char *const values[] = {
-        difficulty_names[difficulty], audio_music_enabled() ? "On" : "Off",
-        audio_effects_enabled() ? "On" : "Off", arcade_options.fast_cards ? "Fast" : "Normal",
-        arcade_options.board_warnings ? "On" : "Off", board_theme_names[arcade_options.board_theme],
-        arcade_options.kill_feed ? "On" : "Off"
+        audio_music_enabled() ? "On" : "Off", audio_effects_enabled() ? "On" : "Off",
     };
-    ui_panel(76, 34, 328, 206);
-    label(92, 42, 2, UI_TEXT, "Options");
-    label(92, 62, 1, sky, about[option]);
-    setting_height = 21;
+    ui_panel(76, 56, 328, 140);
+    label(92, 66, 2, UI_TEXT, "Settings");
+    label(92, 88, 1, sky, about[option]);
     for (int i = 0; i < TITLE_OPTION_COUNT; ++i)
-        draw_setting(88, 76 + i * 23, 304, names[i], values[i], i == (int)option);
-    setting_height = 24;
+        draw_setting(88, 106 + i * 30, 304, names[i], values[i], i == (int)option);
+    label(92, 174, 1, UI_MUTED, "Game options are on each game's setup screen.");
+}
+
+/* ---- Corner buttons: settings and trophies ---- */
+
+static int header_focus = -1, trophy_cursor = -1;
+
+void launcher_set_header(int focus, int trophies)
+{
+    header_focus = focus;
+    trophy_cursor = trophies;
+}
+
+static void cog(int cx, int cy, Color color, Color hole)
+{
+    /* eight teeth round a wheel, with a hole in the middle */
+    static const int8_t teeth[8][2] = {{0,-6},{4,-4},{6,0},{4,4},{0,6},{-4,4},{-6,0},{-4,-4}};
+    for (int i = 0; i < 8; ++i) rect(cx + teeth[i][0] - 1, cy + teeth[i][1] - 1, 3, 3, color);
+    disk(cx, cy, 5, color);
+    disk(cx, cy, 2, hole);
+}
+
+static void header_button(int x, bool focused, bool open, bool trophy)
+{
+    const int w = 26, h = 22, y = 4;
+    Color face = focused ? RGB(56, 92, 124) : open ? RGB(40, 62, 82) : RGB(18, 27, 37);
+    rect(x + 1, y, w - 2, h, face);
+    rect(x, y + 1, w, h - 2, face);
+    if (focused) {
+        rect(x + 1, y, w - 2, 1, sky);
+        rect(x + 1, y + h - 1, w - 2, 1, sky);
+        rect(x, y + 1, 1, h - 2, sky);
+        rect(x + w - 1, y + 1, 1, h - 2, sky);
+    }
+    Color ink = focused || open ? UI_TEXT : UI_MUTED;
+    if (trophy) achievement_icon(x + 6, y + 4, true);
+    else cog(x + w / 2, y + h / 2, ink, face);
+}
+
+static void draw_header_buttons(bool options_open)
+{
+    header_button(WIDTH - 66, header_focus == 0, options_open, false);
+    header_button(WIDTH - 36, header_focus == 1, trophy_cursor >= 0, true);
+}
+
+/* The trophy case: every achievement in a panel over the launcher. */
+static void draw_trophies(unsigned cursor)
+{
+    half_tint_rect(0, 31, WIDTH, HEIGHT - 31, RGB(4, 6, 9));
+    ui_panel(10, 36, 460, 204);
+    label(24, 44, 2, UI_TEXT, "Trophies");
+    unsigned done = achievements_unlocked_count();
+    char text[40];
+    snprintf(text, sizeof(text), "%u of %u unlocked", done, (unsigned)ACH_COUNT);
+    const int bar_x = 300, bar_w = 150;
+    label(bar_x - 12 - label_width(1, text), 50, 1, UI_MUTED, text);
+    rect(bar_x, 52, bar_w, 5, RGB(13, 20, 29));
+    rect(bar_x, 52, bar_w * (int)done / ACH_COUNT, 5, RGB(240, 192, 100));
+    /* two columns, four rows in view, scrolled to keep the cursor shown */
+    enum { COLUMNS = 2, ROWS = 4, CARD_W = 212, CARD_H = 34, GAP = 5 };
+    const unsigned total_rows = (ACH_COUNT + COLUMNS - 1) / COLUMNS;
+    unsigned row = cursor / COLUMNS;
+    unsigned top = row < 1 ? 0 : row - 1;
+    if (top + ROWS > total_rows) top = total_rows - ROWS;
+    for (unsigned r = 0; r < ROWS; ++r) {
+        for (unsigned c = 0; c < COLUMNS; ++c) {
+            unsigned id = (top + r) * COLUMNS + c;
+            if (id >= ACH_COUNT) continue;
+            int x = 20 + (int)c * (CARD_W + 8), y = 72 + (int)r * (CARD_H + GAP);
+            bool open = achievement_unlocked((Achievement)id), focused = id == cursor;
+            const AchievementInfo *info = achievement_info((Achievement)id);
+            ui_card(x, y, CARD_W, CARD_H, focused);
+            achievement_icon(x + 12, y + 10, open);
+            label(x + 34, y + 6, 1, open ? UI_TEXT : UI_MUTED, info->name);
+            int tag = label_width(1, info->game);
+            label(x + CARD_W - 10 - tag, y + 6, 1, open ? sky : RGB(98, 112, 122), info->game);
+            label(x + 34, y + 19, 1, open ? UI_MUTED : RGB(120, 132, 140), info->detail);
+        }
+    }
+    int track_y = 72, track_h = ROWS * (CARD_H + GAP) - GAP;
+    rect(458, track_y, 3, track_h, RGB(13, 20, 29));
+    rect(458, track_y + track_h * (int)top / (int)total_rows, 3, track_h * ROWS / (int)total_rows, line);
+    control_guide(246, (const ControlHint[]){
+        {BUTTON_DPAD, "Browse"}, {BUTTON_BACK, "Close"}
+    }, 2);
 }
 
 void launcher_draw(TitleGame game, BoardTitle board, CardTitle card, unsigned setup_value,
@@ -289,17 +408,21 @@ void launcher_draw(TitleGame game, BoardTitle board, CardTitle card, unsigned se
     draw_backdrop();
     rect(0, 0, WIDTH, 30, header);
     rect(0, 30, WIDTH, 1, line);
-    label(16, 6, 2, UI_TEXT, "Pocket Arcade");
+    label(16, 6, 2, UI_TEXT, "Roadtrip");
     draw_status();
+    draw_header_buttons(option != TITLE_OPTIONS_CLOSED);
     draw_tabs(card_tab ? 2 : board_tab ? 1 : 0);
+    if (trophy_cursor >= 0) {
+        draw_trophies((unsigned)trophy_cursor);
+        return;
+    }
 
     if (setup != BOARD_SETUP_CLOSED) {
-        if (card_tab) draw_card_setup(card, setup_value, setup, two_players, card_level, low_score);
-        else draw_board_setup(board, setup_value, setup, two_players);
+        draw_game_setup(game, board, card, setup_value, setup, two_players, card_level, low_score, difficulty);
         return;
     }
     if (option != TITLE_OPTIONS_CLOSED) {
-        draw_options(difficulty, option);
+        draw_options(option);
         control_guide(246, (const ControlHint[]){
             {BUTTON_DPAD_VERTICAL, "Choose"}, {BUTTON_DPAD_HORIZONTAL, "Adjust"},
             {BUTTON_BACK, "Close"}
@@ -311,14 +434,14 @@ void launcher_draw(TitleGame game, BoardTitle board, CardTitle card, unsigned se
         else draw_board_collection(board);
         control_guide(246, (const ControlHint[]){
             {BUTTON_DPAD, "Browse"}, {BUTTON_CONFIRM, "Select"},
-            {BUTTON_TRIANGLE, "Options"}, {BUTTON_BACK, "Quit"}
-        }, 4);
+            {BUTTON_TRIANGLE, "Settings"}, {BUTTON_SQUARE, "Trophies"}, {BUTTON_BACK, "Quit"}
+        }, 5);
     } else {
         draw_arenas(game, difficulty);
         control_guide(246, (const ControlHint[]){
-            {BUTTON_DPAD_HORIZONTAL, "Browse"}, {BUTTON_CONFIRM, "Play"},
-            {BUTTON_TRIANGLE, "Options"}, {BUTTON_BACK, "Quit"}
-        }, 4);
+            {BUTTON_DPAD, "Browse"}, {BUTTON_CONFIRM, "Select"},
+            {BUTTON_TRIANGLE, "Settings"}, {BUTTON_SQUARE, "Trophies"}, {BUTTON_BACK, "Quit"}
+        }, 5);
     }
     if (quit != QUIT_CLOSED) draw_quit_confirmation(quit == QUIT_FOCUS_BACK);
 }

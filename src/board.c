@@ -1,3 +1,5 @@
+#include "celebrate.h"
+#include "achievements.h"
 #include "board.h"
 #include "audio.h"
 #include "board_bot.h"
@@ -222,6 +224,7 @@ static void prepare_turn(void)
 
 static void start_match(void)
 {
+    celebrate_stop();
     board_start(&position, mode);
     history_turn = 0;
     cursor = mode == BOARD_CHESS ? 52 : 42;
@@ -311,6 +314,20 @@ static void play_move(BoardMove move)
     SoundEffect touch = mode == BOARD_CHESS ? (capture ? SFX_CHESS_TAKE : SFX_CHESS_MOVE)
                                            : (capture ? SFX_CHECKER_TAKE : SFX_CHECKER_MOVE);
     audio_play_after(touch, BOARD_LAND_MS);
+    bool human_move = local_players || previous_side == BOARD_LIGHT;
+    if (mode == BOARD_CHESS && human_move && (move.flags & MOVE_CASTLE)) achievement_unlock(ACH_CHESS_CASTLE);
+    if (mode == BOARD_CHESS && human_move && move.promote) achievement_unlock(ACH_CHESS_PROMOTE);
+    if (result != PLAYING && local_players) achievement_unlock(ACH_BOARD_DUEL);
+    /* a win: confetti once the piece has landed */
+    if (result == PLAYER_WON || (local_players && result == BOT_WON)) {
+        const char *how = mode == BOARD_CHESS ? (in_check ? "Checkmate" : "Victory") : "No moves left for the other side";
+        if (!local_players) celebrate_start("You win!", how, HOP_FRAMES + 12);
+        else celebrate_start(result == PLAYER_WON ? "Player 1 wins!" : "Player 2 wins!", how, HOP_FRAMES + 12);
+    }
+    if (result == PLAYER_WON && !local_players) {
+        achievement_unlock(mode == BOARD_CHESS ? ACH_CHESS_WIN : ACH_CHECKERS_WIN);
+        if (mode == BOARD_CHESS && bot_level >= 8) achievement_unlock(ACH_CHESS_MASTER);
+    }
     if (result != PLAYING)
         audio_play_after(result == PLAYER_WON || (local_players && result == BOT_WON) ? SFX_BOARD_WIN :
                          result == BOT_WON ? SFX_BOARD_LOSS : SFX_DRAW, BOARD_LAND_MS + 150);

@@ -42,6 +42,8 @@ audio_clip_\name\()_end:
     clip action, audio_data/action.ulaw
     clip your_turn, audio_data/your_turn.ulaw
     clip knock, audio_data/knock.ulaw
+    clip trophy, audio_data/trophy.ulaw
+    clip confetti, audio_data/confetti.ulaw
     clip slurp, audio_data/slurp.ulaw
     clip gulp, audio_data/gulp.ulaw
     clip shot, audio_data/shot.ulaw

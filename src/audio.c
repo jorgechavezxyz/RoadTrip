@@ -36,7 +36,7 @@ DECLARE_CLIP(chips);
 DECLARE_CLIP(call_out);
 DECLARE_CLIP(challenge);
 DECLARE_CLIP(cascade);
-DECLARE_CLIP(card_flip); DECLARE_CLIP(foundation); DECLARE_CLIP(book); DECLARE_CLIP(bust); DECLARE_CLIP(action); DECLARE_CLIP(your_turn); DECLARE_CLIP(knock);
+DECLARE_CLIP(card_flip); DECLARE_CLIP(foundation); DECLARE_CLIP(book); DECLARE_CLIP(bust); DECLARE_CLIP(action); DECLARE_CLIP(your_turn); DECLARE_CLIP(knock); DECLARE_CLIP(trophy); DECLARE_CLIP(confetti);
 DECLARE_CLIP(slurp);
 DECLARE_CLIP(gulp);
 DECLARE_CLIP(shot);
@@ -79,6 +79,8 @@ static const Clip clips[SFX_COUNT] = {
     [SFX_ACTION] = CLIP(action),
     [SFX_YOUR_TURN] = CLIP(your_turn),
     [SFX_KNOCK] = CLIP(knock),
+    [SFX_TROPHY] = CLIP(trophy),
+    [SFX_CONFETTI] = CLIP(confetti),
 };
 typedef struct {
     uint16_t frequency, end_frequency, milliseconds, volume;
@@ -463,7 +465,7 @@ void audio_init(void)
     channel = sceAudioChReserve(PSP_AUDIO_NEXT_CHANNEL, BLOCK, PSP_AUDIO_FORMAT_MONO);
     if (channel < 0) return;
     initialize_tables();
-    SceUID thread = sceKernelCreateThread("Pocket Arcade audio", worker, 0x12, 0x2000, 0, NULL);
+    SceUID thread = sceKernelCreateThread("Roadtrip audio", worker, 0x12, 0x2000, 0, NULL);
     if (thread >= 0) {
         ready = true;
         if (sceKernelStartThread(thread, 0, NULL) >= 0) return;
