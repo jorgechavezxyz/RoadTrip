@@ -15,7 +15,7 @@ typedef struct {
 static Confetti confetti[PIECES];
 static char headline[32], detail[48];
 static unsigned delay, age, spawned;
-static bool running, card_on;
+static bool running, card_on, losing;
 static uint32_t seed = 0x2545f491u;
 
 static float random_unit(void)
@@ -44,6 +44,13 @@ void celebrate_start(const char *head, const char *line, unsigned delay_frames)
     delay = delay_frames;
     age = spawned = 0;
     running = card_on = true;
+    losing = false;
+}
+
+void celebrate_lose(const char *head, const char *line, unsigned delay_frames)
+{
+    celebrate_start(head ? head : "You lose!", line, delay_frames);
+    losing = true;
 }
 
 void celebrate_dismiss(void)
@@ -58,6 +65,7 @@ void celebrate_stop(void)
 }
 
 bool celebrate_card_shown(void) { return running && card_on && !delay; }
+bool celebrate_card_pending(void) { return running && card_on; }
 
 static void spawn(Confetti *c, bool burst)
 {
@@ -79,6 +87,44 @@ static void spawn(Confetti *c, bool burst)
     c->w = 3 + (uint8_t)(random_unit() * 3);
     c->h = 5 + (uint8_t)(random_unit() * 4);
     c->color = (uint8_t)(random_unit() * (sizeof(colors) / sizeof(colors[0])));
+}
+
+/* A raindrop: grey-blue, straight down, slower than confetti. */
+static void spawn_rain(Confetti *c)
+{
+    c->alive = 1;
+    c->x = random_unit() * WIDTH;
+    c->y = -10 - random_unit() * 40;
+    c->vx = 0;
+    c->vy = 1.6f + random_unit() * 1.2f;
+    c->spin = c->spin_speed = c->sway = 0;
+    c->w = 1;
+    c->h = 4 + (uint8_t)(random_unit() * 5);
+    c->color = 0;
+}
+
+/* A glum face the size of the cup: round, two dot eyes, a frown. */
+static void glum_face(int x, int y, Color color, Color dark)
+{
+    const int s = 3;
+    static const char *const face[12] = {
+        "....oooo....",
+        "..oo....oo..",
+        ".o........o.",
+        ".o..o..o..o.",
+        "o...o..o...o",
+        "o..........o",
+        "o...oooo...o",
+        "o..o....o..o",
+        ".oo......oo.",
+        ".o........o.",
+        "..oo....oo..",
+        "....oooo....",
+    };
+    for (int r = 0; r < 12; ++r)
+        for (int c = 0; c < 12; ++c)
+            if (face[r][c] == 'o') rect(x + c * s, y + r * s, s, s, color);
+    (void)dark;
 }
 
 /* The cup from the achievements, three times the size. */
@@ -109,6 +155,24 @@ static void draw_card(void)
     if (w < 4 || h < 4) return;
     int x = (WIDTH - w) / 2, y = 120 - h / 2;
     half_tint_rect(0, 0, WIDTH, HEIGHT, RGB(0, 0, 0));
+    if (losing) {
+        /* slate, with a dull red edge; the headline droops as it settles */
+        const Color edge = RGB(200, 86, 86), slate = RGB(24, 26, 34);
+        rect(x - 2, y - 2, w + 4, h + 4, RGB(70, 34, 38));
+        rect(x, y, w, h, slate);
+        rect(x, y, w, 2, edge);
+        rect(x, y + h - 2, w, 2, edge);
+        rect(x, y, 2, h, edge);
+        rect(x + w - 2, y, 2, h, edge);
+        if (open > .9f) {
+            int cx = WIDTH / 2;
+            glum_face(cx - 18, y + 10, RGB(150, 160, 186), slate);
+            int sag = age < 60 ? (int)(age / 15) : 4;
+            ui_center(cx, y + 58 + sag, 3, RGB(236, 112, 112), headline);
+            if (detail[0]) ui_center(cx, y + 96, 1, UI_MUTED, detail);
+        }
+        return;
+    }
     const Color gold = RGB(240, 192, 100), deep = RGB(18, 22, 32);
     rect(x - 2, y - 2, w + 4, h + 4, RGB(120, 86, 34));
     rect(x, y, w, h, deep);
@@ -138,22 +202,35 @@ void celebrate_draw(void)
 {
     if (!running) return;
     if (delay) {
-        if (--delay == 0) audio_play(SFX_CONFETTI);
+        if (--delay == 0) audio_play(losing ? SFX_SAD_HORN : SFX_CONFETTI);
         return;
     }
-    /* poppers on the first frame, then a steady fall from the top for two seconds */
-    if (age == 0)
-        for (unsigned i = 0; i < 50; ++i) spawn(&confetti[i], true);
-    if (age < 130)
-        for (unsigned n = 0; n < 2; ++n)
+    if (losing) {
+        /* a light, steady drizzle while the card is up */
+        if (age < 170)
             for (unsigned i = 0; i < PIECES; ++i)
-                if (!confetti[i].alive) { spawn(&confetti[i], false); break; }
+                if (!confetti[i].alive) { spawn_rain(&confetti[i]); break; }
+    } else {
+        /* poppers on the first frame, then a steady fall from the top for two seconds */
+        if (age == 0)
+            for (unsigned i = 0; i < 50; ++i) spawn(&confetti[i], true);
+        if (age < 130)
+            for (unsigned n = 0; n < 2; ++n)
+                for (unsigned i = 0; i < PIECES; ++i)
+                    if (!confetti[i].alive) { spawn(&confetti[i], false); break; }
+    }
     if (card_on) draw_card();
     unsigned live = 0;
     for (unsigned i = 0; i < PIECES; ++i) {
         Confetti *c = &confetti[i];
         if (!c->alive) continue;
         ++live;
+        if (losing) {
+            c->y += c->vy;
+            if (c->y > HEIGHT + 10) { c->alive = 0; continue; }
+            rect((int)c->x, (int)c->y, 1, c->h, RGB(120, 134, 160));
+            continue;
+        }
         c->vy += .09f;
         if (c->vy > 2.2f) c->vy = 2.2f;
         c->vx *= .985f;

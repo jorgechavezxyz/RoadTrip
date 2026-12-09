@@ -173,6 +173,8 @@ void ui_panel(int x, int y, int width, int height);
 void ui_action(int x, int y, int width, int height, const char *text, Button button, bool focused);
 /* Overrides "Respawn" on the next run-ended menu; NULL keeps it. */
 extern const char *ui_menu_primary;
+/* Whether a run-ended menu offers "New match" (only the arenas have one). */
+extern bool ui_menu_restart;
 void ui_game_menu(const char *game, const char *title, const char *detail, bool paused, bool stats,
                   MenuAction focus);
 

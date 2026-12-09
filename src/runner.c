@@ -382,6 +382,11 @@ static void lose(void)
         char text[32];
         snprintf(text, sizeof(text), "%u points", score);
         celebrate_start("New best!", text, 50);
+    } else {
+        char text[32];
+        if (opts.mode == MODE_ENDLESS) snprintf(text, sizeof(text), "%u points", score);
+        else snprintf(text, sizeof(text), "Level %u", opts.level);
+        celebrate_lose("Lost in the void!", text, 50);
     }
 }
 
@@ -555,7 +560,7 @@ static void animate(void)
     float want = side_angle(shape_of_player, side), diff = want - roll;
     while (diff > pi) diff -= 2 * pi;
     while (diff < -pi) diff += 2 * pi;
-    roll += diff * .16f;
+    roll += diff * .13f;
     if (flip_flash) --flip_flash;
     update_tiles();
     for (int i = 0; i < 48; ++i) {
@@ -617,11 +622,6 @@ static void step(Input input)
             if (cleared && opts.level < LEVEL_COUNT) ++opts.level;
             save();
             begin_run();
-        } else if (end_timer > 60 && (input.pressed & PSP_CTRL_SQUARE)) {
-            /* New match: back to the setup screen to change mode, level or skin */
-            if (cleared && opts.level < LEVEL_COUNT) ++opts.level;
-            save(); /* start() reloads the save */
-            start(frame, DIFFICULTY_NORMAL);
         }
         return;
     }
@@ -709,7 +709,12 @@ static void set_camera(void)
      * alien stays in the lower third of the screen */
     float jump = picking || dead || h < 0 ? 0 : h * .5f;
     float a = apothem(s), lift = 1.15f + jump;
-    float lateral = picking ? 0 : u * .55f;
+    /* Follow where the runner really is, measured in the rolled frame:
+     * stepping onto the next wall moves u from one edge to the other in a
+     * single frame, but not the runner, so the camera glides round the
+     * corner with the roll instead of jumping sideways. */
+    Vec3 feet = wall_point(s, side, u, 0, 0);
+    float lateral = picking ? 0 : (feet.x * tx + feet.y * ty) * .55f;
     float floor_x = (a - lift) * nx + lateral * tx, floor_y = (a - lift) * ny + lateral * ty;
     Vec3 from = v3(floor_x, floor_y, -dist + 2.8f);
     float aim = a - .75f - jump;
@@ -786,62 +791,63 @@ static void draw_tunnel(void)
     gpu_scene_end();
 }
 
-/* An original 16x16 8-bit humanoid alien: big head, almond eyes, slim body.
- * o outline, H/h/s light, mid and shaded skin, e eye, w eye glint,
- * m mouth, B belt. The skin picks the colours. */
+/* An original 16x16 8-bit alien in the old arcade style: a round body with
+ * two antennae, side fins, big eyes and stubby legs that patter as it runs.
+ * o outline, H/h/s light, mid and shaded body, e eye, w eye glint,
+ * m mouth, B antenna tips and fins. The skin picks the colours. */
 static const char *const alien[3][16] = {
-    { /* run, left foot forward */
-        ".....oooooo.....",
-        "...ooHHHHhhoo...",
-        "..oHHHHhhhhhho..",
-        ".ohHhhhhhhhhhso.",
-        ".oweeehhhhweeeo.",
-        ".oheeeehhheeeeo.",
-        "..ohheehheehso..",
-        "...ohhhhhhhso...",
-        "....oohmmhoo....",
-        ".....ohhso......",
-        "...oohhhhhsoo...",
-        "..oh.ohBBhs.ho..",
-        "..o..ohhhso..o..",
-        ".....oho.oho....",
-        "....oho...oho...",
-        "...ooo.....ooo.."
+    { /* run, outer legs out */
+        "..oo........oo..",
+        "..oBo......oBo..",
+        "...oo......oo...",
+        "....o.oooo.o....",
+        "....ooHHHHoo....",
+        "...oHHHHHhhho...",
+        "..oHHhhhhhhhso..",
+        ".oHhweehhweehso.",
+        ".ohheeehheeehso.",
+        ".ohhhhhhhhhhhso.",
+        "oBohhhmmmmhhsoBo",
+        "o.oshhhhhhhhso.o",
+        "...osssssssso...",
+        "..oho..oo..oho..",
+        ".oho...oo...oho.",
+        ".oo....oo....oo."
     },
-    { /* run, right foot forward */
-        ".....oooooo.....",
-        "...ooHHHHhhoo...",
-        "..oHHHHhhhhhho..",
-        ".ohHhhhhhhhhhso.",
-        ".oweeehhhhweeeo.",
-        ".oheeeehhheeeeo.",
-        "..ohheehheehso..",
-        "...ohhhhhhhso...",
-        "....oohmmhoo....",
-        ".....ohhso......",
-        "...oohhhhhsoo...",
-        "..oh.ohBBhs.ho..",
-        "..o..ohhhso..o..",
-        "......ohoho.....",
-        ".....oho.oho....",
-        ".....ooo.ooo...."
+    { /* run, legs in */
+        "..oo........oo..",
+        "..oBo......oBo..",
+        "...oo......oo...",
+        "....o.oooo.o....",
+        "....ooHHHHoo....",
+        "...oHHHHHhhho...",
+        "..oHHhhhhhhhso..",
+        ".oHhweehhweehso.",
+        ".ohheeehheeehso.",
+        ".ohhhhhhhhhhhso.",
+        "oBohhhmmmmhhsoBo",
+        "o.oshhhhhhhhso.o",
+        "...osssssssso...",
+        "...oho.oo.oho...",
+        "...oho.oo.oho...",
+        "..ooo..oo..ooo.."
     },
-    { /* jump: arms up, knees tucked */
-        ".....oooooo.....",
-        "...ooHHHHhhoo...",
-        "..oHHHHhhhhhho..",
-        ".ohHhhhhhhhhhso.",
-        ".oweeehhhhweeeo.",
-        ".oheeeehhheeeeo.",
-        "..ohheehheehso..",
-        "...ohhhhhhhso...",
-        "....oohmmhoo....",
-        ".o...ohhso...o..",
-        ".ho.oohhhhsoo.ho",
-        "..ooohBBhso.oo..",
-        ".....ohhhso.....",
-        "....ohho.ohho...",
-        "....ooo...ooo...",
+    { /* jump: fins up, legs tucked */
+        "..oo........oo..",
+        "..oBo......oBo..",
+        "...oo......oo...",
+        "....o.oooo.o....",
+        "....ooHHHHoo....",
+        "...oHHHHHhhho...",
+        "..oHHhhhhhhhso..",
+        ".oHhweehhweehso.",
+        ".ohheeehheeehso.",
+        "BohhhhhhhhhhhsoB",
+        ".oohhhmmmmhhsoo.",
+        "..oshhhhhhhhso..",
+        "...osssssssso...",
+        "...oo.oooo.oo...",
+        "................",
         "................"
     },
 };
@@ -868,7 +874,7 @@ static Color alien_color(char c, int skin)
     case 's': v = k->shade; break;
     case 'e': v = k->eye; break;
     case 'w': v = k->glint; break;
-    case 'm': v = k->shade; break;
+    case 'm': v = k->eye; break;
     case 'B': v = k->belt; break;
     default: return RGB(255, 0, 255);
     }

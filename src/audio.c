@@ -37,7 +37,7 @@ DECLARE_CLIP(chips);
 DECLARE_CLIP(call_out);
 DECLARE_CLIP(challenge);
 DECLARE_CLIP(cascade);
-DECLARE_CLIP(card_flip); DECLARE_CLIP(foundation); DECLARE_CLIP(book); DECLARE_CLIP(bust); DECLARE_CLIP(action); DECLARE_CLIP(your_turn); DECLARE_CLIP(knock); DECLARE_CLIP(trophy); DECLARE_CLIP(confetti);
+DECLARE_CLIP(card_flip); DECLARE_CLIP(foundation); DECLARE_CLIP(book); DECLARE_CLIP(bust); DECLARE_CLIP(action); DECLARE_CLIP(your_turn); DECLARE_CLIP(knock); DECLARE_CLIP(trophy); DECLARE_CLIP(confetti); DECLARE_CLIP(sad_horn);
 DECLARE_CLIP(slurp);
 DECLARE_CLIP(gulp);
 DECLARE_CLIP(shot);
@@ -82,6 +82,7 @@ static const Clip clips[SFX_COUNT] = {
     [SFX_KNOCK] = CLIP(knock),
     [SFX_TROPHY] = CLIP(trophy),
     [SFX_CONFETTI] = CLIP(confetti),
+    [SFX_SAD_HORN] = CLIP(sad_horn),
 };
 typedef struct {
     uint16_t frequency, end_frequency, milliseconds, volume;

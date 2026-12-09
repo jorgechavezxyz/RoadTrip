@@ -1,5 +1,6 @@
 #include "achievements.h"
 #include "arcade.h"
+#include "celebrate.h"
 #include "audio.h"
 #include "arena_grid.h"
 #include "rivals.h"
@@ -418,7 +419,7 @@ static void burst(Snake *snake)
 {
     /* As in slither.io, the body turns into big sparks in its own colours. */
     int id = (int)(snake - snakes);
-    if (!id) audio_play(SFX_LOSS);
+    if (!id) { audio_play(SFX_LOSS); celebrate_lose("You lose!", NULL, 40); }
     else if (ticks >= last_burst_sound && distance_sq(snake->body[0], snakes[0].body[0]) < 300 * 300) {
         audio_play(SFX_POP);
         last_burst_sound = ticks + 8;

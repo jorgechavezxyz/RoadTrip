@@ -446,6 +446,12 @@ int main(void)
 #endif
     for (;;) {
         Input input = read_input();
+        /* while a win card is up, buttons wait for it to finish: a press
+         * would otherwise start the next game under the card */
+        if (current && celebrate_card_pending()) {
+            input.pressed = input.held = 0;
+            input.analog_x = input.analog_y = 0;
+        }
         bool launched = false;
         bool paused = current && current->pause_menu_open();
         bool ended = current && current->run_ended();
@@ -699,6 +705,7 @@ int main(void)
                 last_screen = screen;
             }
         }
+        ui_menu_restart = current == &coil_game || current == &mote_game || current == &tank_game;
         if (current) current->draw(menu_focus);
         else {
             launcher_set_header(options == TITLE_OPTIONS_CLOSED && !trophies_open ? header_focus : -1,

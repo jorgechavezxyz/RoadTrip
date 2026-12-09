@@ -356,6 +356,44 @@ def confetti():
     return add(pop, hiss, *ticks, at=[0, .02] + [.05 + rng.uniform(0, .45) for _ in ticks])
 
 
+def sad_horn():
+    # losing: a muted trumpet sighing down four notes, "wah, wah, wah,
+    # waaah", the last one long, wobbling and sagging flat. Each note is a
+    # brassy stack of harmonics whose brightness swells and closes like a
+    # plunger mute opening and shutting over the bell.
+    notes = [(392.0, .40, False), (370.0, .40, False), (349.2, .40, False), (329.6, 1.35, True)]
+    out, at, t0 = [], [], 0.0
+    for k, (f, length, last) in enumerate(notes):
+        n = int(length * RATE)
+        x, phase = [], 0.0
+        for i in range(n):
+            t = i / RATE
+            u = i / n
+            freq = f
+            if last:
+                # vibrato that widens, and the pitch sagging down at the end
+                freq *= 1 + .012 * min(1, t / .3) * math.sin(2 * math.pi * 5.5 * t) - .035 * max(0, u - .6) ** 2
+            phase += 2 * math.pi * freq / RATE
+            # the mute: closed, opening, then closing again ("wah")
+            wah = math.sin(math.pi * min(1, u * (1.6 if not last else 1.0))) ** .8
+            if last:
+                wah = .55 + .45 * math.sin(math.pi * min(1, t / .5)) * (1 - .5 * u)
+            bright = .25 + .5 * wah
+            v = 0.0
+            for h in range(1, 11):
+                v += bright ** (h - 1) * math.sin(phase * h) / h ** .3
+            # tongued attack and a soft release
+            a = min(1, t / .025) * min(1, (n - i) / (.06 * RATE))
+            if last:
+                a *= 1 - .55 * u
+            x.append(v * a)
+        breath = scale(envelope(lowpass(noise(n, 300 + k), 1800), .02, length * .6), .04)
+        out.append(add(x, breath))
+        at.append(t0)
+        t0 += length + .03
+    return lowpass(add(*out, at=at), 3200)
+
+
 def denied():
     # a dull wooden knock
     return strike([(180, 8, 1.0), (420, 10, .4)], .12, .002, 95)
@@ -377,7 +415,7 @@ SOUNDS = {
     "card_flip": (card_flip(), 1500), "foundation": (foundation(), 1900), "book": (book(), 1700),
     "bust": (bust(), 1800), "action": (action(), 1600), "your_turn": (your_turn(), 1200),
     "knock": (denied(), 1600), "trophy": (trophy(), 1900),
-    "confetti": (confetti(), 2000),
+    "confetti": (confetti(), 2000), "sad_horn": (sad_horn(), 2100),
 }
 
 os.makedirs(OUT, exist_ok=True)

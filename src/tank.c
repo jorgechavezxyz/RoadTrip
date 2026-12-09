@@ -1,5 +1,6 @@
 #include "achievements.h"
 #include "arcade.h"
+#include "celebrate.h"
 #include "audio.h"
 #include "arena_grid.h"
 #include "rivals.h"
@@ -861,6 +862,7 @@ static bool hurt_tank(unsigned id, int power)
         hit->hp = 0;
         if (!id) {
             audio_play(SFX_LOSS);
+            celebrate_lose("You lose!", NULL, 40);
             run_end = frames;
         }
         return true;

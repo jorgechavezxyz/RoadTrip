@@ -324,11 +324,14 @@ static void play_move(BoardMove move)
         if (!local_players) celebrate_start("You win!", how, HOP_FRAMES + 12);
         else celebrate_start(result == PLAYER_WON ? "Player 1 wins!" : "Player 2 wins!", how, HOP_FRAMES + 12);
     }
+    if (result == BOT_WON && !local_players)
+        celebrate_lose("You lose!", mode == BOARD_CHESS ? (in_check ? "Checkmate" : "The bot wins") : "No moves left for you",
+                       HOP_FRAMES + 12);
     if (result == PLAYER_WON && !local_players) {
         achievement_unlock(mode == BOARD_CHESS ? ACH_CHESS_WIN : ACH_CHECKERS_WIN);
         if (mode == BOARD_CHESS && bot_level >= 8) achievement_unlock(ACH_CHESS_MASTER);
     }
-    if (result != PLAYING)
+    if (result != PLAYING && !(result == BOT_WON && !local_players)) /* a loss: the card's horn */
         audio_play_after(result == PLAYER_WON || (local_players && result == BOT_WON) ? SFX_BOARD_WIN :
                          result == BOT_WON ? SFX_BOARD_LOSS : SFX_DRAW, BOARD_LAND_MS + 150);
     else if (move.promote)

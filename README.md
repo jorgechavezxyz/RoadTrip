@@ -1,6 +1,6 @@
 # Roadtrip
 
-Roadtrip is a PSP homebrew collection with 18 offline web, board, and card games. Use L and R to switch tabs, the D-pad to choose a game, and Cross to open its setup screen, where you pick that game's options before playing. The cog in the top corner (or Triangle) opens Settings for music and sound effects, and the trophy button (or Square) shows the 40 achievements.
+Roadtrip is a PSP homebrew collection with 18 offline web, board, and card games. Use L and R to switch tabs, the D-pad to choose a game, and Cross to open its setup screen, where you pick that game's options before playing. The cog in the top corner (or Triangle) opens Settings for music and sound effects, and the trophy button (or Square) shows the 40 achievements. Win and a card pops up with confetti; lose and a glum card appears in the rain to a sad trumpet. Either way the end menu follows once the card has gone.
 
 ## Play
 
@@ -56,7 +56,7 @@ Levels mode has 20 tunnels, each longer and faster than the last; clearing one u
 
 Steer a ball down an endless track through a wireframe city, all in neon green, black and red. The ball is a black globe whose green grid lines roll with it; the platforms and towers are solid black with glowing green grids. The ball rolls by itself and keeps speeding up; steering left and right with the D-pad or the analog nub is the only control, and the nub steers harder the further you push it. Steering has momentum, so the ball slides a little.
 
-Every run starts in a speed tunnel. After it the track throws everything at you: red cubes in set patterns, tall pillars, wide barriers, long blocks running along the track, gateways, blocks that slide across alone or in pairs, narrow strips, platforms that shift sideways, gaps, ramps that launch you over them, steep dives, platforms banked to one side, and two kinds of speed tunnel. A block tunnel is a narrow corridor between stacked red blocks under a green roof; a pipe tunnel curls the track up into a tube whose lower sides are green, so you can ride up the walls, with red above. The top of either tunnel is a platform too: a ramp up the middle of some pipes takes you over the top instead of through the boost, and some launch ramps drop you straight onto a roof. Touching anything red ends the run, and so does falling off. You score a point for each new section you reach. The track is generated as you go, sized to your speed so every section can be crossed.
+Every run starts in a speed tunnel. After it the track throws everything at you: red cubes in set patterns, tall pillars, wide barriers, long blocks running along the track, gateways, blocks that slide across alone or in pairs, narrow strips, platforms that shift sideways, gaps, ramps that launch you over them, steep dives, platforms banked to one side, long stretches of scattered blocks around a winding way through, and speed tunnels. A tunnel is an arch as wide as the track, green outside and red inside: roll down the middle for the boost without touching its walls, or hug the track's edge, run into the arch's foot and steer in to roll up its curve onto the top. Some launch ramps drop you straight onto an arch's top. The ball flies off crests and the tops of dives, steers less in the air, and bounces when it lands hard. Touching anything red ends the run, and so does falling off. You score a point for each new section you reach. The track is generated as you go, sized to your speed so every section can be crossed.
 
 ## Build
 
@@ -78,6 +78,8 @@ Each game supplies a `Game` descriptor with its name, description, and callbacks
 Source code and built-in artwork are available under the MIT license.
 
 The interface uses [Libre Bodoni](https://github.com/googlefonts/Libre-Bodoni) for headings and [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) for small text. See `LICENSE-LIBRE-BODONI` and `LICENSE-NOTO-SANS`. The PSP build includes pre-rendered glyphs, so it needs no font files at runtime.
+
+The XMB icon, `assets/ICON0.PNG`, is drawn by `tools/make_icon.py`; the game's synthesized sound clips come from `tools/make_sounds.py`.
 
 To regenerate the tables with Pillow installed, run `python tools/make_ui_fonts.py NotoSans.ttf LibreBodoni.ttf src/ui_font_data.h` with the variable fonts.
 

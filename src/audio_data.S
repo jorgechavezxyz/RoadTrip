@@ -46,6 +46,7 @@ audio_clip_\name\()_end:
     clip knock, audio_data/knock.ulaw
     clip trophy, audio_data/trophy.ulaw
     clip confetti, audio_data/confetti.ulaw
+    clip sad_horn, audio_data/sad_horn.ulaw
     clip slurp, audio_data/slurp.ulaw
     clip gulp, audio_data/gulp.ulaw
     clip shot, audio_data/shot.ulaw

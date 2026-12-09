@@ -327,6 +327,10 @@ static void end_run(int reason)
         char text[32];
         snprintf(text, sizeof(text), "%u points", score);
         celebrate_start("New best!", text, 70);
+    } else {
+        char text[32];
+        snprintf(text, sizeof(text), "%u points", score);
+        celebrate_lose("You lose!", text, 70);
     }
 }
 

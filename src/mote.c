@@ -1,5 +1,6 @@
 #include "achievements.h"
 #include "arcade.h"
+#include "celebrate.h"
 #include "audio.h"
 #include "arena_grid.h"
 #include "mote_skins.h"
@@ -1071,7 +1072,7 @@ static void step(Input input)
     }
     simulate();
     unsigned now = total_mass(player);
-    if (mass && !now) audio_play(SFX_LOSS);
+    if (mass && !now) { audio_play(SFX_LOSS); celebrate_lose("You lose!", NULL, 40); }
     if (now > high) high = now;
     follow_player(now);
 }

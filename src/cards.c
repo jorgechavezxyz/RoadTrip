@@ -161,7 +161,16 @@ static void turn_changed(unsigned before)
                 snprintf(head, sizeof(head), "You win!");
             celebrate_start(head, title == CARD_COLOR && !match_winners ? "Round won" : titles[title], 10);
         }
-        audio_play(human_won ? SFX_BOARD_WIN : SFX_BOARD_LOSS);
+        /* 21: matching the dealer is a push, neither won nor lost */
+        bool push = false;
+        if (title == CARD_21 && !human_won)
+            for (unsigned i = 0; i < match.humans; ++i) {
+                int total = card_21_total(&match.hands[i]);
+                push |= total <= 21 && total == card_21_total(&match.dealer);
+            }
+        if (human_won) audio_play(SFX_BOARD_WIN);
+        else if (push) audio_play(SFX_DRAW);
+        else celebrate_lose("You lose!", title == CARD_COLOR && !match_winners ? "Round lost" : titles[title], 10);
         return;
     }
     if (before == match.turn) {
@@ -574,6 +583,7 @@ static CardPose pile_pose(Vec3 p, float yaw, bool face_up)
     return pose;
 }
 
+static const float dealer_z = -1.8f; /* 21: the dealer's cards, across the table */
 static const Vec3 deck_spot = {-2.5f, 0, 0.4f}, pile_spot = {0.15f, 0, 0.2f}, muck_spot = {2.6f, 0, 0.4f};
 
 static unsigned relative_seat(unsigned seat) { return (seat + match.seats - viewer) % match.seats; }
@@ -822,10 +832,18 @@ static void place_cards(void)
         mark_located(&match.discard, located);
     }
     if (title == CARD_21) {
+        /* The dealer's hand is across the table, where a flat card shows
+         * barely half its height on the PSP's screen: larger, and propped
+         * up towards the player like cards on a stand. Many cards overlap. */
         const CardPile *dealer = &match.dealer;
+        const float size = 1.8f, tilt = 0.55f, lift = 0.5f * size * table_card_height() * sinf(tilt);
+        float spacing = dealer->count > 1 ? fminf(size * 1.08f, 7.2f / (dealer->count - 1)) : 0;
         for (unsigned i = 0; i < dealer->count; ++i) {
-            Vec3 p = vec((i - (dealer->count - 1) * 0.5f) * 1.6f, 0.012f, -1.9f);
-            table_place(dealer->cards[i], pile_pose(p, 0, i == 0 || match.finished), table_order(p), 0, 0);
+            Vec3 p = vec((i - (dealer->count - 1) * 0.5f) * spacing, 0.012f + lift, dealer_z);
+            CardPose pose = flat(p, 0, i == 0 || match.finished);
+            pose.tilt = tilt;
+            pose.size = size;
+            table_place(dealer->cards[i], pose, table_order(p) + i * 0.01f, 0, 0);
         }
         mark_located(dealer, located);
     }
@@ -919,7 +937,21 @@ static void draw_turn(void)
         snprintf(text, sizeof(text), "%u", match.deck.count);
         spot_label(vec(deck_spot.x - 1.15f, 0, deck_spot.z), -4, mint, text);
     }
-    if (title == CARD_21) spot_label(vec(0, 0, -1.9f), -44, mint, "Dealer");
+    if (title == CARD_21) {
+        /* what the dealer shows: the face-up card until the reveal, then the total */
+        const CardPile *dealer = &match.dealer;
+        int total = card_21_total(&match.dealer);
+        if (!dealer->count) snprintf(text, sizeof(text), "Dealer");
+        else if (match.finished) snprintf(text, sizeof(text), "Dealer %d%s", total, total > 21 ? "  Bust" : "");
+        else {
+            /* the card's value too, where it isn't printed on it: A, J, Q, K */
+            int rank = card_rank(dealer->cards[0]);
+            if (rank == 1) snprintf(text, sizeof(text), "Dealer shows A  (11)");
+            else if (rank > 10) snprintf(text, sizeof(text), "Dealer shows %s  (10)", ranks[rank - 1]);
+            else snprintf(text, sizeof(text), "Dealer shows %d", rank);
+        }
+        spot_label(vec(0, 0, dealer_z + 0.9f), 6, match.finished ? gold : mint, text);
+    }
     if (title == CARD_COLOR) {
         snprintf(text,sizeof(text),"%s  %s",color_names[match.color], match.direction > 0 ? ">" : "<");
         spot_label(vec(pile_spot.x + 1.9f, 0, pile_spot.z), 0, suit_colors[match.color], text);
@@ -1041,6 +1073,7 @@ static void draw_turn(void)
 static void draw_results(MenuAction focus)
 {
     draw_table();
+    if (celebrate_card_pending()) return; /* the win or loss card first */
     /* Dim the table only lightly and sit the panel low, so the final cards
      * (the dealer's hand, the last play) stay in view above it. */
     half_tint_rect(0, 0, WIDTH, HEIGHT, RGB(4, 6, 9));

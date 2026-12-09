@@ -56,8 +56,10 @@ static void finish(unsigned result, const char *message)
     if (result == TABLE_WIN && !local_players) celebrate_start("You win!", message, BOARD_HOP_FRAMES + 12);
     else if (local_players && result != TABLE_DRAW)
         celebrate_start(result == TABLE_WIN ? "Player 1 wins!" : "Player 2 wins!", message, BOARD_HOP_FRAMES + 12);
+    if (result == TABLE_LOSS && !local_players) celebrate_lose("You lose!", message, BOARD_HOP_FRAMES + 12);
     if (local_players) achievement_unlock(ACH_BOARD_DUEL);
     else if (result == TABLE_WIN) achievement_unlock(wins[view.game]);
+    if (!(result == TABLE_LOSS && !local_players)) /* a loss: the card's horn */
     audio_play_after(result == TABLE_WIN || (local_players && result == TABLE_LOSS) ? SFX_BOARD_WIN :
                      result == TABLE_LOSS ? SFX_BOARD_LOSS : SFX_DRAW, BOARD_LAND_MS + 150);
 }

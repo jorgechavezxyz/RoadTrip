@@ -6,7 +6,7 @@ export PATH="$PSPDEV/bin:$PATH"
 repo=$(cd "$(dirname "$0")/.." && pwd)
 timing="$repo/build-timing"
 mkdir -p "$timing/tree"
-cp -R "$repo/CMakeLists.txt" "$repo/src" "$timing/tree/"
+cp -R "$repo/CMakeLists.txt" "$repo/src" "$repo/assets" "$timing/tree/"
 rm -f "$timing/out/EBOOT.PBP"
 psp-cmake -S "$timing/tree" -B "$timing/out" -DCMAKE_BUILD_TYPE=Release -DPERF_LOG=ON
 cmake --build "$timing/out" --clean-first
