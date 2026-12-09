@@ -12,6 +12,7 @@ typedef struct { const uint8_t *start, *end; } Clip;
 #define DECLARE_CLIP(name) extern const uint8_t audio_clip_##name[], audio_clip_##name##_end[]
 #define CLIP(name) {audio_clip_##name, audio_clip_##name##_end}
 DECLARE_CLIP(title);
+DECLARE_CLIP(voidrun);
 DECLARE_CLIP(navigate);
 DECLARE_CLIP(accept);
 DECLARE_CLIP(denied);
@@ -158,7 +159,10 @@ static const Song songs[MUSIC_COUNT] = {
         {24,REST,19,REST,16,19,24,REST,26,REST,24,19,REST,21,19,REST}, BELL,true,true,2},
     /* sly steps for the bluffing game */
     [MUSIC_SNEAK]    = {218,{45,45,41,40,45,45,41,40},0xbb,
-        {12,REST,REST,15,REST,12,REST,REST,11,REST,REST,12,REST,15,17,REST}, PLUCK,true,true,2}
+        {12,REST,REST,15,REST,12,REST,REST,11,REST,REST,12,REST,15,17,REST}, PLUCK,true,true,2},
+    /* driving synthwave arpeggios for Slant: Am, F, C, G */
+    [MUSIC_SLANT]    = {112,{45,45,41,41,48,48,43,43},0x03,
+        {12,15,19,24,19,15,12,19,12,15,19,22,24,22,19,15}, PLUCK,true,true,2}
 };
 
 typedef struct {
@@ -363,9 +367,13 @@ static void render_voice(Voice *voice, int *mix, unsigned count)
 
 static void render_music(void)
 {
-    if (song == MUSIC_MENU) {
+    /* recorded tracks loop a mu-law clip; the rest are synthesized */
+    if (song == MUSIC_MENU || song == MUSIC_VOIDRUN) {
+        const uint8_t *start = song == MUSIC_MENU ? audio_clip_title : audio_clip_voidrun;
+        const uint8_t *end = song == MUSIC_MENU ? audio_clip_title_end : audio_clip_voidrun_end;
+        if (title_sample < start || title_sample >= end) title_sample = start;
         for (unsigned i = 0; i < MIX_SAMPLES; ++i) {
-            if (title_sample == audio_clip_title_end) title_sample = audio_clip_title;
+            if (title_sample == end) title_sample = start;
             music_mix[i] = sample_values[*title_sample++];
         }
         return;
@@ -417,7 +425,7 @@ static void mix_block(int16_t *output)
     for (unsigned n = 0; n < EFFECT_VOICES; ++n)
         render_voice(&effects[n],effects_mix,MIX_SAMPLES);
 
-    int music_level = song == MUSIC_MENU ? 1 : 9;
+    int music_level = song == MUSIC_MENU || song == MUSIC_VOIDRUN ? 1 : 9;
     for (unsigned i = 0; i < MIX_SAMPLES; ++i) {
         if (music_on) { if (music_gain < 256) ++music_gain; }
         else if (music_gain) --music_gain;

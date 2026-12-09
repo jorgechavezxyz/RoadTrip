@@ -4,7 +4,7 @@
 #include "board.h"
 #include "cards.h"
 
-typedef enum { TITLE_SLITHER, TITLE_AGAR, TITLE_DIEP, TITLE_BOARDS, TITLE_CARDS, TITLE_BLOCKS, TITLE_GAME_COUNT } TitleGame;
+typedef enum { TITLE_SLITHER, TITLE_AGAR, TITLE_DIEP, TITLE_BOARDS, TITLE_CARDS, TITLE_BLOCKS, TITLE_RUNNER, TITLE_SLANT, TITLE_GAME_COUNT } TitleGame;
 /* Settings holds only what applies everywhere; each game's own options are on its setup screen. */
 typedef enum { TITLE_OPTIONS_CLOSED = -1, TITLE_MUSIC, TITLE_EFFECTS, TITLE_OPTION_COUNT } TitleOption;
 

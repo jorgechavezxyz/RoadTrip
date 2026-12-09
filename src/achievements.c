@@ -36,13 +36,22 @@ static const AchievementInfo infos[ACH_COUNT] = {
     [ACH_COLOR_WIN]      = {"Last card", "Win a round of UNO against bots", "UNO"},
     [ACH_CHEAT_WIN]      = {"Poker face", "Win Cheat against bots", "Cheat"},
     [ACH_CARD_SHARK]     = {"Card shark", "Win every card game", "Cards"},
-    [ACH_ARCADE_TOUR]    = {"Arcade tour", "Play all 15 games", "Arcade"},
+    [ACH_ARCADE_TOUR]    = {"Arcade tour", "Play all 18 games", "Arcade"},
     [ACH_COLLECTOR]      = {"Collector", "Unlock 20 achievements", "Arcade"},
+    [ACH_BLOCKS_FIRST]   = {"First burst", "Clear a line", "Blockburst"},
+    [ACH_BLOCKS_COMBO]   = {"Combo king", "Clear 3 lines with one piece", "Blockburst"},
+    [ACH_BLOCKS_SCORE]   = {"High roller", "Score 5000 in Classic", "Blockburst"},
+    [ACH_RUN_FIRST]      = {"First steps", "Clear level 1", "Voidrun"},
+    [ACH_RUN_ALL]        = {"Into the void", "Clear all 20 levels", "Voidrun"},
+    [ACH_RUN_WALLS]      = {"Wall walker", "Run on every wall in one run", "Voidrun"},
+    [ACH_RUN_LONG]       = {"Long haul", "Score 2000 in Endless", "Voidrun"},
+    [ACH_RUN_CELLS]      = {"Power hungry", "Grab 50 power cells in one run", "Voidrun"},
 };
 
 #define SAVE_MAGIC 0x50414131u /* "PAA1" */
+/* unlocked_hi holds achievements 32 and up; older saves end before it */
 typedef struct {
-    uint32_t magic, unlocked, played, card_wins;
+    uint32_t magic, unlocked, played, card_wins, unlocked_hi;
 } Progress;
 static Progress progress;
 
@@ -65,7 +74,9 @@ void achievements_load(void)
     FILE *file = fopen("achievements.dat", "rb");
     if (file) {
         Progress loaded;
-        if (fread(&loaded, sizeof(loaded), 1, file) == 1 && loaded.magic == SAVE_MAGIC) progress = loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        size_t got = fread(&loaded, 1, sizeof(loaded), file);
+        if (got >= 4 * sizeof(uint32_t) && loaded.magic == SAVE_MAGIC) progress = loaded;
         fclose(file);
     }
     progress.magic = SAVE_MAGIC;
@@ -73,13 +84,14 @@ void achievements_load(void)
 
 bool achievement_unlocked(Achievement id)
 {
-    return id < ACH_COUNT && (progress.unlocked >> id & 1);
+    if (id >= ACH_COUNT) return false;
+    return id < 32 ? (progress.unlocked >> id & 1) : (progress.unlocked_hi >> (id - 32) & 1);
 }
 
 unsigned achievements_unlocked_count(void)
 {
-    _Static_assert(ACH_COUNT <= 32, "achievements fit one word");
-    return (unsigned)__builtin_popcount(progress.unlocked);
+    _Static_assert(ACH_COUNT <= 64, "achievements fit two words");
+    return (unsigned)(__builtin_popcount(progress.unlocked) + __builtin_popcount(progress.unlocked_hi));
 }
 
 const AchievementInfo *achievement_info(Achievement id)
@@ -90,7 +102,8 @@ const AchievementInfo *achievement_info(Achievement id)
 void achievement_unlock(Achievement id)
 {
     if (id >= ACH_COUNT || achievement_unlocked(id)) return;
-    progress.unlocked |= 1u << id;
+    if (id < 32) progress.unlocked |= 1u << id;
+    else progress.unlocked_hi |= 1u << (id - 32);
     save();
     if (queued < QUEUE) {
         queue[queued++] = (uint8_t)id;

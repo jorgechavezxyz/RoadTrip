@@ -15,11 +15,14 @@ typedef enum {
     ACH_SOLITAIRE_WIN, ACH_BLACKJACK, ACH_POKER_FLUSH, ACH_POKER_WIN, ACH_FISH_WIN, ACH_COLOR_WIN,
     ACH_CHEAT_WIN, ACH_CARD_SHARK,
     ACH_ARCADE_TOUR, ACH_COLLECTOR,
+    ACH_BLOCKS_FIRST, ACH_BLOCKS_COMBO, ACH_BLOCKS_SCORE,
+    ACH_RUN_FIRST, ACH_RUN_ALL, ACH_RUN_WALLS, ACH_RUN_LONG, ACH_RUN_CELLS,
     ACH_COUNT
 } Achievement;
 
-/* The 15 games, for "play every game": arenas 0-2, boards 3-8, cards 9-14. */
-enum { ACH_GAME_SLOTS = 15, ACH_BOARD_SLOT = 3, ACH_CARD_SLOT = 9 };
+/* The 17 games, for "play every game": arenas 0-2, boards 3-8, cards 9-14,
+ * Blockburst 15, Voidrun 16, Slant 17. */
+enum { ACH_GAME_SLOTS = 18, ACH_SLANT_SLOT = 17, ACH_BOARD_SLOT = 3, ACH_CARD_SLOT = 9, ACH_BLOCKS_SLOT = 15, ACH_RUNNER_SLOT = 16 };
 
 typedef struct {
     const char *name, *detail, *game;

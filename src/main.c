@@ -4,6 +4,8 @@
 #include "audio.h"
 #include "launcher.h"
 #include "blocks.h"
+#include "runner.h"
+#include "slant.h"
 #include "board_bot.h"
 #include <math.h>
 #include <stddef.h>
@@ -19,7 +21,7 @@ PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER);
 static const Game *const games[TITLE_GAME_COUNT] = {
     [TITLE_SLITHER] = &coil_game, [TITLE_AGAR] = &mote_game,
     [TITLE_DIEP] = &tank_game, [TITLE_BOARDS] = &board_game, [TITLE_CARDS] = &card_game,
-    [TITLE_BLOCKS] = &blocks_game
+    [TITLE_BLOCKS] = &blocks_game, [TITLE_RUNNER] = &runner_game, [TITLE_SLANT] = &slant_game
 };
 static const unsigned dpad = PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_LEFT | PSP_CTRL_RIGHT;
 
@@ -404,7 +406,7 @@ int main(void)
         if (!settings.effects == audio_effects_enabled()) audio_toggle_effects();
         if (settings.difficulty < DIFFICULTY_COUNT) difficulty = settings.difficulty;
         if (settings.tab <= 2) tab = settings.tab;
-        if (settings.arena <= TITLE_DIEP || settings.arena == TITLE_BLOCKS) arena = settings.arena;
+        if (settings.arena <= TITLE_DIEP || settings.arena == TITLE_BLOCKS || settings.arena == TITLE_RUNNER || settings.arena == TITLE_SLANT) arena = settings.arena;
         if (settings.board < BOARD_TITLE_COUNT) board = settings.board;
         if (settings.card < CARD_TITLE_COUNT) card = settings.card;
         two_players = settings.two_players;
@@ -615,22 +617,24 @@ int main(void)
                     else if (direction == PSP_CTRL_RIGHT && header_focus == 0) { header_focus = 1; audio_play(SFX_MENU); }
                     else if (direction == PSP_CTRL_DOWN) { header_focus = -1; audio_play(SFX_MENU); }
                 }
-                else if (direction == PSP_CTRL_UP && (tab == 0 ? arena != TITLE_BLOCKS : tab == 1 ? board < 3 : card < 3)) {
+                else if (direction == PSP_CTRL_UP && (tab == 0 ? arena <= TITLE_DIEP : tab == 1 ? board < 3 : card < 3)) {
                     header_focus = 0;
                     audio_play(SFX_MENU);
                 }
                 else if (tab == 2) card = move_card_focus(card, direction);
                 else if (tab == 1) board = move_board_focus(board, direction);
                 else {
-                    /* web games: Slither, Agar, Diep on top, Blockburst below Slither */
-                    if (arena == TITLE_BLOCKS) {
-                        if (direction == PSP_CTRL_UP) arena = TITLE_SLITHER;
-                    } else if (direction == PSP_CTRL_DOWN) {
-                        arena = TITLE_BLOCKS;
-                    } else if (direction == PSP_CTRL_LEFT || direction == PSP_CTRL_RIGHT) {
-                        int next = (int)arena + (direction == PSP_CTRL_LEFT ? -1 : 1);
-                        if (next >= TITLE_SLITHER && next <= TITLE_DIEP) arena = (TitleGame)next;
-                    }
+                    /* web games, a 3x2 grid: Slither, Agar, Diep on top,
+                     * Blockburst, Voidrun, Slant below */
+                    static const TitleGame grid[2][3] = {{TITLE_SLITHER, TITLE_AGAR, TITLE_DIEP},
+                                                         {TITLE_BLOCKS, TITLE_RUNNER, TITLE_SLANT}};
+                    int gr = arena <= TITLE_DIEP ? 0 : 1;
+                    int gc = gr == 0 ? (int)arena : arena == TITLE_BLOCKS ? 0 : arena == TITLE_RUNNER ? 1 : 2;
+                    if (direction == PSP_CTRL_DOWN && gr == 0) gr = 1;
+                    else if (direction == PSP_CTRL_UP && gr == 1) gr = 0;
+                    else if (direction == PSP_CTRL_LEFT && gc > 0) --gc;
+                    else if (direction == PSP_CTRL_RIGHT && gc < 2) ++gc;
+                    arena = grid[gr][gc];
                 }
                 if (tab != previous_tab || arena != previous_arena || board != previous_board || card != previous_card)
                     audio_play(SFX_MENU);
@@ -653,8 +657,10 @@ int main(void)
                             setup_level = setup_two_players ? 2 : 3;
                         if (tab == 2 && setup_level < minimum_card_bots(card, setup_two_players)) ++setup_level;
                         audio_play(SFX_MENU);
-                    } else if (arena == TITLE_BLOCKS) {
-                        launch = games[arena]; /* Blockburst has its own setup screen */
+                    } else if (arena > TITLE_DIEP) {
+                        launch = games[arena]; /* these have their own setup screens */
+                        achievement_game_played(arena == TITLE_BLOCKS ? ACH_BLOCKS_SLOT
+                                                : arena == TITLE_RUNNER ? ACH_RUNNER_SLOT : ACH_SLANT_SLOT);
                     } else {
                         setup = SETUP_ARENA_LEVEL;
                         audio_play(SFX_MENU);

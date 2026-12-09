@@ -8,6 +8,8 @@
 
 #include "launcher_art.h"
 #include "blocks.h"
+#include "runner.h"
+#include "slant.h"
 #include "board_cover_art.h"
 #include "card_cover_art.h"
 
@@ -15,7 +17,7 @@ static const Color header = RGB(24, 35, 47);
 static const Color line = RGB(72, 98, 123);
 static const Color sky = RGB(178, 219, 249);
 static const char *const difficulty_names[] = {"Easy", "Normal", "Hard"};
-static const char *const arena_names[] = {"Slither", "Agar", "Diep", "Blockburst"};
+static const char *const arena_names[] = {"Slither", "Agar", "Diep", "Blockburst", "Voidrun", "Slant"};
 
 static void draw_status(void)
 {
@@ -50,13 +52,14 @@ static void draw_status(void)
 
 /* ---- Shared pieces ---- */
 
-static const char *const arena_blurbs[] = {
-    "Eat glowing orbs to grow longer. Cut across rival snakes to make them crash.",
-    "Eat anything smaller than you. Split to catch prey and steer clear of giants.",
-    "Break shapes and rival tanks for points, then upgrade your class and stats.",
-    "Fit pieces on the grid and fill whole rows or columns to clear them.",
+/* short enough for the small info card beside the covers */
+static const char *const arena_short[] = {
+    "Eat orbs, grow long, cut off rivals.", "Eat smaller cells, split, avoid giants.",
+    "Break shapes, upgrade your tank.", "Fill rows and columns to clear them.",
+    "Run the tunnel, flip onto any wall.",
+    "Roll down a track through a neon city.",
 };
-static const char *const arena_players[] = {"Snake arena", "Cell arena", "Tank arena", "Block puzzle"};
+static const char *const arena_players[] = {"Snake arena", "Cell arena", "Tank arena", "Block puzzle", "Tunnel runner", "Downhill roller"};
 static const char *const board_blurbs[] = {
     "The classic duel of kings", "Jump pieces and crown your kings", "Chinese chess across the river",
     "Surround territory and capture stones", "Japanese chess, with captured pieces dropped back",
@@ -144,17 +147,13 @@ static void draw_focus_line(int y, const char *name, const char *blurb, const ch
 static void draw_arenas(TitleGame game, Difficulty difficulty)
 {
     /* the web games in the same grid as the other tabs: three, then one more */
-    int focus = game == TITLE_BLOCKS ? 3 : (int)game;
-    for (int i = 0; i < 4; ++i) {
-        const Color *art = i == 3 ? blocks_cover() : covers[i];
+    int focus = game == TITLE_BLOCKS ? 3 : game == TITLE_RUNNER ? 4 : game == TITLE_SLANT ? 5 : (int)game;
+    for (int i = 0; i < 6; ++i) {
+        const Color *art = i == 3 ? blocks_cover() : i == 4 ? runner_cover() : i == 5 ? slant_cover() : covers[i];
         draw_cover(20 + i % 3 * 150, 70 + i / 3 * 77, art, i == focus);
     }
-    /* the arena difficulty sits in the empty spots of the second row */
     (void)difficulty;
-    ui_card(170, 147, 290, 70, false);
-    label(182, 158, 1, UI_MUTED, arena_names[focus]);
-    draw_wrapped(182, 174, 266, 3, UI_TEXT, arena_blurbs[focus]);
-    draw_focus_line(225, arena_names[focus], focus < 3 ? arena_blurbs[focus] : "Clear rows and columns", arena_players[focus]);
+    draw_focus_line(225, arena_names[focus], arena_short[focus], arena_players[focus]);
 }
 
 static void draw_board_collection(BoardTitle board)

@@ -10,6 +10,8 @@ audio_clip_\name\()_end:
     .endm
 
     clip title, audio_data/title.ulaw
+    /* ZenoStar by Centurion_of_war, CC0 (see README) */
+    clip voidrun, audio_data/voidrun.ulaw
     clip navigate, audio_data/navigate.ulaw
     clip accept, audio_data/accept.ulaw
     clip denied, audio_data/denied.ulaw

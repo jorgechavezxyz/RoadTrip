@@ -10,6 +10,7 @@
  *  - three placements in a row without a clear reset the combo
  *  - the run ends when no piece left in the hand fits anywhere */
 #include "blocks.h"
+#include "achievements.h"
 #include "arcade.h"
 #include "audio.h"
 #include "celebrate.h"
@@ -381,6 +382,8 @@ static void place(void)
                     }
                 }
         lines_total += (unsigned)lines;
+        achievement_unlock(ACH_BLOCKS_FIRST);
+        if (lines >= 3) achievement_unlock(ACH_BLOCKS_COMBO);
         since_clear = 0;
         combo += (unsigned)lines;
         unsigned gained = (unsigned)(lines * n * (combo / 2.0f) * s->count);
@@ -393,6 +396,7 @@ static void place(void)
         }
         if (fever) gained *= 2;
         score += gained;
+        if (opts.mode == MODE_CLASSIC && score >= 5000) achievement_unlock(ACH_BLOCKS_SCORE);
         char text[24];
         float px = BOARD_X + cx * cell, py = BOARD_Y + cy * cell;
         if (opts.mode == MODE_RUSH) {

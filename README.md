@@ -1,6 +1,6 @@
 # Roadtrip
 
-Roadtrip is a PSP homebrew collection with 16 offline web, board, and card games. Use L and R to switch tabs, the D-pad to choose a game, and Cross to open its setup screen, where you pick that game's options before playing. The cog in the top corner (or Triangle) opens Settings for music and sound effects, and the trophy button (or Square) shows the 32 achievements.
+Roadtrip is a PSP homebrew collection with 18 offline web, board, and card games. Use L and R to switch tabs, the D-pad to choose a game, and Cross to open its setup screen, where you pick that game's options before playing. The cog in the top corner (or Triangle) opens Settings for music and sound effects, and the trophy button (or Square) shows the 40 achievements.
 
 ## Play
 
@@ -46,6 +46,18 @@ Triangle pauses the arena and opens Stat Build. Use Up or Down on the nub or D-p
 
 Bullet Range adds 10 percent of a projectile's base lifetime per point, allowing bullets and tracking shots to travel farther. Stationary traps use their usual lifetime.
 
+### Voidrun
+
+Run down a tunnel floating in space as a little 8-bit alien. Pick its colours on the Skin row: Grey, Green, Nebula, Ember, Shadow or Gold. You run forward on your own. Move with the D-pad or the analog nub, and jump with Cross or Up. Walk off the edge of a wall and the next wall becomes the floor; the camera rolls to match. Fall through a hole and you are lost in the void. Cracked tiles give way a moment after you step on them, and gold power cells float over the tiles.
+
+Levels mode has 20 tunnels, each longer and faster than the last; clearing one unlocks the next. Endless mode never ends, speeds up as you go, and changes the tunnel's shape at glowing gates. Your score is the distance plus 10 per power cell. Easy, Normal and Hard change the speed and how many holes there are. The tunnels are generated, not drawn by hand.
+
+### Slant
+
+Steer a chrome ball down an endless track through a synthwave city. The ball rolls by itself and keeps speeding up; steering left and right with the D-pad or the analog nub is the only control, and the nub steers harder the further you push it. Steering has momentum, so the ball slides a little.
+
+Every run starts in a speed tunnel. After it the track throws everything at you: pink blocks, tall pillars and gateways, wide barriers, blocks that slide across, narrow strips, platforms that shift sideways, gaps, ramps that launch you over them, steep dives, platforms banked to one side, and more speed tunnels with pink brick walls. Touching anything pink ends the run, and so does falling off. You score a point for each new section you reach. The track is generated as you go, sized to your speed so every section can be crossed.
+
 ## Build
 
 Install [PSPDEV](https://pspdev.github.io/) and put its bin directory on your PATH. On Windows, PSPDEV can run under WSL. From this source directory:
@@ -72,5 +84,7 @@ To regenerate the tables with Pillow installed, run `python tools/make_ui_fonts.
 ### Audio credits
 
 The title screen uses [Game Music Loop 6 by XtremeFreddy](https://pixabay.com/sound-effects/musical-game-music-loop-6-144641/) under the [Pixabay Content License](https://pixabay.com/service/license-summary/). The in-game version is downmixed, trimmed for looping, and encoded for PSP playback. This recording is covered by its own license.
+
+Voidrun plays [ZenoStar by Centurion_of_war](https://opengameart.org/node/126662) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The in-game version is downmixed, resampled, and encoded for PSP playback.
 
 Navigation, stat confirmation, denied actions, panel opening, and card draws use [Kenney Interface Sounds](https://kenney.nl/assets/interface-sounds) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The clips come from `click_001`, `confirmation_001`, `error_001`, `open_001`, and `drop_001`. The other tracks and synthesized cues are original to Roadtrip.
