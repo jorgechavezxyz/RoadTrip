@@ -1,3 +1,6 @@
 /build/
 __pycache__/
 /build-timing/
+/build-3ds/
+/build-bench/
+/build-3ds-bench/

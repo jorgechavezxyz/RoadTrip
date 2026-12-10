@@ -313,7 +313,7 @@ static void choose_square(void)
 bool table_match_step(Input input, unsigned direction)
 {
     if (view.result) return false;
-    if (!local_players && view.position.side < 0 && !view.review) return bot_step();
+    if (!local_players && (view.position.side < 0 || board_autoplay) && !view.review) return bot_step();
     if (view.promotion) {
         unsigned choice = input.pressed & (PSP_CTRL_CROSS | PSP_CTRL_CIRCLE);
         if (!choice) return false;
@@ -497,3 +497,12 @@ void table_match_after_load(void)
     audio_music(view.game == XIANGQI ? MUSIC_XIANGQI : view.game == GO ? MUSIC_GO :
                 view.game == SHOGI ? MUSIC_SHOGI : MUSIC_REVERSI);
 }
+
+#ifdef __3DS__
+void table_match_set_cursor(int at)
+{
+    if (at < 0 || at >= table_width(view.game) * table_height(view.game)) return;
+    view.cursor = at;
+    if (placement()) refresh_hints();
+}
+#endif

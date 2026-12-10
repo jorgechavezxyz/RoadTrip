@@ -4,6 +4,9 @@
 #include "audio.h"
 #include "board_bot.h"
 #include "table_match.h"
+#ifdef __3DS__
+#include "platform_3ds.h"
+#endif
 #include <math.h>
 #include <pspctrl.h>
 #include <pspkernel.h>
@@ -17,7 +20,11 @@ typedef enum {
     PLAYING, PLAYER_WON, BOT_WON, DRAW_STALEMATE, DRAW_MATERIAL, DRAW_REPETITION, DRAW_QUIET
 } Result;
 
-enum { HISTORY_SIZE = 128, RING_SIDES = 16 };
+/* Turned pieces, marks and shadows are 12-sided: on these screens a piece is
+ * at most ~40 pixels tall, where 12 and 16 sides look the same, and chess
+ * draws a quarter fewer triangles (on the 3DS, the difference between 45
+ * and 60 frames a second). */
+enum { HISTORY_SIZE = 128, RING_SIDES = 12 };
 enum { CUE_MOVE = 1, CUE_LANDING = 2, CUE_CAPTURE = 4 };
 static BoardPosition position;
 static BoardMove legal[BOARD_MOVE_MAX], last_move;
@@ -27,6 +34,8 @@ static BoardMode mode;
 static unsigned bot_level = 5;
 static BoardTitle game_choice;
 static bool local_players, handoff, flipped;
+/* The benchmark sets this: the bots play both sides. */
+bool board_autoplay;
 static bool recent_squares[BOARD_SQUARES];
 
 /* Replay of the last move (L): the board as it stood before, then the piece
@@ -50,6 +59,9 @@ enum { LOG_MAX = 512 };
 static struct { char text[14]; int8_t side; } move_log[LOG_MAX];
 static unsigned log_count, log_scroll;
 static bool log_open;
+#ifdef __3DS__
+static int mini_board_tap(void); /* the lower screen's board, near the end */
+#endif
 
 static void log_move(int side, const char *text)
 {
@@ -558,9 +570,19 @@ static void step(Input input)
         camera_dirty = true;
         audio_play(SFX_MENU);
     }
+#ifdef __3DS__
+    /* a tap on the lower screen's board: go there and press A */
+    int tapped = mini_board_tap();
+    if (tapped >= 0 && (extended() || promotion_square < 0)) { /* the promotion choice is chess's alone */
+        if (extended()) table_match_set_cursor(tapped);
+        else cursor = tapped;
+        input.pressed |= PSP_CTRL_CROSS;
+        mesh_dirty = true;
+    }
+#endif
     /* A bot waits for the last move to finish landing (and, in Reversi,
      * for every disc to turn) before it answers. */
-    if (anim_t && !local_players && !match_finished() && active_side() < 0) return;
+    if (anim_t && !local_players && !match_finished() && (active_side() < 0 || board_autoplay)) return;
     if (extended()) {
         int previous_side = active_side();
         const TableView *view = table_view();
@@ -602,7 +624,7 @@ static void step(Input input)
         if (local_players && active_side() != previous_side) handoff = true;
         return;
     }
-    if (!local_players && position.side == BOARD_DARK) {
+    if (!local_players && (position.side == BOARD_DARK || board_autoplay)) {
         place_bot_move();
         return;
     }
@@ -654,7 +676,7 @@ static DrawPoint project(Point3 point)
     float slope = overhead ? .32f : angled ? .60f : .55f;
     float scale = (overhead ? 444.f : angled ? 430.f : 451.f) /
                   (13.0f + z * slope - point.y * rise);
-    return (DrawPoint){198 + x * scale, 120 - (z * rise + point.y * slope) * scale};
+    return (DrawPoint){BOARD_VIEW_W / 2 + 2 + x * scale, 120 - (z * rise + point.y * slope) * scale};
 }
 
 static bool visible_face(DrawPoint a, DrawPoint b, DrawPoint c)
@@ -712,6 +734,12 @@ static void rim(float outer, float inner, float height, Color color)
 }
 
 static const float circle[RING_SIDES][2] = {
+    {1,0}, {.866f,.5f}, {.5f,.866f}, {0,1}, {-.5f,.866f}, {-.866f,.5f},
+    {-1,0}, {-.866f,-.5f}, {-.5f,-.866f}, {0,-1}, {.5f,-.866f}, {.866f,-.5f}
+};
+/* Sixteenths of a turn, for the rook's battlements and the queen's coronet,
+ * which keep their old proportions. */
+static const float sixteenths[16][2] = {
     {1,0}, {.924f,.383f}, {.707f,.707f}, {.383f,.924f}, {0,1},
     {-.383f,.924f}, {-.707f,.707f}, {-.924f,.383f}, {-1,0},
     {-.924f,-.383f}, {-.707f,-.707f}, {-.383f,-.924f}, {0,-1},
@@ -953,12 +981,17 @@ static void ring_normal(const Ring *rings, unsigned count, unsigned row, float *
     *up = dr / length;
 }
 
-static float ring_light(unsigned i, float radial, float up)
+static float ring_light_toward(float u, float v, float radial, float up)
 {
-    float across = -.54f * circle[i][0] - .48f * circle[i][1];
+    float across = -.54f * u - .48f * v;
     if (flipped) across = -across;
     float diffuse = fmaxf(0, radial * across + .69f * up);
     return diffuse * (.79f + .21f * diffuse);
+}
+
+static float ring_light(unsigned i, float radial, float up)
+{
+    return ring_light_toward(circle[i][0], circle[i][1], radial, up);
 }
 
 static Color turned_color(int side, float light)
@@ -996,11 +1029,32 @@ static void shaded_top(Point3 center, Ring ring, const Color rim_colors[RING_SID
     colored_triangle(mid, previous, first, fill, rim_colors[RING_SIDES - 1], rim_colors[0]);
 }
 
-static void turned(Point3 center, const Ring *rings, unsigned count, int side)
+/* A turned body's colours depend on its profile, side, the board's
+ * orientation and the game, never on where it stands, so each is worked out
+ * once and kept: rebuilding the pieces (every frame while one moves) then
+ * only has to project points. */
+enum { TURNED_ROWS = 18, TURNED_KEPT = 24 };
+typedef struct {
+    const Ring *rings;
+    int8_t side;
+    bool flipped;
+    uint8_t mode, count;
+    Color rows[TURNED_ROWS][RING_SIDES], top[RING_SIDES], fill;
+} TurnedColors;
+
+static const TurnedColors *turned_colors(const Ring *rings, unsigned count, int side)
 {
-    Color lower[RING_SIDES], upper[RING_SIDES];
-    DrawPoint low[RING_SIDES], high[RING_SIDES];
-    for (unsigned row = 0; row < count; ++row) {
+    static TurnedColors kept[TURNED_KEPT];
+    static unsigned used, next;
+    for (unsigned k = 0; k < used; ++k) {
+        const TurnedColors *t = &kept[k];
+        if (t->rings == rings && t->side == side && t->flipped == flipped && t->mode == (uint8_t)mode &&
+            t->count == count)
+            return t;
+    }
+    TurnedColors *t = &kept[used < TURNED_KEPT ? used++ : next++ % TURNED_KEPT];
+    *t = (TurnedColors){rings, (int8_t)side, flipped, (uint8_t)mode, (uint8_t)count, {{0}}, {0}, 0};
+    for (unsigned row = 0; row < count && row < TURNED_ROWS; ++row) {
         float radial, up;
         ring_normal(rings, count, row, &radial, &up);
         /* the foot sits in its own shade */
@@ -1023,34 +1077,54 @@ static void turned(Point3 center, const Ring *rings, unsigned count, int side)
             /* (ivory is already light: a rim would wash out its shaded side) */
             if (rim_light > .2f && side != BOARD_LIGHT) c = mix(c, RGB(150,112,82), (rim_light - .2f) * .45f);
             if (foot > 0) c = mix(c, piece_color(side, 0), foot);
-            upper[i] = c;
-            high[i] = project(ring_point(center, rings[row], i));
+            t->rows[row][i] = c;
         }
-        if (row) ring_band(low, high, lower, upper);
-        memcpy(low, high, sizeof(low));
-        memcpy(lower, upper, sizeof(lower));
     }
-    for (unsigned i = 0; i < RING_SIDES; ++i)
-        upper[i] = mix(upper[i], piece_color(side, 4), .52f);
-    shaded_top(center, rings[count - 1], upper, mix(piece_color(side, 3), piece_color(side, 4), .74f));
+    unsigned last = (count < TURNED_ROWS ? count : TURNED_ROWS) - 1;
+    for (unsigned i = 0; i < RING_SIDES; ++i) t->top[i] = mix(t->rows[last][i], piece_color(side, 4), .52f);
+    t->fill = mix(piece_color(side, 3), piece_color(side, 4), .74f);
+    return t;
+}
+
+static void turned(Point3 center, const Ring *rings, unsigned count, int side)
+{
+    const TurnedColors *colors = turned_colors(rings, count, side);
+    if (count > TURNED_ROWS) count = TURNED_ROWS;
+    DrawPoint low[RING_SIDES], high[RING_SIDES];
+    for (unsigned row = 0; row < count; ++row) {
+        for (unsigned i = 0; i < RING_SIDES; ++i) high[i] = project(ring_point(center, rings[row], i));
+        if (row) ring_band(low, high, colors->rows[row - 1], colors->rows[row]);
+        memcpy(low, high, sizeof(low));
+    }
+    shaded_top(center, rings[count - 1], colors->top, colors->fill);
 }
 
 /* Raised teeth around a rim, part of the turned body: count teeth, each
- * span ring sides wide, between radii inner and outer, from y0 up to y1. */
+ * span sixteenths of a turn wide, between radii inner and outer, from y0
+ * up to y1. */
+static DrawPoint tooth_point(Point3 center, float height, float radius, unsigned i)
+{
+    return project(stretched((Point3){center.x + radius * ring_squash * sixteenths[i][0], center.y + height,
+                                      center.z + radius * sixteenths[i][1]}));
+}
+
 static void crenels(Point3 center, unsigned count, unsigned span, float inner, float outer, float y0, float y1, int side)
 {
-    unsigned step = RING_SIDES / count;
+    unsigned step = 16 / count;
+    Color top = mix(piece_color(side, 3), piece_color(side, 4), .7f);
     for (unsigned t = 0; t < count; ++t) {
         unsigned first = t * step;
         for (unsigned k = 0; k < span; ++k) {
-            unsigned i = (first + k) % RING_SIDES, j = (i + 1) % RING_SIDES;
-            DrawPoint ob_i = project(ring_point(center, (Ring){y0, outer}, i)), ob_j = project(ring_point(center, (Ring){y0, outer}, j));
-            DrawPoint ot_i = project(ring_point(center, (Ring){y1, outer}, i)), ot_j = project(ring_point(center, (Ring){y1, outer}, j));
-            DrawPoint ib_i = project(ring_point(center, (Ring){y0, inner}, i)), ib_j = project(ring_point(center, (Ring){y0, inner}, j));
-            DrawPoint it_i = project(ring_point(center, (Ring){y1, inner}, i)), it_j = project(ring_point(center, (Ring){y1, inner}, j));
-            Color wall_i = turned_color(side, ring_light(i, 1, 0)), wall_j = turned_color(side, ring_light(j, 1, 0));
-            Color in_i = turned_color(side, ring_light(i, -1, 0) * .7f), in_j = turned_color(side, ring_light(j, -1, 0) * .7f);
-            Color top = mix(piece_color(side, 3), piece_color(side, 4), .7f);
+            unsigned i = (first + k) % 16, j = (i + 1) % 16;
+            DrawPoint ob_i = tooth_point(center, y0, outer, i), ob_j = tooth_point(center, y0, outer, j);
+            DrawPoint ot_i = tooth_point(center, y1, outer, i), ot_j = tooth_point(center, y1, outer, j);
+            DrawPoint ib_i = tooth_point(center, y0, inner, i), ib_j = tooth_point(center, y0, inner, j);
+            DrawPoint it_i = tooth_point(center, y1, inner, i), it_j = tooth_point(center, y1, inner, j);
+            float ui = sixteenths[i][0], vi = sixteenths[i][1], uj = sixteenths[j][0], vj = sixteenths[j][1];
+            Color wall_i = turned_color(side, ring_light_toward(ui, vi, 1, 0));
+            Color wall_j = turned_color(side, ring_light_toward(uj, vj, 1, 0));
+            Color in_i = turned_color(side, ring_light_toward(ui, vi, -1, 0) * .7f);
+            Color in_j = turned_color(side, ring_light_toward(uj, vj, -1, 0) * .7f);
             if (visible_face(ob_i, ob_j, ot_j)) colored_triangle(ob_i, ob_j, ot_j, wall_i, wall_j, wall_j);
             if (visible_face(ob_i, ot_j, ot_i)) colored_triangle(ob_i, ot_j, ot_i, wall_i, wall_j, wall_i);
             if (visible_face(ib_j, ib_i, it_i)) colored_triangle(ib_j, ib_i, it_i, in_j, in_i, in_i);
@@ -1059,11 +1133,11 @@ static void crenels(Point3 center, unsigned count, unsigned span, float inner, f
             colored_triangle(ot_i, it_j, it_i, top, top, top);
         }
         /* the two cut ends of the tooth */
-        unsigned ends[2] = {first, (first + span) % RING_SIDES};
+        unsigned ends[2] = {first, (first + span) % 16};
         for (unsigned e = 0; e < 2; ++e) {
             unsigned i = ends[e];
-            DrawPoint a = project(ring_point(center, (Ring){y0, inner}, i)), b = project(ring_point(center, (Ring){y0, outer}, i));
-            DrawPoint c = project(ring_point(center, (Ring){y1, outer}, i)), d = project(ring_point(center, (Ring){y1, inner}, i));
+            DrawPoint a = tooth_point(center, y0, inner, i), b = tooth_point(center, y0, outer, i);
+            DrawPoint c = tooth_point(center, y1, outer, i), d = tooth_point(center, y1, inner, i);
             Color end = piece_color(side, e ? 2 : 3);
             colored_triangle(a, b, c, end, end, end);
             colored_triangle(a, c, d, end, end, end);
@@ -1263,19 +1337,16 @@ static void miniature(int piece, Point3 center)
 {
     int side = piece > 0 ? BOARD_LIGHT : BOARD_DARK;
     /* Turned profiles, foot to crown: a stepped base, a fillet, the stem,
-     * a collar (two rings close together) and the head. */
-    static const Ring pawn[] = {{0,.31f},{.035f,.35f},{.065f,.345f},{.085f,.31f},{.11f,.29f},{.15f,.245f},
-                                {.27f,.13f},{.39f,.10f},{.41f,.165f},{.445f,.165f},{.465f,.11f},{.49f,.135f},
-                                {.55f,.178f},{.63f,.172f},{.70f,.125f},{.74f,.06f},{.752f,.02f}};
-    static const Ring foot[] = {{0,.33f},{.035f,.37f},{.07f,.365f},{.09f,.33f},{.115f,.315f},{.145f,.285f},{.19f,.245f}};
-    static const Ring bishop[] = {{.19f,.245f},{.30f,.17f},{.50f,.12f},{.525f,.215f},{.56f,.215f},{.585f,.13f},
-                                  {.63f,.18f},{.72f,.215f},{.81f,.195f},{.89f,.135f},{.95f,.07f},
-                                  {.975f,.06f},{1.0f,.075f},{1.03f,.07f},{1.055f,.035f},{1.065f,.01f}};
+     * a collar (two rings close together) and the head.
+     * Rings that lay within a hundredth of a unit (a third of a pixel) of the
+     * line through their neighbours were left out: they cost triangles and
+     * changed nothing on screen. */
+    static const Ring pawn[] = {{0,.31f},{.035f,.35f},{.065f,.345f},{.27f,.13f},{.39f,.10f},{.41f,.165f},{.445f,.165f},{.465f,.11f},{.55f,.178f},{.63f,.172f},{.70f,.125f},{.752f,.02f}};
+    static const Ring foot[] = {{0,.33f},{.035f,.37f},{.07f,.365f},{.19f,.245f}};
+    static const Ring bishop[] = {{.19f,.245f},{.30f,.17f},{.50f,.12f},{.525f,.215f},{.56f,.215f},{.585f,.13f},{.63f,.18f},{.72f,.215f},{.81f,.195f},{.975f,.06f},{1.0f,.075f},{1.03f,.07f},{1.065f,.01f}};
     static const Ring rook[] = {{.19f,.245f},{.26f,.215f},{.56f,.20f},{.585f,.265f},{.615f,.265f},
                                 {.645f,.30f},{.80f,.30f},{.80f,.215f},{.745f,.215f}};
-    static const Ring queen[] = {{.19f,.25f},{.27f,.195f},{.55f,.135f},{.575f,.245f},{.61f,.245f},{.635f,.15f},
-                                 {.69f,.20f},{.80f,.18f},{.95f,.285f},{.99f,.255f},{1.0f,.13f},
-                                 {1.04f,.10f},{1.075f,.07f},{1.10f,.075f},{1.125f,.06f},{1.15f,.03f},{1.16f,.01f}};
+    static const Ring queen[] = {{.19f,.25f},{.27f,.195f},{.55f,.135f},{.575f,.245f},{.61f,.245f},{.635f,.15f},{.69f,.20f},{.80f,.18f},{.95f,.285f},{.99f,.255f},{1.0f,.13f},{1.075f,.07f},{1.125f,.06f},{1.16f,.01f}};
     static const Ring king[] = {{.19f,.26f},{.27f,.205f},{.57f,.14f},{.60f,.27f},{.64f,.27f},{.67f,.16f},
                                 {.73f,.22f},{.86f,.20f},{.97f,.30f},{1.0f,.28f},{1.03f,.15f},{1.07f,.10f}};
     static const Ring checker[] = {{0,.377f},{.032f,.414f},{.064f,.414f},{.076f,.397f},
@@ -2211,7 +2282,9 @@ static void update_board_meshes(void)
             if (!float_piece) float_piece = cells[replay_to];
         }
         shown_cells = replay_cells;
-        moving = true;
+        /* only the move itself animates; before and after, the pieces stand
+         * still, and a change of cells is caught below */
+        moving = replay_t > REPLAY_BEFORE && replay_t <= REPLAY_BEFORE + REPLAY_MOVE;
     } else if (anim_t) {
         animate(cells, w * h);
         moving = true;
@@ -2311,6 +2384,11 @@ void board_panel_detail(int y, Color color, const char *text)
 
 void board_panel_hints(const ControlHint *hints, unsigned count)
 {
+#ifdef __3DS__
+    /* touch buttons along the bottom of the 3DS's lower screen */
+    bottom_screen_hints(hints, count);
+    return;
+#endif
     int top = 247 - (int)count * 17;
     rect(BOARD_PANEL_TEXT, top - 6, BOARD_PANEL_INNER, 1, UI_BORDER);
     for (unsigned i = 0; i < count; ++i) {
@@ -2368,7 +2446,12 @@ static void draw_match_panel(MenuAction focus)
             ui_center(left + 13, top + 4, 1, paper, initials[i]);
         }
         label(x, 181, 1, gold, piece_names[promotions[promotion_choice]]);
+#ifdef __3DS__
+        board_panel_hints((const ControlHint[]){{BUTTON_CONFIRM, "Promote"}, {BUTTON_BACK, "Cancel"},
+                                                {BUTTON_DPAD_HORIZONTAL, "Piece"}}, 3);
+#else
         board_panel_hints((const ControlHint[]){{BUTTON_CONFIRM, "Promote"}, {BUTTON_BACK, "Cancel"}}, 2);
+#endif
         return;
     }
 
@@ -2414,7 +2497,7 @@ static void draw_handoff(void)
                         second ? "Player 2's turn" : "Player 1's turn";
     ui_center(WIDTH / 2, 110, 3, UI_TEXT, title);
     ui_center(WIDTH / 2, 157, 1, UI_MUTED,
-              second ? "Pass the PSP to Player 2" : "Pass the PSP to Player 1");
+              second ? "Pass the " CONSOLE_NAME " to Player 2" : "Pass the " CONSOLE_NAME " to Player 1");
     ui_action(175, 184, 130, 27, "Continue", BUTTON_CONFIRM, true);
 }
 
@@ -2473,7 +2556,7 @@ static void draw_captures(void)
             widths[k] = 15 + (items[k][0] ? label_width(1, items[k]) + 1 : 0) + 4;
             width += widths[k];
         }
-        int x = light ? 384 - width + 4 : 8;
+        int x = light ? BOARD_VIEW_W - 8 - width + 4 : 8;
         half_tint_rect(x - 4, 3, width + 2, 18, RGB(6, 8, 10));
         for (int k = 1; k < kinds; ++k) {
             if (!taken[k]) continue;
@@ -2491,7 +2574,7 @@ static void draw_move_log(void)
 {
     const int x = 10, y = 26, w = 200, row = 13, visible = 13;
     int height = 30 + visible * row + 18;
-    half_tint_rect(0, 0, 392, HEIGHT, RGB(4, 6, 9));
+    half_tint_rect(0, 0, BOARD_VIEW_W, HEIGHT, RGB(4, 6, 9));
     ui_panel(x, y, w, height);
     rect(x + 1, y + 1, w - 2, 3, UI_ACCENT);
     label(x + 10, y + 10, 1, UI_TEXT, "Moves");
@@ -2519,6 +2602,185 @@ static void draw_move_log(void)
     prompt(x + 150, hy, BUTTON_BACK, UI_MUTED, "Close");
 }
 
+#ifdef __3DS__
+/* The 3DS's lower screen: the match panel (laid out for the PSP's right
+ * edge, shifted to the left side) and the moves played so far. */
+static MenuAction bottom_focus;
+
+static void draw_move_column(int x, int y, int w, int h)
+{
+    const int row = 11;
+    ui_panel(x, y, w, h);
+    label(x + 8, y + 7, 1, UI_TEXT, "Moves");
+    char text[24];
+    snprintf(text, sizeof(text), w >= 120 ? "%u played" : "%u", log_count);
+    label(x + w - 8 - label_width(1, text), y + 7, 1, UI_MUTED, text);
+    rect(x + 6, y + 20, w - 12, 1, UI_BORDER);
+    int visible = (h - 28) / row;
+    if (!log_count) ui_center(x + w / 2, y + 40, 1, UI_MUTED, "No moves yet");
+    /* newest last, like a score sheet; two columns where there is room */
+    int columns = w >= 150 ? 2 : 1, per_column = visible, shown = columns * per_column;
+    int first = (int)log_count > shown ? (int)log_count - shown : 0;
+    for (int index = first; index < (int)log_count; ++index) {
+        int slot = index - first, cx = x + 6 + (slot / per_column) * ((w - 12) / columns);
+        int ty = y + 26 + (slot % per_column) * row;
+        bool newest = index == (int)log_count - 1;
+        snprintf(text, sizeof(text), "%d", index + 1);
+        int nx = columns == 1 ? 16 : 22;
+        label(cx + nx - label_width(1, text), ty, 1, UI_MUTED, text);
+        bool light = move_log[index].side > 0;
+        if (extended() && (table_view()->game == GO || table_view()->game == REVERSI)) light = !light; /* first plays black */
+        disk(cx + nx + 9, ty + 4, 3, light ? RGB(240, 226, 196) : RGB(70, 62, 58));
+        label(cx + nx + 16, ty, 1, newest ? gold : paper, move_log[index].text);
+    }
+}
+
+/* A flat copy of the board that can be touched: a tap moves the cursor
+ * there and presses A, so a piece is picked up with one tap and put down
+ * with another. Drawn the way the main view faces. */
+static int mini_x, mini_y, mini_cell;
+
+static bool mini_board_live(void)
+{
+    if (run_ended() || paused || handoff || replay_t || log_open) return false;
+    return local_players || active_side() == BOARD_LIGHT;
+}
+
+static void draw_mini_board(int x, int y, int max_w, int max_h)
+{
+    bool tables = extended();
+    const TableView *view = table_view();
+    TableGame game = tables ? view->game : GO;
+    int w = tables ? table_width(game) : 8, h = tables ? table_height(game) : 8;
+    int cell = max_w / w < max_h / h ? max_w / w : max_h / h;
+    if (cell > 18) cell = 18;
+    x += (max_w - cell * w) / 2;
+    y += (max_h - cell * h) / 2;
+    mini_x = x;
+    mini_y = y;
+    mini_cell = cell;
+    const int8_t *cells = tables ? view->position.cells : position.squares;
+    int cursor_at = tables ? view->cursor : cursor;
+    int picked = tables ? view->selected : selected;
+    bool points = tables && (game == GO || game == XIANGQI); /* played on the lines, not in the squares */
+    const ThemeColors *colors = theme();
+    Color wood = tables && game == GO ? colors->go : colors->wood;
+    Color base = tables ? (game == REVERSI ? colors->felt : wood) : colors->dark;
+
+    rect(x - 3, y - 3, cell * w + 6, cell * h + 6, shade_of(colors->frame, .3f));
+    rect(x - 2, y - 2, cell * w + 4, cell * h + 4, colors->frame);
+    rect(x, y, cell * w, cell * h, base);
+    Color line = shade_of(base, .45f);
+    for (int row = 0; row < h; ++row) {
+        for (int col = 0; col < w; ++col) {
+            int cx = x + col * cell, cy = y + row * cell;
+            if (!tables && (row + col) % 2 == 0) rect(cx, cy, cell, cell, colors->light);
+            else if (tables && !points) {
+                rect(cx, cy, cell, 1, line);
+                rect(cx, cy, 1, cell, line);
+            }
+        }
+    }
+    if (points) {
+        int half = cell / 2;
+        for (int row = 0; row < h; ++row) rect(x + half, y + row * cell + half, (w - 1) * cell + 1, 1, line);
+        for (int col = 0; col < w; ++col) {
+            if (game == XIANGQI && col > 0 && col < w - 1) {
+                /* the river splits the files between the fifth and sixth ranks */
+                rect(x + col * cell + half, y + half, 1, 4 * cell + 1, line);
+                rect(x + col * cell + half, y + 5 * cell + half, 1, 4 * cell + 1, line);
+            } else {
+                rect(x + col * cell + half, y + half, 1, (h - 1) * cell + 1, line);
+            }
+        }
+    }
+
+    for (int d = 0; d < w * h; ++d) {
+        int at = flipped ? w * h - 1 - d : d;
+        int cx = x + (d % w) * cell, cy = y + (d / w) * cell;
+        int mid_x = cx + cell / 2, mid_y = cy + cell / 2;
+        bool last = tables ? view->have_last && (view->last.to == at || view->last.from == at)
+                           : have_last && (last_move.to == at || last_move.from == at);
+        if (last) half_tint_rect(cx + 1, cy + 1, cell - 2, cell - 2, RGB(250, 214, 90));
+        if (at == picked) {
+            half_tint_rect(cx + 1, cy + 1, cell - 2, cell - 2, RGB(120, 220, 170));
+            half_tint_rect(cx + 1, cy + 1, cell - 2, cell - 2, RGB(120, 220, 170));
+        }
+        bool target = false;
+        if (tables) target = game != GO && (view->hints[at] & TABLE_MARK_MOVE); /* in Go nearly every point is open */
+        else for (unsigned i = 0; i < legal_count && picked >= 0; ++i)
+            if (legal[i].from == picked && legal[i].to == at) { target = true; break; }
+
+        int piece = cells[at];
+        if (piece) {
+            int side = piece > 0 ? BOARD_LIGHT : BOARD_DARK;
+            int r = cell / 2 - 1;
+            if (tables && (game == GO || game == REVERSI)) {
+                /* the player who moves first plays black */
+                Color stone = side == BOARD_LIGHT ? RGB(26, 26, 30) : RGB(240, 238, 230);
+                disk(mid_x, mid_y, r, side == BOARD_LIGHT ? RGB(90, 90, 96) : RGB(150, 146, 136));
+                disk(mid_x, mid_y, r - 1, stone);
+            } else {
+                Color fill = piece_color(side, 3), rim = piece_color(side, side == BOARD_LIGHT ? 1 : 0);
+                Color ink = tables && game == XIANGQI ? (side == BOARD_LIGHT ? RGB(178, 34, 30) : RGB(30, 26, 24))
+                          : side == BOARD_LIGHT ? RGB(60, 42, 30) : RGB(236, 222, 196);
+                if (tables) {
+                    /* wooden pieces for both sides, the other side's a shade darker */
+                    fill = side == BOARD_LIGHT ? RGB(238, 214, 170) : RGB(200, 168, 120);
+                    rim = RGB(120, 84, 50);
+                    if (game != XIANGQI) ink = side == BOARD_LIGHT ? RGB(40, 28, 18) : RGB(110, 26, 22);
+                }
+                disk(mid_x, mid_y, r, rim);
+                disk(mid_x, mid_y, r - 1, fill);
+                const char *text = "";
+                if (tables) text = table_piece_symbol(game, abs(piece));
+                else if (abs(piece) == CROWN) text = "K";
+                else if (mode == BOARD_CHESS) {
+                    static const char *const letters[] = {"", "P", "N", "B", "R", "Q", "K"};
+                    text = letters[abs(piece) <= KING ? abs(piece) : 0];
+                }
+                if (text[0] && !text[1]) ui_center(mid_x, mid_y - 4, 1, ink, text);
+                else if (text[0]) {
+                    char first[2] = {text[0], 0}; /* two-letter symbols: the first is enough here */
+                    ui_center(mid_x, mid_y - 4, 1, ink, first);
+                }
+            }
+        }
+        if (target) disk(mid_x, mid_y, piece ? 2 : 3, piece ? capture_color : RGB(70, 190, 140));
+        if (at == cursor_at) {
+            outline(cx, cy, cell, cell, gold);
+            outline(cx + 1, cy + 1, cell - 2, cell - 2, gold);
+        }
+        if (mini_board_live()) bottom_touch_zone(cx, cy, cell, cell, d);
+    }
+}
+
+/* The cell tapped this frame, in the board's own numbering, or -1. */
+static int mini_board_tap(void)
+{
+    int d = bottom_touch_tap();
+    if (d < 0 || !mini_board_live()) return -1;
+    int n = extended() ? table_width(table_view()->game) * table_height(table_view()->game) : 64;
+    if (d >= n) return -1;
+    return flipped ? n - 1 - d : d;
+}
+
+static void board_bottom_panel(int top, int bottom)
+{
+    /* The panel's title (the game's name) goes under the screen's header,
+     * which already shows it; that leaves room for Shogi's hands below. */
+    draw_translate(6 - BOARD_PANEL_X, top - 45);
+    if (extended()) table_draw_panel(bottom_focus);
+    else draw_match_panel(bottom_focus);
+    draw_translate(0, 0);
+    int left = BOARD_PANEL_W + 12, h = bottom - top - 4;
+    int board_w = h < 150 ? h : 150;
+    draw_mini_board(left, top + 2, board_w, h);
+    int list_x = mini_x + mini_cell * (extended() ? table_width(table_view()->game) : 8) + 8;
+    draw_move_column(list_x, top + 2, BOTTOM_W - 6 - list_x, bottom - top - 2);
+}
+#endif
+
 static void draw_view(MenuAction focus)
 {
     if (handoff) {
@@ -2541,18 +2803,24 @@ static void draw_view(MenuAction focus)
     draw_sparks();
     draw_board_labels();
     draw_captures();
+#ifdef __3DS__
+    bottom_focus = focus;
+    bottom_screen_panel(board_bottom_panel);
+#else
     if (extended()) table_draw_panel(focus);
     else draw_match_panel(focus);
+#endif
     if (log_open && !replay_t && !run_ended()) draw_move_log();
     if (replay_t) {
         /* a tag over the board so a replay is never mistaken for play */
         const char *text = replay_t <= REPLAY_BEFORE ? "Replay: before" :
                            replay_t <= REPLAY_BEFORE + REPLAY_MOVE ? "Replay: the move" : "Replay: after";
         int w = label_width(1, text) + 20;
-        half_tint_rect(196 - w / 2, 6, w, 16, RGB(8, 7, 6));
-        half_tint_rect(196 - w / 2, 6, w, 16, RGB(8, 7, 6));
-        rect(196 - w / 2, 21, w, 1, gold);
-        ui_center(196, 10, 1, gold, text);
+        const int mid = BOARD_VIEW_W / 2;
+        half_tint_rect(mid - w / 2, 6, w, 16, RGB(8, 7, 6));
+        half_tint_rect(mid - w / 2, 6, w, 16, RGB(8, 7, 6));
+        rect(mid - w / 2, 21, w, 1, gold);
+        ui_center(mid, 10, 1, gold, text);
     }
 }
 

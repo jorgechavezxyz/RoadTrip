@@ -11,6 +11,7 @@
  *    little thickness (THICK): a body that has already sunk deeper than that
  *    below a face's plane has missed it, and falls on out of the tunnel. */
 #include "voidrun_world.h"
+#include "button_names.h"
 #include <math.h>
 #include <string.h>
 
@@ -185,7 +186,7 @@ float vr_support_height(int kind, float z)
  *  traits, cost, look, alternate of, colours (light, body, shade, accent) */
 #define C3(a, b, c) {a, b, c}
 const VrCharacter vr_characters[VR_CHARACTER_COUNT] = {
-    {"Dasher", "Balanced all-rounder", "Builds speed; hold Cross to fall slower",
+    {"Dasher", "Balanced all-rounder", "Builds speed; hold " CROSS_NAME " to fall slower",
      10.0f, 7.4f, 44, 32, 8.6f, 0.24f, 24, 1, 0, 3.2f, 0, 0, TR_BUILDUP | TR_HOLD_SLOWFALL, 0, 0, 0,
      {C3(150, 236, 170), C3(86, 190, 120), C3(40, 112, 74), C3(255, 214, 96)}},
     {"Glider", "Speed and momentum", "Carries its speed into long, low jumps",
@@ -194,7 +195,7 @@ const VrCharacter vr_characters[VR_CHARACTER_COUNT] = {
     {"Gecko", "High jumper", "Huge, floaty jumps; no small hops",
      9.2f, 6.8f, 34, 26, 11.0f, 0.30f, 22, 0.8f, 0, 6.0f, 0, 0, 0, 90, 2, 0,
      {C3(200, 240, 110), C3(140, 196, 60), C3(78, 118, 30), C3(255, 90, 140)}},
-    {"Rabbit", "Never stops bouncing", "Bounces on landing; hold Cross to go higher",
+    {"Rabbit", "Never stops bouncing", "Bounces on landing; hold " CROSS_NAME " to go higher",
      12.0f, 7.6f, 40, 38, 8.2f, 0.26f, 24, 1, 0, 3.2f, 0, 0, TR_BOUNCE, 140, 5, 0,
      {C3(255, 236, 236), C3(236, 196, 206), C3(160, 120, 140), C3(255, 120, 170)}},
     {"Kid", "Light and floaty", "Floats down; light on fragile tiles",
@@ -209,10 +210,10 @@ const VrCharacter vr_characters[VR_CHARACTER_COUNT] = {
     {"Architect", "Bridge builder", "Builds energy bridges over gaps",
      10.0f, 7.0f, 38, 28, 8.6f, 0.24f, 24, 1, 0, 3.2f, 4, 1.15f, TR_BRIDGE, 340, 9, 0,
      {C3(150, 230, 255), C3(80, 170, 220), C3(36, 96, 140), C3(255, 200, 60)}},
-    {"Pupil", "Gravity bender", "Cross in the air flips gravity; hold to float",
+    {"Pupil", "Gravity bender", CROSS_NAME " in the air flips gravity; hold to float",
      9.2f, 6.8f, 36, 30, 7.8f, 0.24f, 24, 1, 0, 3.2f, 0, 0, TR_GRAVITY, 400, 3, 0,
      {C3(230, 200, 255), C3(170, 130, 230), C3(96, 64, 150), C3(120, 240, 200)}},
-    {"Comet", "Midair propulsion", "Cross in the air dashes; again to stop",
+    {"Comet", "Midair propulsion", CROSS_NAME " in the air dashes; again to stop",
      9.2f, 6.8f, 36, 28, 8.6f, 0.24f, 24, 1, 0, 3.2f, 0, 0, TR_DASH, 480, 4, 0,
      {C3(255, 170, 120), C3(236, 100, 70), C3(150, 46, 40), C3(255, 240, 160)}},
     {"Snowrunner", "Winter Dasher", "Grips ice and builds speed",

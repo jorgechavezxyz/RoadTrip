@@ -335,7 +335,7 @@ static unsigned shown_refit_options;
 static bool paused, refitting, allocating, menu_stick_held, autofire, autospin;
 static Difficulty difficulty = DIFFICULTY_NORMAL;
 static unsigned stat_selection;
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
 /* Debug stress test, toggled with Select in timing builds. */
 static bool stress;
 #endif
@@ -456,7 +456,7 @@ static void start(uint32_t seed)
     shown_refit_options = 0;
     paused = refitting = allocating = false;
     autofire = autospin = false;
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
     stress = false;
 #endif
     view = camera_scale;
@@ -485,7 +485,7 @@ static void open_field(uint32_t seed, Difficulty selected_difficulty)
 
 static bool can_hit_tank(unsigned id, unsigned owner)
 {
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
     /* Shots pass through tanks during the stress test, so every one lives out its range. */
     if (stress) return false;
 #endif
@@ -1260,7 +1260,7 @@ static void respawn_player(void)
 }
 
 /* One tick of the field from the tanks' commands. */
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
 /* Every bot at max level in a heavy-firing class, ringed around the player on
  * screen and firing nonstop: the most tanks, shots and drones the field can hold. */
 static void stress_field(void)
@@ -1297,14 +1297,14 @@ static void simulate(void)
 {
     PERF_SPLIT(4);
     ++frames;
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
     if (stress) stress_field();
 #endif
     bool firing[PILOTS] = {false};
     for (unsigned i = 0; i < PILOTS; ++i) {
         if (!(humans & (1u << i))) {
             firing[i] = rival_step(i);
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
             if (stress) firing[i] = true;
 #endif
         } else if (tanks[i].hp) {
@@ -1403,7 +1403,7 @@ static void step(Input input)
         return;
     }
     PERF_PLAY_STEP();
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
     if (input.pressed & PSP_CTRL_SELECT) {
         stress = !stress;
         /* Afterwards the bots go back to normal: respawned as fresh tanks. */
@@ -1637,6 +1637,7 @@ static void draw_hud(void)
 
     /* Controls that change state, top left. */
     bool armed = rigs[player->build].count != 0;
+#ifndef __3DS__ /* on the 3DS these are touch buttons on the lower screen (below) */
     int x = 8;
     if (armed) x += hud_chip(x, 8, BUTTON_L, autofire ? blue : UI_MUTED,
                              autofire ? "Auto fire on" : "Auto fire") + 4;
@@ -1648,6 +1649,9 @@ static void draw_hud(void)
         x += hud_chip(x, 32, BUTTON_TRIANGLE, gold, text) + 4;
     }
     if (option_count()) hud_chip(x, 32, BUTTON_SQUARE, gold, "Upgrade");
+#else
+    (void)hud_chip;
+#endif
     if (player->hp && !paused && !allocating && !refitting) feed_draw(8, 56);
 
     /* Leaderboard, top right. */
@@ -1692,12 +1696,30 @@ static void draw_hud(void)
         disk(417 + (int)(tanks[i].pos.x * 49 / FIELD_W),
              205 + (int)(tanks[i].pos.y * 53 / FIELD_H), i ? 1 : 2, i ? red : blue);
     }
-    if (frames < 540) {
+#ifdef __3DS__
+    {
+        /* every control as a touch button, the toggles and upgrades included */
+        ControlHint list[8];
+        unsigned n = 0;
+        list[n++] = (ControlHint){BUTTON_STICK, "Move"};
+        list[n++] = (ControlHint){BUTTON_DPAD, "Aim"};
+        list[n++] = (ControlHint){BUTTON_CONFIRM, "Fire"};
+        if (armed) list[n++] = (ControlHint){BUTTON_L, autofire ? "Auto fire on" : "Auto fire"};
+        list[n++] = (ControlHint){BUTTON_R, autospin ? "Auto spin on" : "Auto spin"};
+        unsigned points = available_points(player);
+        if (points) list[n++] = (ControlHint){BUTTON_TRIANGLE, points > 1 ? "Stat points" : "Stat point"};
+        if (option_count()) list[n++] = (ControlHint){BUTTON_SQUARE, "Upgrade"};
+        list[n++] = (ControlHint){BUTTON_START, "Pause"};
+        gameplay_guide(196, list, n);
+    }
+#else
+    if (GUIDE_STAYS || frames < 540) {
         gameplay_guide(196, (const ControlHint[]){
             {BUTTON_STICK, "Move"}, {BUTTON_DPAD, "Aim"},
             {BUTTON_CONFIRM, "Fire"}, {BUTTON_START, "Pause"}
         }, 4);
     }
+#endif
 }
 
 /* Word-wrapped text; returns the y below the last line. */
@@ -1772,7 +1794,7 @@ static void draw_refit(void)
     }
     ui_card(65, footer, 104, 19, selection == count);
     ui_center(117, footer + 5, 1, selection == count ? UI_TEXT : UI_MUTED, "Keep current");
-    const char *note = selection == count ? "Refit later with Square" : builds[option_build(selection)].note;
+    const char *note = selection == count ? "Refit later with " SQUARE_NAME : builds[option_build(selection)].note;
     ui_center(117, footer + 26, 1, UI_MUTED, note);
     draw_build_info(selection == count ? tanks[0].build : option_build(selection), footer + 57);
     button_icon(20, footer + 38, BUTTON_STICK, white);

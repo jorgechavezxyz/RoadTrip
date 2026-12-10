@@ -14,6 +14,12 @@
 #include <stdio.h>
 #include <string.h>
 #include <pspctrl.h>
+#ifdef __3DS__
+#include "platform_3ds.h"
+#define JUMP_HINT "Jump (hold)" /* fits a touch button */
+#else
+#define JUMP_HINT "Jump (hold: higher)"
+#endif
 
 static const float pi = 3.14159265f;
 
@@ -1282,7 +1288,54 @@ static void draw_shards(void)
 
 /* ---- drawing: HUD and overlays ---- */
 
-static void draw_hud(void)
+#ifdef __3DS__
+/* The 3DS's lower screen: distance, the level's progress, shards, the
+ * runners in reserve and the bridge meter, all off the tunnel view. */
+static void runner_bottom_panel(int top, int bottom)
+{
+    (void)bottom;
+    char text[48];
+    float metres = pl.z - start_z;
+    if (metres < 0) metres = 0;
+    snprintf(text, sizeof(text), "%u m", (unsigned)metres);
+    label(14, top + 8, 3, UI_TEXT, text);
+    if (endless) {
+        snprintf(text, sizeof(text), "Best %u m", save_data.best_m > (unsigned)metres ? save_data.best_m : (unsigned)metres);
+        label(16, top + 40, 1, RGB(236, 200, 112), text);
+    } else {
+        label(16, top + 40, 1, UI_MUTED, vr_levels[level].name);
+        float done = vr_builder.length ? (pl.z - start_z) / (vr_builder.length * VR_ROW_LEN - start_z) : 0;
+        done = done < 0 ? 0 : done > 1 ? 1 : done;
+        rect(16, top + 54, 288, 5, RGB(30, 34, 50));
+        rect(16, top + 54, (int)(288 * done), 5, RGB(66, 207, 223));
+        snprintf(text, sizeof(text), "%u%%", (unsigned)(done * 100));
+        label(304 - label_width(1, text), top + 40, 1, UI_MUTED, text);
+    }
+    /* shards, with the diamond */
+    snprintf(text, sizeof(text), "%u", run_shards);
+    int x = 304 - label_width(2, text);
+    label(x, top + 12, 2, RGB(140, 236, 246), text);
+    for (int i = -5; i <= 5; ++i) {
+        int half = 5 - (i < 0 ? -i : i);
+        rect(x - 14 - half, top + 20 + i, 2 * half + 1, 1, RGB(66, 207, 223));
+    }
+    int row = top + 70;
+    bottom_box(12, row, 296, 34);
+    label(20, row + 13, 1, UI_MUTED, "Runners");
+    for (int i = 0; i < reserves; ++i) blit_runner(pl.character, false, 0, 84 + i * 22, row + 27, 1); /* y is the feet */
+    const VrCharacter *rc = runner_char();
+    if (rc->traits & TR_BRIDGE) {
+        label(176, row + 13, 1, UI_MUTED, "Bridge");
+        rect(222, row + 15, 76, 5, RGB(30, 34, 50));
+        rect(222, row + 15, (int)(76 * pl.energy), 5, rc->bridge_rows <= 3 ? RGB(255, 186, 80) : RGB(120, 240, 255));
+    }
+}
+#endif
+
+/* The stats in the corners of the tunnel view (on the 3DS they are on the
+ * lower screen instead: runner_bottom_panel). */
+#ifndef __3DS__
+static void draw_hud_stats(const VrCharacter *rc)
 {
     char text[48];
     float metres = pl.z - start_z;
@@ -1304,12 +1357,22 @@ static void draw_hud(void)
     label(x, 8, 2, RGB(140, 236, 246), text);
     for (int i = -4; i <= 4; ++i) { int half = 4 - (i < 0 ? -i : i); rect(x - 12 - half, 16 + i, 2 * half + 1, 1, RGB(66, 207, 223)); }
     for (int i = 0; i < reserves; ++i) blit_runner(pl.character, false, 0, 460 - i * 18, 52, 1);
-    const VrCharacter *rc = runner_char();
     if (rc->traits & TR_BRIDGE) {
         label(362, 60, 1, UI_MUTED, "Bridge");
         rect(408, 63, 60, 4, RGB(30, 34, 50));
         rect(408, 63, (int)(60 * pl.energy), 4, rc->bridge_rows <= 3 ? RGB(255, 186, 80) : RGB(120, 240, 255));
     }
+}
+#endif
+
+static void draw_hud(void)
+{
+    const VrCharacter *rc = runner_char();
+#ifdef __3DS__
+    bottom_screen_panel(runner_bottom_panel);
+#else
+    draw_hud_stats(rc);
+#endif
     if ((rc->traits & TR_GRAVITY) && !pl.grounded && pl.float_time > 0 && pl.float_time < 1)
         rect(WIDTH / 2 - 20, 250, (int)(40 * (1 - pl.float_time)), 3, RGB(200, 160, 255));
     if (flash) {
@@ -1672,7 +1735,7 @@ static void draw_crew(void)
     stat_bar(180, 168, "Handling", (c->lat_max + c->ground_accel / 10 - 8.5f) / 4);
     label(180, 186, 1, RGB(236, 200, 112), c->ability_name);
     char text[48];
-    if (owned) snprintf(text, sizeof(text), crew_row == save_data.character ? "Running" : "Cross: run as %s", c->name);
+    if (owned) snprintf(text, sizeof(text), crew_row == save_data.character ? "Running" : CROSS_NAME ": run as %s", c->name);
     else snprintf(text, sizeof(text), "Unlock: %u Flux Shards (you have %u)", (unsigned)c->cost, save_data.shards);
     label(180, 210, 1, owned ? UI_ACCENT : UI_TEXT, text);
     control_guide(250, (const ControlHint[]){{BUTTON_DPAD_HORIZONTAL, "Runner"}, {BUTTON_CONFIRM, owned ? "Pick" : "Unlock"}, {BUTTON_BACK, "Back"}}, 3);
@@ -1757,12 +1820,12 @@ static void draw(MenuAction focus)
         gpu_scene_end();
         draw_hud();
         if (save_data.dev) draw_dev();
-        if (!paused && !failed && !cleared && pl.z - start_z < 25)
-            gameplay_guide(226, (const ControlHint[]){{BUTTON_DPAD_HORIZONTAL, "Move"}, {BUTTON_CONFIRM, "Jump (hold: higher)"}, {BUTTON_START, "Pause"}}, 3);
+        if (!paused && !failed && !cleared && (GUIDE_STAYS || pl.z - start_z < 25))
+            gameplay_guide(226, (const ControlHint[]){{BUTTON_DPAD_HORIZONTAL, "Move"}, {BUTTON_CONFIRM, JUMP_HINT}, {BUTTON_START, "Pause"}}, 3);
         if (paused || ((failed || cleared) && end_timer > 30)) {
             char detail[80];
             float metres = pl.z - start_z;
-            if (paused) snprintf(detail, sizeof(detail), "Square: restart");
+            if (paused) snprintf(detail, sizeof(detail), SQUARE_NAME ": restart");
             else if (endless) snprintf(detail, sizeof(detail), "%u m   Best %u m\nFlux Shards %u", (unsigned)metres, save_data.best_m, run_shards);
             else snprintf(detail, sizeof(detail), "%s\nFlux Shards %u", vr_levels[level].name, run_shards);
             ui_menu_primary = cleared ? (level + 1 < VR_LEVEL_COUNT && level_open(level + 1) ? "Next level" : "Run again") : "Try again";

@@ -137,8 +137,13 @@ static Color legible(Color color)
     return RGB(r, g, b);
 }
 
+#ifdef __3DS__
+static void rank_board_at(int x, int y, const char *title, const RankEntry *rows, unsigned count,
+                          unsigned you_rank, unsigned you_score, Color you_color)
+#else
 void rank_board(int x, int y, const char *title, const RankEntry *rows, unsigned count,
                 unsigned you_rank, unsigned you_score, Color you_color)
+#endif
 {
     bool listed = false;
     for (unsigned i = 0; i < count; ++i) listed |= rows[i].you;
@@ -186,7 +191,11 @@ void feed_push(Color color, const char *format, ...)
     ++feed_count;
 }
 
+#ifdef __3DS__
+static void feed_draw_at(int x, int y)
+#else
 void feed_draw(int x, int y)
+#endif
 {
     /* drop expired lines, oldest first */
     while (feed_count && feed[0].age >= FEED_LIFE) {
@@ -203,3 +212,65 @@ void feed_draw(int x, int y)
         ++feed[i].age;
     }
 }
+
+#ifdef __3DS__
+/* On the 3DS the leaderboard and the kill feed go to the bottom screen:
+ * the game's calls only note what to show, and the panel draws it. */
+#include "platform_3ds.h"
+
+enum { BOARD_ROWS = 12 };
+static struct {
+    bool shown;
+    char title[24];
+    RankEntry rows[BOARD_ROWS];
+    char names[BOARD_ROWS][24];
+    unsigned count, you_rank, you_score;
+    Color you_color;
+} board_copy;
+static bool feed_shown;
+
+static void arena_panel(int top, int bottom)
+{
+    /* in play, the whole panel steers: drag from anywhere, like the Circle Pad */
+    if (!bottom_screen_menu_open()) {
+        bottom_touch_stick(0, top, BOTTOM_W, bottom - top);
+        ui_center(BOTTOM_W / 2, bottom - 12, 1, RGB(70, 84, 96), "Drag here to steer");
+    }
+    int y = top + 6;
+    if (board_copy.shown) {
+        rank_board_at((BOTTOM_W - RANK_BOARD_W) / 2, y, board_copy.title, board_copy.rows, board_copy.count,
+                      board_copy.you_rank, board_copy.you_score, board_copy.you_color);
+        y += 25 + (int)board_copy.count * 11 + 20;
+    }
+    if (feed_shown && y + 14 <= bottom) feed_draw_at(8, y);
+    board_copy.shown = feed_shown = false;
+}
+
+void rank_board(int x, int y, const char *title, const RankEntry *rows, unsigned count,
+                unsigned you_rank, unsigned you_score, Color you_color)
+{
+    (void)x;
+    (void)y;
+    if (count > BOARD_ROWS) count = BOARD_ROWS;
+    snprintf(board_copy.title, sizeof(board_copy.title), "%s", title);
+    for (unsigned i = 0; i < count; ++i) {
+        board_copy.rows[i] = rows[i];
+        snprintf(board_copy.names[i], sizeof(board_copy.names[i]), "%s", rows[i].name ? rows[i].name : "");
+        board_copy.rows[i].name = board_copy.names[i];
+    }
+    board_copy.count = count;
+    board_copy.you_rank = you_rank;
+    board_copy.you_score = you_score;
+    board_copy.you_color = you_color;
+    board_copy.shown = true;
+    bottom_screen_panel(arena_panel);
+}
+
+void feed_draw(int x, int y)
+{
+    (void)x;
+    (void)y;
+    feed_shown = true;
+    bottom_screen_panel(arena_panel);
+}
+#endif

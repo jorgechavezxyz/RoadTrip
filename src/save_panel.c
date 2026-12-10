@@ -90,7 +90,7 @@ static void save_here(void)
         say(text, true);
         audio_play(SFX_CONFIRM);
     } else {
-        say("Could not write to the memory stick", false);
+        say("Could not write to the " STORAGE_NAME, false);
         audio_play(SFX_DENIED);
     }
     rescan();
@@ -207,7 +207,7 @@ void save_panel_draw(void)
         for (unsigned i = 0; i < 3; ++i)
             ui_center(WIDTH / 2, 106 + (int)i * 16, 1, i == 2 ? gold : UI_MUTED, notice_lines[i]);
         ui_action(180, 166, 120, 28, "OK", BUTTON_CONFIRM, true);
-        rect(0, 240, WIDTH, HEIGHT - 240, UI_BG);
+        if (HINT_STRIP_SHOWN) rect(0, 240, WIDTH, HEIGHT - 240, UI_BG);
         control_guide(246, (const ControlHint[]){{BUTTON_CONFIRM, "OK"}}, 1);
         return;
     }
@@ -232,7 +232,7 @@ void save_panel_draw(void)
     } else {
         ui_center(WIDTH / 2, line, 1, UI_MUTED, "Loading keeps the save in its slot");
     }
-    rect(0, 240, WIDTH, HEIGHT - 240, UI_BG);
+    if (HINT_STRIP_SHOWN) rect(0, 240, WIDTH, HEIGHT - 240, UI_BG);
     if (ask != ASK_NONE)
         control_guide(246, (const ControlHint[]){
             {BUTTON_CONFIRM, ask == ASK_DELETE ? "Delete" : ask == ASK_LOAD ? "Load" : "Replace"},

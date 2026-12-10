@@ -15,6 +15,7 @@ typedef uint16_t Color;
 #define UI_TEXT RGB(247, 243, 232)
 #define UI_MUTED RGB(172, 183, 188)
 #define UI_RETURN_TO_TITLE "Return to Title"
+#include "button_names.h"
 
 typedef struct {
     float x, y;
@@ -107,6 +108,11 @@ const char *tank_perf_phase(void);
 #define PERF_PLAY_STEP() ((void)0)
 #define PERF_PLAY_DRAW() ((void)0)
 #endif
+/* The arena games' stress tests (Select switches them): in timing builds
+ * and the benchmark. */
+#if defined(PERF_HUD) || defined(BENCH)
+#define STRESS_TESTS 1
+#endif
 #ifdef PERF_HUD
 extern uint32_t present_us; /* GPU time of the last frame, or of copying it to video memory */
 #endif
@@ -192,6 +198,20 @@ void prompt(int x, int y, Button button, Color color, const char *action);
 int button_width(Button button);
 void control_guide(int y, const ControlHint *hints, unsigned count);
 void gameplay_guide(int y, const ControlHint *hints, unsigned count);
+/* In-game control hints fade after the opening seconds on the PSP, where
+ * they cover play. The 3DS shows them on its lower screen, so they stay. */
+#ifdef __3DS__
+#define GUIDE_STAYS 1
+#else
+#define GUIDE_STAYS 0
+#endif
+/* The strip under y 240 that holds the control hints on the PSP. The 3DS
+ * shows the hints on its lower screen, so nothing is drawn there. */
+#ifdef __3DS__
+#define HINT_STRIP_SHOWN 0
+#else
+#define HINT_STRIP_SHOWN 1
+#endif
 void ui_center(int x, int y, int scale, Color color, const char *text);
 void ui_tabs(int y, int tab_width, const char *const *names, unsigned count, unsigned active);
 void ui_card(int x, int y, int width, int height, bool focused);

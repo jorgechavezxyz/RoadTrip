@@ -84,7 +84,7 @@ static unsigned ticks, best, last_spark_sound, last_burst_sound;
 static unsigned run_start, run_end, run_kills, run_best_rank, run_peak;
 static unsigned near_miss_wait; /* no whoosh before this tick */
 static bool paused, in_workshop;
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
 static bool stress;
 #endif
 #ifdef PERF_LOG
@@ -439,7 +439,7 @@ static void burst(Snake *snake)
             drop_food(snake->body[j], spark_mass, coat_index(id, body_offset(snake, j)));
 }
 
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
 /* Debug stress test: while toggled on with Select, every snake is full length and laid
  * out in parallel rows across the screen, spaced so no head touches a body. */
 static void stress_arena(void)
@@ -465,7 +465,7 @@ static void start(uint32_t seed)
     arena_radius = ARENA_RADIUS;
     food_count = FOOD;
     paused = false;
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
     stress = false;
 #endif
 #ifdef PERF_LOG
@@ -1105,7 +1105,7 @@ static void step(Input input)
             }
         }
     }
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
     if (input.pressed & PSP_CTRL_SELECT) {
         stress = !stress;
         /* Leaving the stress test bursts every bot into sparks, the worst case
@@ -1580,7 +1580,7 @@ static void draw_scene(void)
              i ? 1 : 2, snake_color(i));
     }
 
-    if (ticks < 225 && snakes[0].alive && !paused) {
+    if ((GUIDE_STAYS || ticks < 225) && snakes[0].alive && !paused) {
         gameplay_guide(247, (const ControlHint[]){
             {BUTTON_DIRECTION, "Steer"}, {BUTTON_CONFIRM, "Boost"}, {BUTTON_START, "Pause"}
         }, 3);

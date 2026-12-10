@@ -17,6 +17,9 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#ifdef __3DS__
+#include "platform_3ds.h"
+#endif
 #include <pspctrl.h>
 
 enum { MAXN = 10, BOARD_PX = 208, BOARD_X = 28, BOARD_Y = 30, HAND = 3, MAX_CELLS = 9 };
@@ -599,6 +602,16 @@ static void step(Input input)
     int old = selected;
     if (input.pressed & (PSP_CTRL_RTRIGGER | PSP_CTRL_TRIANGLE)) select_next(selected, 1);
     if (input.pressed & PSP_CTRL_LTRIGGER) select_next(selected, -1);
+#ifdef __3DS__
+    {
+        /* a tap on a piece in the lower screen's hand picks it */
+        int tapped = bottom_touch_tap();
+        if (tapped >= 0 && tapped < HAND && hand[tapped] >= 0 && !over && !paused) {
+            selected = tapped;
+            clamp_cursor();
+        }
+    }
+#endif
     if (selected != old) {
         audio_play(SFX_CARD_DRAW);
         /* the new piece lifts out of the hand onto the board */
@@ -764,6 +777,42 @@ static void draw_hand(void)
         }
     }
 }
+
+#ifdef __3DS__
+/* The 3DS's lower screen: the hand, large, to tap a piece from, over the
+ * score, best and lines. */
+static void blocks_bottom_panel(int top, int bottom)
+{
+    char text[24];
+    snprintf(text, sizeof(text), "%u", shown_score);
+    label(16, top + 6, 1, UI_MUTED, "Score");
+    label(16, top + 18, 2, UI_TEXT, text);
+    snprintf(text, sizeof(text), "%u", best > score ? best : score);
+    label(140, top + 6, 1, UI_MUTED, "Best");
+    label(140, top + 18, 2, RGB(255, 214, 96), text);
+    snprintf(text, sizeof(text), "%u", lines_total);
+    label(240, top + 6, 1, UI_MUTED, "Lines");
+    label(240, top + 18, 2, UI_TEXT, text);
+    const int slot_w = 96, gap = (BOTTOM_W - HAND * slot_w) / (HAND + 1);
+    int y0 = top + 42, slot_h = bottom - y0 - 2;
+    if (slot_h > 90) slot_h = 90;
+    for (int i = 0; i < HAND; ++i) {
+        int sx = gap + i * (slot_w + gap);
+        bool focused = i == selected && !over;
+        ui_card(sx, y0, slot_w, slot_h, focused);
+        if (focused) ring(sx - 1, y0 - 1, slot_w + 2, slot_h + 2, tones[hand_tone[i]][1]);
+        bottom_touch_zone(sx, y0, slot_w, slot_h, i);
+        if (hand[i] < 0 || hand_age[i] < 0) continue;
+        const Shape *s = &shapes[hand[i]];
+        int size = 16;
+        while (size > 6 && (s->w * size > slot_w - 12 || s->h * size > slot_h - 12)) --size;
+        int bx = sx + (slot_w - s->w * size) / 2, by = y0 + (slot_h - s->h * size) / 2;
+        bool playable = fits_anywhere(hand[i]);
+        for (int c = 0; c < s->count; ++c)
+            block(bx + s->cells[c][0] * size, by + s->cells[c][1] * size, size - 1, playable ? hand_tone[i] : TONE_GREY);
+    }
+}
+#endif
 
 static void draw_side(void)
 {
@@ -954,6 +1003,9 @@ static void draw(MenuAction focus)
     draw_board();
     draw_side();
     draw_hand();
+#ifdef __3DS__
+    if (!paused && !over) bottom_screen_panel(blocks_bottom_panel);
+#endif
     draw_effects();
     if (flash) half_tint_rect(0, 0, WIDTH, HEIGHT, flash > 8 ? UI_TEXT : RGB(255, 170, 90));
     if (!paused && !over) {

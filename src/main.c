@@ -8,6 +8,7 @@
 #include "slant.h"
 #include "board_bot.h"
 #include "save_panel.h"
+#include "bench.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -17,8 +18,12 @@
 #include <psppower.h>
 #include <psprtc.h>
 
+#ifdef __3DS__
+#include "platform_3ds.h"
+#else
 PSP_MODULE_INFO("Roadtrip", PSP_MODULE_USER, 1, 0);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER);
+#endif
 
 static const Game *const games[TITLE_GAME_COUNT] = {
     [TITLE_SLITHER] = &coil_game, [TITLE_AGAR] = &mote_game,
@@ -27,6 +32,7 @@ static const Game *const games[TITLE_GAME_COUNT] = {
 };
 static const unsigned dpad = PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_LEFT | PSP_CTRL_RIGHT;
 
+#ifndef __3DS__
 static int exit_callback(int arg1, int arg2, void *arg)
 {
     (void)arg1;
@@ -46,6 +52,7 @@ static int callback_thread(SceSize args, void *arg)
     sceKernelSleepThreadCB();
     return 0;
 }
+#endif
 
 static Input read_input(void)
 {
@@ -406,12 +413,16 @@ static MenuAction move_menu_focus(MenuAction focus, unsigned direction, bool sta
 
 int main(void)
 {
+#ifdef __3DS__
+    platform_init();
+#else
     int thread = sceKernelCreateThread("Exit thread", callback_thread, 0x11, 0x1000, 0, NULL);
     if (thread >= 0)
         sceKernelStartThread(thread, 0, NULL);
     /* Run at the PSP's full 333MHz instead of the 222MHz default. */
     scePowerSetClockFrequency(333, 333, 166);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
+#endif
     draw_init();
     audio_init();
 
@@ -507,6 +518,24 @@ int main(void)
 #endif
     for (;;) {
         Input input = read_input();
+#ifdef BENCH
+        {
+            const Game *bench_game = bench_frame(&input, current);
+            if (bench_game != current) {
+                current = bench_game;
+                menu_focus = MENU_PRIMARY;
+                if (!current) audio_music(MUSIC_MENU);
+            }
+        }
+#endif
+#ifdef __3DS__
+        /* back from the HOME menu or sleep: a game in play pauses itself */
+        if (platform_take_suspend() && current &&
+            current->pause_menu_open && !current->pause_menu_open() &&
+            !(current->run_ended && current->run_ended()) &&
+            !(current->setup_menu_open && current->setup_menu_open()))
+            input.pressed |= PSP_CTRL_START;
+#endif
         /* while a win card is up, buttons wait for it to finish: a press
          * would otherwise start the next game under the card */
         if (current && celebrate_card_pending()) {
@@ -557,6 +586,11 @@ int main(void)
         bool returned_to_launcher =
             (paused || ended || in_setup) && (input.pressed & PSP_CTRL_CIRCLE);
         if (paused || ended) {
+#ifdef __3DS__
+            /* a touched A is the menu's first row (the touch button says so),
+             * whatever row the D-pad had picked */
+            if (input.pressed & bottom_touch_held_buttons() & PSP_CTRL_CROSS) menu_focus = MENU_PRIMARY;
+#endif
             bool arena = current == &coil_game || current == &mote_game || current == &tank_game;
             bool can_save = paused && !ended && current->save;
             menu_focus = move_menu_focus(menu_focus, menu_dpad_press(input),
@@ -589,7 +623,7 @@ int main(void)
             stick_held = fabsf(input.analog_x) >= 0.32f || fabsf(input.analog_y) >= 0.32f;
             /* Directions still held from gameplay must not move the pickers. */
             dpad_latched = input.held & dpad;
-        } else if (!current) {
+        } else if (!current && !BENCH_RESULTS_OPEN()) {
             unsigned direction = launcher_direction(input, &stick_held, &dpad_latched);
             const Game *launch = NULL;
             if (trophies_open) {
@@ -733,6 +767,22 @@ int main(void)
                 TitleGame previous_arena = arena;
                 BoardTitle previous_board = board;
                 CardTitle previous_card = card;
+#ifdef __3DS__
+                /* the lower screen: a tab, or a cover (which opens it) */
+                int tapped = save_panel_is_open() ? -1 : bottom_touch_tap();
+                if (tapped >= LAUNCHER_TOUCH_TAB && tapped < LAUNCHER_TOUCH_TAB + 3) {
+                    tab = (unsigned)(tapped - LAUNCHER_TOUCH_TAB);
+                    header_focus = -1;
+                } else if (tapped >= 0 && tapped < 6) {
+                    static const TitleGame order[] = {TITLE_SLITHER, TITLE_AGAR, TITLE_DIEP,
+                                                      TITLE_BLOCKS, TITLE_RUNNER, TITLE_SLANT};
+                    if (tab == 0) arena = order[tapped];
+                    else if (tab == 1) board = (BoardTitle)tapped;
+                    else card = (CardTitle)tapped;
+                    header_focus = -1;
+                    input.pressed |= PSP_CTRL_CROSS;
+                }
+#endif
                 if (input.pressed & PSP_CTRL_LTRIGGER) { if (tab) --tab; }
                 else if (input.pressed & PSP_CTRL_RTRIGGER) { if (tab < 2) ++tab; }
                 else if (header_focus >= 0) {
@@ -810,7 +860,13 @@ int main(void)
 #endif
         uint32_t t0 = sceKernelGetSystemTimeLow();
 #endif
+#ifdef BENCH
+        bench_mark(0);
+#endif
         if (current && !launched) current->step(input);
+#ifdef BENCH
+        bench_mark(1);
+#endif
 #ifdef PERF_HUD
         uint32_t t1 = sceKernelGetSystemTimeLow();
 #endif
@@ -830,6 +886,7 @@ int main(void)
         ui_menu_restart = current == &coil_game || current == &mote_game || current == &tank_game;
         ui_menu_save = current && current->save;
         if (current) current->draw(menu_focus);
+        else if (BENCH_RESULTS_OPEN()) bench_draw_results();
         else {
             launcher_set_header(options == TITLE_OPTIONS_CLOSED && !trophies_open ? header_focus : -1,
                                 trophies_open ? (int)trophy_cursor : -1);
@@ -846,9 +903,16 @@ int main(void)
         }
         if (current) celebrate_draw();
         achievements_draw_banner();
+#ifdef BENCH
+        bench_mark(2);
+        bench_draw_overlay();
+#endif
 #ifdef PERF_HUD
         uint32_t t2 = sceKernelGetSystemTimeLow();
         perf_hud(current, t1 - t0, t2 - t1);
+#endif
+#ifdef __3DS__
+        bottom_screen_set_game(current);
 #endif
         present();
 #ifdef PERF_LOG
@@ -866,6 +930,10 @@ int main(void)
         }
 #endif
     }
+#ifdef __3DS__
+    platform_exit();
+#else
     sceKernelExitGame();
+#endif
     return 0;
 }

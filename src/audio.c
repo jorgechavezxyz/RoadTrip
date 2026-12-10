@@ -1,7 +1,11 @@
 #include "audio.h"
 #include <math.h>
+#ifdef __3DS__
+#include <3ds.h>
+#else
 #include <pspaudio.h>
 #include <pspkernel.h>
+#endif
 #include <stdint.h>
 #include <string.h>
 
@@ -180,7 +184,9 @@ static int music_mix[MIX_SAMPLES], effects_mix[MIX_SAMPLES];
 static const uint8_t *title_sample;
 static uint32_t pitch[128], effect_pitch[SFX_COUNT][2];
 static Voice effects[EFFECT_VOICES], music[MUSIC_VOICES];
+#ifndef __3DS__
 static int16_t pcm[2][BLOCK] __attribute__((aligned(64)));
+#endif
 static volatile unsigned read_event, write_event;
 static volatile uint8_t queue[QUEUE_LENGTH];
 static volatile uint16_t queue_delay[QUEUE_LENGTH];
@@ -190,7 +196,9 @@ static MusicTrack song = MUSIC_COUNT;
 static uint32_t noise = 0x682473a1u;
 static unsigned step, until_note, music_gain, effect_gain;
 static int previous_sample;
+#ifndef __3DS__
 static int channel;
+#endif
 
 static uint32_t frequency_step(unsigned frequency)
 {
@@ -447,6 +455,80 @@ static void mix_block(int16_t *output)
     }
 }
 
+#ifdef __3DS__
+/* The DSP plays queued blocks; a thread mixes the next one whenever a block
+ * finishes. Without the DSP firmware dump (sdmc:/3ds/dspfirm.cdc) ndspInit
+ * fails and the game runs silent. */
+enum { WAVE_BUFFERS = 3 };
+static ndspWaveBuf waves[WAVE_BUFFERS];
+static int16_t *wave_pcm;
+static LightEvent block_done;
+static volatile bool audio_running;
+static Thread audio_thread;
+
+static void dsp_callback(void *data)
+{
+    (void)data;
+    LightEvent_Signal(&block_done);
+}
+
+static void worker(void *argument)
+{
+    (void)argument;
+    while (audio_running) {
+        for (unsigned i = 0; i < WAVE_BUFFERS; ++i) {
+            if (waves[i].status != NDSP_WBUF_DONE && waves[i].status != NDSP_WBUF_FREE) continue;
+            mix_block(waves[i].data_pcm16);
+            DSP_FlushDataCache(waves[i].data_pcm16, BLOCK * sizeof(int16_t));
+            ndspChnWaveBufAdd(0, &waves[i]);
+        }
+        LightEvent_Wait(&block_done);
+    }
+}
+
+void audio_init(void)
+{
+    if (R_FAILED(ndspInit())) return;
+    wave_pcm = linearAlloc(WAVE_BUFFERS * BLOCK * sizeof(int16_t));
+    if (!wave_pcm) { ndspExit(); return; }
+    initialize_tables();
+    ndspSetOutputMode(NDSP_OUTPUT_MONO);
+    ndspChnReset(0);
+    ndspChnSetInterp(0, NDSP_INTERP_NONE);
+    ndspChnSetRate(0, 2 * RATE); /* mix_block doubles 22050 to 44100 */
+    ndspChnSetFormat(0, NDSP_FORMAT_MONO_PCM16);
+    float mix[12] = {1.0f, 1.0f};
+    ndspChnSetMix(0, mix);
+    memset(waves, 0, sizeof(waves));
+    for (unsigned i = 0; i < WAVE_BUFFERS; ++i) {
+        waves[i].data_pcm16 = wave_pcm + i * BLOCK;
+        waves[i].nsamples = BLOCK;
+    }
+    LightEvent_Init(&block_done, RESET_ONESHOT);
+    ndspSetCallback(dsp_callback, NULL);
+    ready = true;
+    audio_running = true;
+    s32 priority = 0x30;
+    svcGetThreadPriority(&priority, CUR_THREAD_HANDLE);
+    /* above the game's priority so blocks are mixed on time; core 0 runs everything on an Old 3DS */
+    audio_thread = threadCreate(worker, NULL, 16 * 1024, priority - 1, -2, false);
+    if (!audio_thread) {
+        audio_running = ready = false;
+        ndspExit();
+    }
+}
+
+void audio_exit(void)
+{
+    if (!audio_thread) return;
+    audio_running = false;
+    LightEvent_Signal(&block_done);
+    threadJoin(audio_thread, U64_MAX);
+    threadFree(audio_thread);
+    audio_thread = NULL;
+    ndspExit();
+}
+#else
 static int worker(SceSize args, void *argument)
 {
     (void)args;
@@ -483,6 +565,8 @@ void audio_init(void)
     }
     sceAudioChRelease(channel);
 }
+
+#endif
 
 void audio_music(MusicTrack track)
 {

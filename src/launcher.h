@@ -13,6 +13,9 @@ typedef enum {
     SETUP_CARD_SPEED, SETUP_WARNINGS, SETUP_THEME, SETUP_ARENA_LEVEL, SETUP_KILL_FEED, CARD_SETUP_LADDER
 } BoardSetup;
 /* Solitaire's mode on its setup screen: the Ladder run (true) or a classic deal. */
+#ifdef __3DS__
+enum { LAUNCHER_TOUCH_TAB = 10 }; /* touch zones of the lower screen's tabs */
+#endif
 extern uint8_t launcher_sol_mode; /* SolMode, cards.h */
 
 enum { SETUP_MAX_ROWS = 6 };

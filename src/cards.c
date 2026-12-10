@@ -3,6 +3,9 @@
 #include "cards.h"
 #include "audio.h"
 #include <pspctrl.h>
+#ifdef __3DS__
+#include "platform_3ds.h"
+#endif
 #include <stdio.h>
 #include <math.h>
 
@@ -183,7 +186,7 @@ const char *card_sol_mode_about(SolMode mode)
     case SOL_MODE_DAILY: return "One deal a day, the same all day long. Beat your best time and moves on it.";
     case SOL_MODE_BLITZ: return "Three minutes on the clock. 10 points a card home, 5 a card turned up, and a bonus for time left.";
     case SOL_MODE_LADDER: return "";
-    default: return "Draw one card at a time. Triangle undoes, R gives a hint.";
+    default: return "Draw one card at a time. " TRIANGLE_NAME " undoes, R gives a hint.";
     }
 }
 
@@ -503,7 +506,7 @@ static void ladder_cash(bool all_home)
         sol_auto = false;
         celebrate_lose("Run over", "Short of the target", 10);
     } else if (ladder_last_pass(&ladder)) {
-        notice = "Last pass: cash in with Triangle when you are done";
+        notice = "Last pass: cash in with " TRIANGLE_NAME " when you are done";
     }
 }
 
@@ -645,7 +648,7 @@ static void sol_hint(void)
     hint_to = (int8_t)m.to;
     sol_from = -1;
     if (m.from < 0) {
-        notice = "No moves left: Triangle undoes, Select deals again";
+        notice = "No moves left: " TRIANGLE_NAME " undoes, Select deals again";
         audio_play(SFX_DENIED);
         hint_t = 0;
         return;
@@ -771,7 +774,7 @@ static void sol_step(Input input, unsigned direction)
     if (ladder_on() && (input.pressed & PSP_CTRL_TRIANGLE)) {
         if (!ladder.pips && !cash_confirm) {
             cash_confirm = true;
-            notice = "Nothing to cash in: Triangle again spends the pass";
+            notice = "Nothing to cash in: " TRIANGLE_NAME " again spends the pass";
             audio_play(SFX_DENIED);
         } else {
             ladder_cash(false);
@@ -824,7 +827,7 @@ static void sol_step(Input input, unsigned direction)
         if (ladder_on() && !sol->piles[SOL_STOCK].count) {
             /* turning the stock over ends the pass: the tally is cashed in */
             if (!sol->piles[SOL_WASTE].count) {
-                notice = "The stock is spent: Triangle cashes in";
+                notice = "The stock is spent: " TRIANGLE_NAME " cashes in";
                 audio_play(SFX_DENIED);
                 return;
             }
@@ -880,7 +883,7 @@ static void sol_step(Input input, unsigned direction)
         /* nothing left to do: say so once, rather than let the player hunt */
         if (!match.finished && extras && !stuck_said && sol_find_hint().from < 0) {
             stuck_said = true;
-            notice = "No moves left: Triangle undoes, Select deals again";
+            notice = "No moves left: " TRIANGLE_NAME " undoes, Select deals again";
         }
         if (match.finished) {
         } else if (match.humans == 2) {
@@ -930,7 +933,7 @@ static void ladder_menu_step(Input input, unsigned direction)
             if (kind == OFFER_EMPTY) notice = "Sold out";
             else if (ladder.marks < ladder_offer_price(&ladder, kind)) notice = "Not enough marks";
             else if (kind < TRINKET_COUNT && ladder_trinket_count(&ladder) == LADDER_SLOTS)
-                notice = "Every trinket slot is full: sell one first (Square)";
+                notice = "Every trinket slot is full: sell one first (" SQUARE_NAME ")";
             if (ladder_buy(&ladder, at)) {
                 notice = "";
                 audio_play(SFX_CHIPS);
@@ -1864,8 +1867,8 @@ static void draw_ladder_hud(void)
         else { rect(bx + 1, 179, 16, 16, panel_ink); }
     }
     if (ladder.deal == 2) wrap_label(ix, 204, iw, 3, ember, ladder_keeper_text(&ladder));
-    else wrap_label(ix, 204, iw, 3, UI_MUTED, ladder_last_pass(&ladder) ? "Last pass: Triangle ends it" :
-                                                "Triangle or turning the stock cashes in");
+    else wrap_label(ix, 204, iw, 3, UI_MUTED, ladder_last_pass(&ladder) ? "Last pass: " TRIANGLE_NAME " ends it" :
+                                                TRIANGLE_NAME " or turning the stock cashes in");
 }
 
 /* Over the table once the target is reached: what the deal paid. */
@@ -1986,12 +1989,74 @@ static void draw_ladder_stall(void)
             line = text;
         }
     }
-    half_tint_rect(0, 240, WIDTH, HEIGHT - 240, RGB(6, 8, 8));
+    if (HINT_STRIP_SHOWN) half_tint_rect(0, 240, WIDTH, HEIGHT - 240, RGB(6, 8, 8));
     ui_center(WIDTH / 2, 233, 1, notice && *notice ? ember : ivory, line);
     control_guide(250, (const ControlHint[]){
         {BUTTON_DPAD, "Choose"}, {BUTTON_CONFIRM, "Buy / select"}, {BUTTON_SQUARE, "Sell"}, {BUTTON_START, "Pause"}
     }, 4);
 }
+
+#ifdef __3DS__
+/* Two boxes on the 3DS's lower screen, each a label over a large value. */
+static void stat_box(int x, int y, int w, const char *name, const char *value, Color color)
+{
+    bottom_box(x, y, w, 50);
+    ui_center(x + w / 2, y + 9, 1, UI_MUTED, name);
+    ui_center(x + w / 2, y + 24, 2, color, value);
+}
+
+static void solitaire_bottom_panel(int top, int bottom)
+{
+    (void)bottom;
+    char a[24], b[24];
+    int y = top + 8;
+    if (match.humans == 2) {
+        seat_name(match.turn, a);
+        ui_center(BOTTOM_W / 2, y + 6, 2, gold, a);
+        snprintf(b, sizeof(b), "%u moves", sol_moves);
+        ui_center(BOTTOM_W / 2, y + 30, 1, mint, b);
+    } else if (sol_timed()) {
+        uint32_t left = sol_time < BLITZ_FRAMES ? (BLITZ_FRAMES - sol_time + 59) / 60 : 0;
+        clock_text(a, sizeof(a), left);
+        snprintf(b, sizeof(b), "%u", blitz_score());
+        stat_box(16, y, 136, "Time left", a, left <= 20 ? red_ink : gold);
+        stat_box(168, y, 136, "Points", b, mint);
+    } else {
+        snprintf(a, sizeof(a), "%u", sol_moves);
+        clock_text(b, sizeof(b), sol_time / 60);
+        stat_box(16, y, 136, "Moves", a, mint);
+        stat_box(168, y, 136, "Time", b, gold);
+    }
+    if (notice[0]) ui_center(BOTTOM_W / 2, y + 66, 1, hint_t ? gold : UI_TEXT, notice);
+}
+#endif
+
+#ifndef __3DS__
+/* The top bar's right side: the turn in a two-player game, else moves and
+ * time. (On the 3DS they are large on the lower screen instead.) */
+static void draw_solitaire_stats(void)
+{
+    char text[40];
+    if (match.humans == 2) {
+        seat_name(match.turn, text);
+        label(WIDTH - 10 - label_width(1, text), 5, 1, gold, text);
+    } else if (sol_timed()) {
+        uint32_t left = sol_time < BLITZ_FRAMES ? (BLITZ_FRAMES - sol_time + 59) / 60 : 0;
+        char clock[12];
+        clock_text(clock, sizeof(clock), left);
+        bool hurry = left <= 20, blink = hurry && (sol_time / 15) % 2;
+        int w = label_width(2, clock);
+        label(WIDTH - 10 - w, 3, 2, blink ? RGB(255, 120, 110) : hurry ? red_ink : gold, clock);
+        snprintf(text, sizeof(text), "%u pts", blitz_score());
+        label(WIDTH - 18 - w - label_width(1, text), 7, 1, mint, text);
+    } else {
+        char clock[12];
+        clock_text(clock, sizeof(clock), sol_time / 60);
+        snprintf(text, sizeof(text), "%u moves  %s", sol_moves, clock);
+        label(WIDTH - 10 - label_width(1, text), 5, 1, mint, text);
+    }
+}
+#endif
 
 static void draw_solitaire(void)
 {
@@ -1999,7 +2064,7 @@ static void draw_solitaire(void)
     if (ladder_on()) {
         draw_ladder_hud();
         ui_center(LADDER_PANEL_X / 2, 5, 1, ivory, notice);
-        half_tint_rect(0, 240, WIDTH, HEIGHT - 240, RGB(10, 8, 6));
+        if (HINT_STRIP_SHOWN) half_tint_rect(0, 240, WIDTH, HEIGHT - 240, RGB(10, 8, 6));
         if (ladder.phase == LADDER_CLEARED) {
             if (!table_busy()) draw_ladder_cleared();
             return;
@@ -2022,26 +2087,11 @@ static void draw_solitaire(void)
         outline((int)x0, (int)y0, (int)(x1 - x0), (int)(y1 - y0), c);
         if (flashes[i].t > 6) outline((int)x0 - 1, (int)y0 - 1, (int)(x1 - x0) + 2, (int)(y1 - y0) + 2, c);
     }
-    /* the top bar's right side: the turn in a two-player game, else moves and time */
-    char text[40];
-    if (match.humans == 2) {
-        seat_name(match.turn, text);
-        label(WIDTH - 10 - label_width(1, text), 5, 1, gold, text);
-    } else if (sol_timed()) {
-        uint32_t left = sol_time < BLITZ_FRAMES ? (BLITZ_FRAMES - sol_time + 59) / 60 : 0;
-        char clock[12];
-        clock_text(clock, sizeof(clock), left);
-        bool hurry = left <= 20, blink = hurry && (sol_time / 15) % 2;
-        int w = label_width(2, clock);
-        label(WIDTH - 10 - w, 3, 2, blink ? RGB(255, 120, 110) : hurry ? red_ink : gold, clock);
-        snprintf(text, sizeof(text), "%u pts", blitz_score());
-        label(WIDTH - 18 - w - label_width(1, text), 7, 1, mint, text);
-    } else {
-        char clock[12];
-        clock_text(clock, sizeof(clock), sol_time / 60);
-        snprintf(text, sizeof(text), "%u moves  %s", sol_moves, clock);
-        label(WIDTH - 10 - label_width(1, text), 5, 1, mint, text);
-    }
+#ifdef __3DS__
+    bottom_screen_panel(solitaire_bottom_panel);
+#else
+    draw_solitaire_stats();
+#endif
     ui_center(WIDTH/2, 5, 1, hint_t ? gold : ivory, notice);
     /* a combo: cards sent home one after another */
     if (combo_pop_t && combo >= 2) {
@@ -2052,7 +2102,7 @@ static void draw_solitaire(void)
         ui_center(WIDTH / 2 + 2, 30 - rise + 2, scale, RGB(20, 12, 8), pop);
         ui_center(WIDTH / 2, 30 - rise, scale, c, pop);
     }
-    half_tint_rect(0, 240, WIDTH, HEIGHT - 240, RGB(10, 8, 6));
+    if (HINT_STRIP_SHOWN) half_tint_rect(0, 240, WIDTH, HEIGHT - 240, RGB(10, 8, 6));
     if (sol_from >= 0)
         control_guide(245, (const ControlHint[]){
             {BUTTON_DPAD,"Choose spot"}, {BUTTON_CONFIRM,"Place"}, {BUTTON_BACK,"Cancel"}, {BUTTON_START,"Pause"}
@@ -2064,8 +2114,39 @@ static void draw_solitaire(void)
         }, 5);
 }
 
+#ifdef __3DS__
+/* The 3DS's lower screen in a card game: the table's message, then every
+ * seat with its cards (or sets) and whose turn it is. */
+static void turn_bottom_panel(int top, int bottom)
+{
+    unsigned seat = resolve_turn ? flight.seat : match.turn;
+    bool human = seat < match.humans && seat == viewer;
+    ui_center(BOTTOM_W / 2, top + 8, 1, gold, human || resolve_turn ? notice : "Bot thinking");
+    int row_h = 20, y = top + 26;
+    int rows = (int)match.seats, room = (bottom - y) / row_h;
+    if (rows > room) rows = room;
+    for (int i = 0; i < rows; ++i) {
+        char name[18], text[24];
+        seat_name((unsigned)i, name);
+        bool active = (unsigned)i == seat && !match.finished;
+        int ry = y + i * row_h;
+        if (active) {
+            rect(12, ry, BOTTOM_W - 24, row_h - 2, UI_FOCUS);
+            rect(12, ry, 3, row_h - 2, gold);
+        }
+        label(22, ry + 5, 1, active ? UI_TEXT : (unsigned)i == viewer ? mint : UI_MUTED, name);
+        if (title == CARD_FISH) snprintf(text, sizeof(text), "%u cards  %u sets", match.hands[i].count, match.books[i]);
+        else snprintf(text, sizeof(text), "%u cards", match.hands[i].count);
+        label(BOTTOM_W - 20 - label_width(1, text), ry + 5, 1, active ? gold : UI_MUTED, text);
+    }
+}
+#endif
+
 static void draw_turn(void)
 {
+#ifdef __3DS__
+    bottom_screen_panel(turn_bottom_panel);
+#endif
     unsigned seat = resolve_turn ? flight.seat : match.turn;
     bool human = seat < match.humans && seat == viewer;
     char name[18], text[44];
@@ -2169,7 +2250,7 @@ static void draw_turn(void)
     /* status sits in the top bar, clear of the (now larger) hand */
     ui_center(WIDTH/2, 5, 1, mint, human || resolve_turn ? notice : "Bot thinking");
 
-    half_tint_rect(0, 240, WIDTH, HEIGHT - 240, RGB(10, 8, 6));
+    if (HINT_STRIP_SHOWN) half_tint_rect(0, 240, WIDTH, HEIGHT - 240, RGB(10, 8, 6));
     if (look_around) {
         control_guide(245,(const ControlHint[]){{BUTTON_L,"Back to your seat"},{BUTTON_START,"Pause"}},2);
         return;
@@ -2344,7 +2425,7 @@ static void draw_view(MenuAction focus)
         ui_panel(42,34,396,204);
         ui_center(240,55,1,mint,titles[title]);
         ui_center(240,93,2,ivory,heading);
-        ui_center(240,131,1,mint,"Pass the PSP before you continue");
+        ui_center(240,131,1,mint,"Pass the " CONSOLE_NAME " before you continue");
         ui_action(169,169,142,29,"Continue",BUTTON_CONFIRM,true);
         return;
     }

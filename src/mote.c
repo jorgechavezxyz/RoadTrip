@@ -70,7 +70,7 @@ static unsigned run_start, run_end, run_kills, run_best_rank, run_peak;
 static bool run_alive;
 static bool paused, picking_skin;
 static bool run_ended(void);
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
 /* Debug stress tests, cycled with Select in timing builds. */
 enum { STRESS_OFF, STRESS_SWARM, STRESS_GIANTS, STRESS_MODES };
 static unsigned stress;
@@ -181,7 +181,7 @@ static void spawn(int id, Vec pos, unsigned mass)
 /* A newly spawned person cannot be eaten, nor eat, for a moment. */
 static bool shielded(unsigned id)
 {
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
     /* The player cannot eat or be eaten during a stress test, so it keeps running. */
     if (stress && !id) return true;
 #endif
@@ -219,7 +219,7 @@ static bool seed_bloom(int slot)
     return true;
 }
 
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
 /* Swarm: every swimmer split into all 16 pieces around the player, which is
  * giant and fully zoomed out, so all 352 pieces and most of the food are on
  * screen. Reseeded every 5 s, since pieces get eaten.
@@ -271,7 +271,7 @@ static void start(uint32_t seed)
     memset(commands, 0, sizeof(commands));
     paused = false;
     picking_skin = false;
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
     stress = STRESS_OFF;
 #endif
     prepare_mote_skins();
@@ -1046,7 +1046,7 @@ static void step(Input input)
         }
     }
     PERF_PLAY_STEP();
-#ifdef PERF_HUD
+#ifdef STRESS_TESTS
     if (mass && (input.pressed & PSP_CTRL_SELECT)) {
         stress = (stress + 1) % STRESS_MODES;
         if (stress == STRESS_SWARM) frames -= frames % 300; /* reseed on the next tick */
@@ -1372,7 +1372,7 @@ static void draw_scene(void)
     PERF_SPLIT(3);
 
     bool alive = total_mass(&swimmers[0]) > 0;
-    if (alive && !paused && frames < 360) {
+    if (alive && !paused && (GUIDE_STAYS || frames < 360)) {
         gameplay_guide(214, (const ControlHint[]){
             {BUTTON_DIRECTION, "Move"}, {BUTTON_CONFIRM, "Split"},
             {BUTTON_SQUARE, "Eject"}, {BUTTON_START, "Pause"}

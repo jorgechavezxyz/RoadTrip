@@ -29,6 +29,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <pspctrl.h>
+#ifdef __3DS__
+#include "platform_3ds.h"
+#endif
 
 static const float pi = 3.14159265f;
 
@@ -1754,6 +1757,7 @@ static void draw_world(void)
     gpu_scene_end();
 }
 
+#ifndef __3DS__
 static void draw_score(int y, unsigned value)
 {
     char text[16];
@@ -1761,6 +1765,7 @@ static void draw_score(int y, unsigned value)
     int w = label_width(3, text);
     label(WIDTH / 2 - w / 2, y, 3, C_TEXT, text);
 }
+#endif
 
 /* Developer builds: the generator's state, where the ball is. */
 static void draw_dev(void)
@@ -1783,15 +1788,39 @@ static void draw_dev(void)
 #endif
 }
 
+#ifdef __3DS__
+/* The 3DS's lower screen: the score, large, with the best and the speed-ups. */
+static void slant_bottom_panel(int top, int bottom)
+{
+    (void)bottom;
+    char text[24];
+    ui_center(BOTTOM_W / 2, top + 10, 1, UI_MUTED, "Score");
+    snprintf(text, sizeof(text), "%u", score);
+    ui_center(BOTTOM_W / 2, top + 26, 4, score > best && best ? RGB(255, 236, 160) : C_TEXT, text);
+    bottom_box(16, top + 76, 136, 44);
+    bottom_box(168, top + 76, 136, 44);
+    ui_center(84, top + 84, 1, UI_MUTED, "Best");
+    snprintf(text, sizeof(text), "%u", score > best ? score : best);
+    ui_center(84, top + 98, 2, RGB(236, 200, 112), text);
+    ui_center(236, top + 84, 1, UI_MUTED, "Speed-ups");
+    snprintf(text, sizeof(text), "%u", boosts);
+    ui_center(236, top + 98, 2, C_TEXT, text);
+}
+#endif
+
 static void draw_hud(void)
 {
     for (int i = 0; i < 48; ++i) {
         const Shard *s = &shards[i];
         if (s->life) rect((int)s->x, (int)s->y, 3, 3, s->color);
     }
+#ifdef __3DS__
+    bottom_screen_panel(slant_bottom_panel);
+#else
     draw_score(6, score);
+#endif
     draw_dev();
-    if (hint_timer > 0 && !paused)
+    if ((GUIDE_STAYS || hint_timer > 0) && !paused)
         gameplay_guide(52, (const ControlHint[]){{BUTTON_DPAD_HORIZONTAL, "Steer"}, {BUTTON_START, "Pause"}}, 2);
     if (boost_timer > 0 && (boost_timer / 6) % 2 == 0 && hint_timer < 150)
         ui_center(WIDTH / 2, 54, 2, C_TEXT, "SPEED UP");

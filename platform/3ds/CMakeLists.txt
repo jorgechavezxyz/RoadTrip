@@ -1,0 +1,64 @@
+# Roadtrip for the Nintendo 3DS. Needs devkitPro's 3ds-dev (devkitARM,
+# libctru, citro3d, 3dstools). From the repository root:
+#   /opt/devkitpro/portlibs/3ds/bin/arm-none-eabi-cmake -S platform/3ds -B build-3ds
+#   make -C build-3ds
+# gives build-3ds/Roadtrip.3dsx.
+cmake_minimum_required(VERSION 3.16)
+project(Roadtrip3DS C ASM)
+
+if(NOT NINTENDO_3DS)
+    message(FATAL_ERROR "Configure this with devkitPro's 3DS toolchain (arm-none-eabi-cmake).")
+endif()
+
+set(CMAKE_C_FLAGS_RELEASE "-O2 -DNDEBUG")
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
+set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+set(SRC ${ROOT}/src)
+
+add_executable(roadtrip
+    ${SRC}/main.c ${SRC}/launcher.c ${SRC}/achievements.c ${SRC}/celebrate.c ${SRC}/blocks.c
+    ${SRC}/runner.c ${SRC}/voidrun_world.c ${SRC}/voidrun_levels.c ${SRC}/slant.c ${SRC}/savestate.c
+    ${SRC}/save_panel.c ${SRC}/sol_run.c ${SRC}/ui.c ${SRC}/audio.c ${SRC}/audio_data.S ${SRC}/rivals.c
+    ${SRC}/coil.c ${SRC}/mote.c ${SRC}/mote_skins.c ${SRC}/tank.c ${SRC}/board.c ${SRC}/board_rules.c
+    ${SRC}/board_bot.c ${SRC}/table_rules.c ${SRC}/table_bot.c ${SRC}/table_match.c ${SRC}/cards.c
+    ${SRC}/card_rules.c ${SRC}/card_table.c ${SRC}/card_art.S ${SRC}/bench.c
+    draw_3ds.c platform_3ds.c bottom_3ds.c)
+target_compile_features(roadtrip PRIVATE c_std_99)
+# include/ holds 3DS versions of the few PSP SDK headers the games include.
+target_include_directories(roadtrip PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include ${SRC})
+target_compile_options(roadtrip PRIVATE -Wall -Wextra)
+
+set_source_files_properties(${SRC}/audio_data.S PROPERTIES COMPILE_OPTIONS "-Wa,-I,${SRC}")
+file(GLOB audio_clips CONFIGURE_DEPENDS "${SRC}/audio_data/*.ulaw")
+set_source_files_properties(${SRC}/audio_data.S PROPERTIES OBJECT_DEPENDS "${audio_clips}")
+set_source_files_properties(${SRC}/card_art.S PROPERTIES COMPILE_OPTIONS "-Wa,-I,${SRC}")
+file(GLOB card_art CONFIGURE_DEPENDS "${SRC}/card_art/*")
+set_source_files_properties(${SRC}/card_art.S PROPERTIES OBJECT_DEPENDS "${card_art}")
+
+ctr_add_shader_library(roadtrip_shaders vshader.v.pica)
+dkp_add_embedded_binary_library(roadtrip_shader_data roadtrip_shaders)
+target_link_libraries(roadtrip PRIVATE roadtrip_shader_data citro3d ctru m)
+
+# -DBENCH=ON builds the benchmark instead: Roadtrip-bench.3dsx, which plays
+# every game by itself and keeps its files apart, in sdmc:/3ds/Roadtrip-bench.
+option(BENCH "Build the benchmark" OFF)
+if(BENCH)
+    target_compile_definitions(roadtrip PRIVATE BENCH)
+    if(BENCH_SECONDS)
+        target_compile_definitions(roadtrip PRIVATE BENCH_SECONDS=${BENCH_SECONDS})
+    endif()
+    set(APP_NAME "Roadtrip bench")
+    set(APP_FILE Roadtrip-bench.3dsx)
+else()
+    set(APP_NAME "Roadtrip")
+    set(APP_FILE Roadtrip.3dsx)
+endif()
+ctr_generate_smdh(roadtrip.smdh
+    NAME "${APP_NAME}"
+    DESCRIPTION "18 games for the road"
+    AUTHOR "Roadtrip"
+    ICON ${ROOT}/assets/icon_3ds.png)
+ctr_create_3dsx(roadtrip SMDH roadtrip.smdh OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${APP_FILE})

@@ -1,5 +1,6 @@
 #include "achievements.h"
 #include "launcher.h"
+#include "save_panel.h"
 #include "audio.h"
 #include <pspkernel.h>
 #include <psppower.h>
@@ -10,6 +11,9 @@
 #include "blocks.h"
 #include "runner.h"
 #include "slant.h"
+#ifdef __3DS__
+#include "platform_3ds.h"
+#endif
 #include "board_cover_art.h"
 #include "card_cover_art.h"
 
@@ -188,8 +192,29 @@ static void draw_setting(int x, int y, int w, const char *name, const char *valu
 }
 
 /* Game art and description on the left, settings on the right. */
+#ifdef __3DS__
+/* The 3DS's lower screen on a setup screen: the game, its cover and what it is. */
+static struct { const Color *art; const char *name, *blurb; } setup_shown;
+
+static void setup_bottom_panel(int top, int bottom)
+{
+    (void)bottom;
+    int x = (BOTTOM_W - COVER_W) / 2;
+    rect(x - 2, top + 6, COVER_W + 4, COVER_H + 4, RGB(120, 190, 240));
+    blit_cpu_image(x, top + 8, COVER_W, COVER_H, setup_shown.art);
+    ui_center(BOTTOM_W / 2, top + 86, 2, UI_TEXT, setup_shown.name);
+    draw_wrapped(24, top + 108, BOTTOM_W - 48, 3, UI_MUTED, setup_shown.blurb);
+}
+#endif
+
 static void draw_setup_frame(const Color *art, const char *name, const char *blurb)
 {
+#ifdef __3DS__
+    setup_shown.art = art;
+    setup_shown.name = name;
+    setup_shown.blurb = blurb;
+    bottom_screen_panel(setup_bottom_panel);
+#endif
     ui_panel(16, 68, 448, 160);
     rect(28, 80, COVER_W + 4, COVER_H + 4, sky);
     blit_cpu_image(30, 82, COVER_W, COVER_H, art);
@@ -283,12 +308,12 @@ static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, un
     }
     /* a plain line on the focused option, or the pass-and-play note */
     const char *note = focus >= 0 && focus < (int)(sizeof(about) / sizeof(about[0])) ? about[focus] : NULL;
-    if (!note && game == TITLE_BOARDS && two_players) note = "Pass the PSP between turns";
+    if (!note && game == TITLE_BOARDS && two_players) note = "Pass the " CONSOLE_NAME " between turns";
     if (game == TITLE_CARDS && card == CARD_SOLITAIRE && launcher_ladder) {
         /* how the Ladder plays, in six lines */
         draw_wrapped(200, top + (int)count * gap + 2, 248, 6, UI_MUTED,
                      "Climb 8 tiers of 3 deals, each with a score target. Cards sent home give pips; "
-                     "turning hidden cards, suit streaks and empty columns give heat. Triangle, or "
+                     "turning hidden cards, suit streaks and empty columns give heat. " TRIANGLE_NAME ", or "
                      "turning the stock over, cashes in pips x heat: 3 passes a deal. Beat the target, "
                      "then spend marks on trinkets. Miss it and the run ends.");
     } else if (game == TITLE_CARDS && card == CARD_SOLITAIRE && focus == CARD_SETUP_LADDER) {
@@ -311,7 +336,7 @@ static void draw_quit_confirmation(bool back_focused)
     ui_center(WIDTH / 2, 123, 1, UI_MUTED, "Your settings are saved.");
     ui_action(108, 145, 130, 30, "Close app", BUTTON_START, !back_focused);
     ui_action(244, 145, 128, 30, "Back", BUTTON_BACK, back_focused);
-    rect(0, 240, WIDTH, HEIGHT - 240, RGB(14, 20, 28));
+    if (HINT_STRIP_SHOWN) rect(0, 240, WIDTH, HEIGHT - 240, RGB(14, 20, 28));
     control_guide(246, (const ControlHint[]){
         {BUTTON_DPAD_HORIZONTAL, "Choose"}, {BUTTON_CONFIRM, "Select"}, {BUTTON_BACK, "Back"}
     }, 3);
@@ -377,8 +402,36 @@ static void draw_header_buttons(bool options_open)
 }
 
 /* The trophy case: every achievement in a panel over the launcher. */
+#ifdef __3DS__
+/* The 3DS's lower screen on the trophy list: the one in focus, large. */
+static unsigned trophy_focus;
+
+static void trophy_bottom_panel(int top, int bottom)
+{
+    (void)bottom;
+    const AchievementInfo *info = achievement_info((Achievement)trophy_focus);
+    bool open = achievement_unlocked((Achievement)trophy_focus);
+    bottom_box(10, top + 6, BOTTOM_W - 20, 112);
+    achievement_icon(22, top + 20, open);
+    label(46, top + 16, 2, open ? UI_TEXT : UI_MUTED, info->name);
+    label(46, top + 38, 1, sky, info->game);
+    draw_wrapped(22, top + 58, BOTTOM_W - 44, 3, open ? UI_TEXT : UI_MUTED, info->detail);
+    ui_center(BOTTOM_W / 2, top + 100, 1, open ? RGB(240, 192, 100) : RGB(120, 132, 140), open ? "Unlocked" : "Locked");
+    char text[40];
+    unsigned done = achievements_unlocked_count();
+    snprintf(text, sizeof(text), "%u of %u unlocked", done, (unsigned)ACH_COUNT);
+    ui_center(BOTTOM_W / 2, top + 128, 1, UI_MUTED, text);
+    rect(40, top + 142, BOTTOM_W - 80, 5, RGB(13, 20, 29));
+    rect(40, top + 142, (BOTTOM_W - 80) * (int)done / ACH_COUNT, 5, RGB(240, 192, 100));
+}
+#endif
+
 static void draw_trophies(unsigned cursor)
 {
+#ifdef __3DS__
+    trophy_focus = cursor;
+    bottom_screen_panel(trophy_bottom_panel);
+#endif
     half_tint_rect(0, 31, WIDTH, HEIGHT - 31, RGB(4, 6, 9));
     ui_panel(10, 36, 460, 204);
     label(24, 44, 2, UI_TEXT, "Trophies");
@@ -418,6 +471,44 @@ static void draw_trophies(unsigned cursor)
     }, 2);
 }
 
+#ifdef __3DS__
+/* The 3DS's lower screen while browsing: the tabs and the six covers of the
+ * open one, to touch. Zones: LAUNCHER_TOUCH_TAB + tab, and 0..5 for covers. */
+static unsigned bottom_tab;
+static int bottom_focus;
+
+static void launcher_bottom_panel(int top, int bottom)
+{
+    static const char *const names[] = {"Web", "Board", "Card"};
+    const int tab_w = 100, tab_h = 22, tab_x = (BOTTOM_W - 3 * tab_w - 8) / 2;
+    for (unsigned i = 0; i < 3; ++i) {
+        int x = tab_x + (int)i * (tab_w + 4);
+        bool active = i == bottom_tab;
+        rect(x, top + 2, tab_w, tab_h, active ? UI_ACCENT : UI_BORDER);
+        rect(x + 1, top + 3, tab_w - 2, tab_h - 2, active ? UI_FOCUS : UI_CARD);
+        ui_center(x + tab_w / 2, top + 9, 1, active ? UI_TEXT : UI_MUTED, names[i]);
+        bottom_touch_zone(x, top + 2, tab_w, tab_h, LAUNCHER_TOUCH_TAB + (int)i);
+    }
+    int grid_top = top + tab_h + 8, room = bottom - grid_top;
+    int cover_h = (room - 6) / 2, cover_w = cover_h * 2;
+    if (cover_w > 96) { cover_w = 96; cover_h = 48; }
+    int gap = (BOTTOM_W - 3 * cover_w) / 4;
+    for (int i = 0; i < 6; ++i) {
+        const Color *art = bottom_tab == 1 ? board_covers[i] : bottom_tab == 2 ? card_covers[i] :
+                           i == 3 ? blocks_cover() : i == 4 ? runner_cover() : i == 5 ? slant_cover() : covers[i];
+        int x = gap + (i % 3) * (cover_w + gap), y = grid_top + (i / 3) * (cover_h + 6);
+        if (i == bottom_focus) {
+            rect(x - 3, y - 3, cover_w + 6, cover_h + 6, RGB(120, 190, 240));
+            rect(x - 2, y - 2, cover_w + 4, cover_h + 4, RGB(236, 248, 255));
+        } else {
+            rect(x - 1, y - 1, cover_w + 2, cover_h + 2, line);
+        }
+        blit_cpu_image_scaled(x, y, cover_w, cover_h, COVER_W, COVER_H, art);
+        bottom_touch_zone(x - 3, y - 3, cover_w + 6, cover_h + 6, i);
+    }
+}
+#endif
+
 void launcher_draw(TitleGame game, BoardTitle board, CardTitle card, unsigned setup_value,
                    Difficulty difficulty, TitleOption option, QuitPrompt quit, BoardSetup setup, bool two_players,
                    unsigned card_level, bool low_score)
@@ -447,6 +538,14 @@ void launcher_draw(TitleGame game, BoardTitle board, CardTitle card, unsigned se
         }, 3);
         return;
     }
+#ifdef __3DS__
+    if (quit == QUIT_CLOSED && !save_panel_is_open()) {
+        bottom_tab = card_tab ? 2 : board_tab ? 1 : 0;
+        bottom_focus = card_tab ? (int)card : board_tab ? (int)board :
+                       game == TITLE_BLOCKS ? 3 : game == TITLE_RUNNER ? 4 : game == TITLE_SLANT ? 5 : (int)game;
+        bottom_screen_panel(launcher_bottom_panel);
+    }
+#endif
     if (board_tab || card_tab) {
         if (card_tab) draw_card_collection(card);
         else draw_board_collection(board);
@@ -465,3 +564,17 @@ void launcher_draw(TitleGame game, BoardTitle board, CardTitle card, unsigned se
     }
     if (quit != QUIT_CLOSED) draw_quit_confirmation(quit == QUIT_FOCUS_BACK);
 }
+
+#ifdef __3DS__
+/* The one-line description the menu shows for the running game, for the
+ * 3DS's lower screen. */
+const char *launcher_blurb(const Game *game)
+{
+    const Game *const arena[] = {&coil_game, &mote_game, &tank_game, &blocks_game, &runner_game, &slant_game};
+    for (unsigned i = 0; i < sizeof(arena) / sizeof(*arena); ++i)
+        if (game == arena[i]) return arena_short[i];
+    if (game == &board_game) return board_blurbs[board_current_title()];
+    if (game == &card_game) return card_blurbs[card_current_title()];
+    return game->description;
+}
+#endif

@@ -1,23 +1,94 @@
+<div align="center">
+
 # Roadtrip
 
-Roadtrip is a PSP homebrew collection with 18 offline web, board, and card games. Use L and R to switch tabs, the D-pad to choose a game, and Cross to open its setup screen, where you pick that game's options before playing. The cog in the top corner (or Triangle) opens Settings for music and sound effects, and the trophy button (or Square) shows the 40 achievements. Win and a card pops up with confetti; lose and a glum card appears in the rain to a sad trumpet. Either way the end menu follows once the card has gone.
+**18 offline games for the PSP and the Nintendo 3DS.**
+Web-style arenas, six board games and six card games, all in one homebrew launcher, no internet needed.
 
-## Play
+[![Download](https://img.shields.io/github/v/release/jorgechavezxyz/pocket-arcade?label=download&style=for-the-badge&color=2f6f8f)](https://github.com/jorgechavezxyz/pocket-arcade/releases/latest)
+![PSP](https://img.shields.io/badge/PSP-homebrew-1b2838?style=for-the-badge)
+![3DS](https://img.shields.io/badge/3DS-homebrew-c0392b?style=for-the-badge)
+![License](https://img.shields.io/badge/license-MIT-3c763d?style=for-the-badge)
 
-Download `PocketArcade-PSP.zip` from [Releases](https://github.com/jorgechavezxyz/pocket-arcade/releases). In PPSSPP, open `PSP/GAME/PocketArcade/EBOOT.PBP` after extracting the ZIP. On a PSP set up to run homebrew, extract the ZIP to the root of the game storage, then launch Roadtrip from the Game menu.
+<img src="docs/screenshots/psp_launcher.png" width="640" alt="The Roadtrip launcher on PSP, showing the Board Games tab">
 
-| PSP input | Action |
-| --- | --- |
-| Cross | Confirm the highlighted action. Hold to boost in slither. Press to split in agar. |
-| R trigger | Boost in slither |
-| Square | Eject mass in agar |
-| D-pad | Browse menus. Use Up and Down to choose an action when paused or after a run ends. |
-| Analog nub or D-pad | Move during play |
-| Start | Pause or resume during play, or return to the title screen after a run ends |
-| Select | Open the saved games, from the title screen or a pause menu |
-| Circle | Return to Title from a skin picker, pause menu, or end screen. Open the exit confirmation from the title screen. |
+</div>
 
-Normal uses the standard bot behavior. On Easy, snakes focus on sparks, cells forage, and tanks aim less accurately and shoot less often. On Hard, snakes try harder to cut off rivals, cells pursue prey from farther away and split more readily, and tanks lead moving targets.
+## The games
+
+| Web games | Board games | Card games |
+| --- | --- | --- |
+| slither: grow your snake and cut off rivals | Chess | Solitaire, with Draw Three, Daily Deal, Blitz and a roguelike Ladder |
+| agar: eat smaller cells, split, avoid giants | Checkers | 21 |
+| diep: level a tank up through a full class tree | Xiangqi | Go Fish |
+| Blockburst: place pieces and clear lines | Go | Poker |
+| Voidrun: a gravity-shifting tunnel platformer | Shogi | UNO |
+| Slant: a ball racing down a neon city track | Reversi | Cheat |
+
+Every game has bots with adjustable difficulty, 40 achievements across the collection, three save-state slots, music and sound effects, and win and loss cards.
+
+## Screenshots
+
+### PSP
+
+<table>
+<tr>
+<td><img src="docs/screenshots/psp_chess.png" alt="Chess on PSP with move targets lit"></td>
+<td><img src="docs/screenshots/psp_solitaire.png" alt="Solitaire on PSP"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/psp_shogi.png" alt="Shogi on PSP"></td>
+<td><img src="docs/screenshots/psp_voidrun.png" alt="The Voidrun title screen on PSP"></td>
+</tr>
+</table>
+
+### Nintendo 3DS
+
+The 3DS version plays the same games on the top screen and turns the touch screen into a second display: a tappable mini board and move list for board games, touch buttons for every control, live leaderboards for the arena games, and stats panels everywhere else.
+
+<table>
+<tr>
+<td><img src="docs/screenshots/3ds_launcher.png" alt="The launcher on 3DS, with touchable covers on the lower screen"></td>
+<td><img src="docs/screenshots/3ds_chess.png" alt="Chess on 3DS with a touch mini board and move list"></td>
+<td><img src="docs/screenshots/3ds_solitaire.png" alt="Solitaire on 3DS with moves and time on the lower screen"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/3ds_blockburst.png" alt="Blockburst on 3DS with the piece hand on the lower screen"></td>
+<td><img src="docs/screenshots/3ds_voidrun.png" alt="Voidrun on 3DS with distance and runners on the lower screen"></td>
+<td><img src="docs/screenshots/3ds_slant.png" alt="Slant on 3DS with score and best on the lower screen"></td>
+</tr>
+</table>
+
+## Install
+
+Download from [Releases](https://github.com/jorgechavezxyz/pocket-arcade/releases/latest).
+
+**PSP:** Extract `PocketArcade-PSP.zip` to the root of the memory stick, then launch Roadtrip from the Game menu. In PPSSPP, open `PSP/GAME/PocketArcade/EBOOT.PBP`.
+
+**3DS:** Extract `Roadtrip-3DS.zip` to the root of the SD card, so the game ends up at `/3ds/Roadtrip/Roadtrip.3dsx`, and start it from the Homebrew Launcher. Saves go in `sdmc:/3ds/Roadtrip/`. Sound needs the DSP firmware dump at `sdmc:/3ds/dspfirm.cdc`, which most custom firmware setups already have. It was tested on a New 2DS XL and in the [Azahar](https://azahar-emu.org/) emulator, and uses the New models' faster clock when it is there. Old 3DS models have not been tested.
+
+## Controls
+
+The 3DS buttons sit where the PSP's do, and the on-screen hints name the right button for each system.
+
+| PSP | 3DS | Action |
+| --- | --- | --- |
+| Cross | A | Confirm. Hold to boost in slither, press to split in agar. |
+| Circle | B | Back. Return to the title from a pause or end screen. |
+| Triangle | X | Settings, undo in Solitaire, Stat Build in diep |
+| Square | Y | Trophies, quick move in Solitaire, eject mass in agar |
+| L / R | L / R (or ZL / ZR) | Switch tabs. R boosts in slither and gives a hint in Solitaire. |
+| D-pad | D-pad (or C-stick) | Browse menus and move |
+| Analog nub | Circle Pad | Move during play |
+| Start | Start | Pause or resume |
+| Select | Select | Saved games |
+| | Touch screen | Tap any button, cover, board square or card on the lower screen. In the arena games, drag on it to steer. |
+
+On Easy, snakes focus on sparks, cells forage, and tanks aim less accurately and shoot less often. On Hard, snakes try harder to cut off rivals, cells pursue prey from farther away and split more readily, and tanks lead moving targets.
+
+## Game guide
+
+Use L and R to switch tabs, the D-pad to choose a game, and Cross to open its setup screen, where you pick that game's options before playing. The cog in the top corner (or Triangle) opens Settings for music and sound effects, and the trophy button (or Square) shows the 40 achievements. Win and a card pops up with confetti; lose and a glum card appears in the rain to a sad trumpet. Either way the end menu follows once the card has gone. The PSP names are used below; on 3DS read A for Cross, B for Circle, X for Triangle and Y for Square.
 
 ### slither
 
@@ -88,9 +159,11 @@ Between deals the Trinket Stall offers two trinkets and a suit polish. Trinkets 
 
 There are 3 save slots, shared by every game. Pause any game and choose **Save or load** (or press Select while paused): Cross saves to the highlighted slot, and Square loads one. On the title screen, Select opens the saved games: Cross loads and Triangle deletes. Each slot shows the game, how far it had got and when it was saved. When every slot is full, you pick one to save over, and the game asks before replacing it. Loading keeps the save in its slot, so you can go back to it. A loaded game starts paused.
 
-Saves are `state1.sav` to `state3.sav` next to the game's other save files on the memory stick. Each file records a format number, the game's own save version and the layout of what it saved, plus a checksum. A save from a different version, or one that is damaged, is refused rather than loaded; you can still delete it or save over it. Best scores and achievements are not part of a saved game, so loading one never lowers them. `tests/savestate/run.sh` checks the file format on your computer.
+Saves are `state1.sav` to `state3.sav` next to the game's other save files, on the memory stick (PSP) or in `sdmc:/3ds/Roadtrip/` (3DS). Each file records a format number, the game's own save version and the layout of what it saved, plus a checksum. A save from a different version, or one that is damaged, is refused rather than loaded; you can still delete it or save over it. Best scores and achievements are not part of a saved game, so loading one never lowers them. `tests/savestate/run.sh` checks the file format on your computer.
 
 ## Build
+
+### PSP
 
 Install [PSPDEV](https://pspdev.github.io/) and put its bin directory on your PATH. On Windows, PSPDEV can run under WSL. From this source directory:
 
@@ -105,20 +178,37 @@ To profile, add `-DPERF_HUD=ON` when configuring. A strip along the bottom of th
 
 For a log on PSP hardware, build with `tools/timing_build.sh` and run **Roadtrip timing**. Play any of the three games, then use **Return to Title** to save `perf.txt`. Each gameplay sample identifies the game and reports missed vblanks. Slither also records its drawing and game logic splits and marks stress and spark burst samples. If the buffer fills, the HUD shows **LOG FULL** and the saved log reports how many frames were dropped.
 
+### Nintendo 3DS
+
+Install [devkitPro](https://devkitpro.org/wiki/Getting_Started) with the `3ds-dev` group (libctru and citro3d). From this source directory:
+
+```sh
+$DEVKITPRO/portlibs/3ds/bin/arm-none-eabi-cmake -S platform/3ds -B build-3ds
+make -C build-3ds
+```
+
+The build produces `build-3ds/Roadtrip.3dsx`. The 3DS version shares every game's source with the PSP one. `platform/3ds/` holds the citro3d drawing back end, input, the lower screen, and small stand-ins for the PSP headers the games include. The top screen shows the PSP's 480×272 frame scaled to fit the 400×240 top screen; the lower screen is drawn separately by `platform/3ds/bottom_3ds.c`.
+
+### Benchmark
+
+`tools/bench_build.sh [3ds|psp|all] [seconds]` builds **Roadtrip bench**, which plays all 18 games by itself, each in its heaviest situation (bots on both sides in the board games, stress mode in the arenas), for 20 seconds a game by default. It writes `bench.txt` (a summary per game: frames per second, worst frame, slow frames, logic and drawing time) and `bench_seconds.csv` (one row per game per second) to `sdmc:/3ds/Roadtrip-bench/` on 3DS, or next to its EBOOT on PSP. Start+Select stops early and keeps what was measured.
+
+### Adding a game
+
 Each game supplies a `Game` descriptor with its name, description, and callbacks for starting, updating, drawing, and checking whether its pause menu is open. Its optional `SaveHooks` lists the memory a saved game holds and fixes up pointers after loading; bump the hooks' `version` whenever that state changes so older saves are refused. Register the descriptor in `src/main.c` and list the source in `CMakeLists.txt` to add a game to the launcher.
 
 Source code and built-in artwork are available under the MIT license.
 
 The interface uses [Libre Bodoni](https://github.com/googlefonts/Libre-Bodoni) for headings and [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) for small text. See `LICENSE-LIBRE-BODONI` and `LICENSE-NOTO-SANS`. The PSP build includes pre-rendered glyphs, so it needs no font files at runtime.
 
-The XMB icon, `assets/ICON0.PNG`, is drawn by `tools/make_icon.py`; the game's synthesized sound clips come from `tools/make_sounds.py`.
+The XMB icon, `assets/ICON0.PNG`, is drawn by `tools/make_icon.py` and the 3DS icon, `assets/icon_3ds.png`, by `tools/make_icon_3ds.py`; the game's synthesized sound clips come from `tools/make_sounds.py`.
 
 To regenerate the tables with Pillow installed, run `python tools/make_ui_fonts.py NotoSans.ttf LibreBodoni.ttf src/ui_font_data.h` with the variable fonts.
 
 ### Audio credits
 
-The title screen uses [Game Music Loop 6 by XtremeFreddy](https://pixabay.com/sound-effects/musical-game-music-loop-6-144641/) under the [Pixabay Content License](https://pixabay.com/service/license-summary/). The in-game version is downmixed, trimmed for looping, and encoded for PSP playback. This recording is covered by its own license.
+The title screen uses [Game Music Loop 6 by XtremeFreddy](https://pixabay.com/sound-effects/musical-game-music-loop-6-144641/) under the [Pixabay Content License](https://pixabay.com/service/license-summary/). The in-game version is downmixed, trimmed for looping, and encoded for handheld playback. This recording is covered by its own license.
 
-Voidrun plays [ZenoStar by Centurion_of_war](https://opengameart.org/node/126662) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The in-game version is downmixed, resampled, and encoded for PSP playback.
+Voidrun plays [ZenoStar by Centurion_of_war](https://opengameart.org/node/126662) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The in-game version is downmixed, resampled, and encoded for handheld playback.
 
 Navigation, stat confirmation, denied actions, panel opening, and card draws use [Kenney Interface Sounds](https://kenney.nl/assets/interface-sounds) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The clips come from `click_001`, `confirmation_001`, `error_001`, `open_001`, and `drop_001`. The other tracks and synthesized cues are original to Roadtrip.
