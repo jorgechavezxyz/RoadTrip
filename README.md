@@ -63,7 +63,7 @@ The 3DS version plays the same games on the top screen and turns the touch scree
 
 Download from [Releases](https://github.com/jorgechavezxyz/RoadTrip/releases/latest).
 
-**PSP:** Extract `PocketArcade-PSP.zip` to the root of the memory stick, then launch Roadtrip from the Game menu. In PPSSPP, open `PSP/GAME/PocketArcade/EBOOT.PBP`.
+**PSP:** Extract `Roadtrip-PSP.zip` to the root of the memory stick, then launch Roadtrip from the Game menu. In PPSSPP, open `PSP/GAME/PocketArcade/EBOOT.PBP`.
 
 **3DS, installed to the HOME Menu (CIA):** scan this code with FBI and Roadtrip installs as its own HOME Menu icon. It always points at the newest `Roadtrip.cia`, so scan it again to update; your saves are kept.
 
