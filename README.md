@@ -65,7 +65,15 @@ Download from [Releases](https://github.com/jorgechavezxyz/RoadTrip/releases/lat
 
 **PSP:** Extract `PocketArcade-PSP.zip` to the root of the memory stick, then launch Roadtrip from the Game menu. In PPSSPP, open `PSP/GAME/PocketArcade/EBOOT.PBP`.
 
-**3DS:** Extract `Roadtrip-3DS.zip` to the root of the SD card, so the game ends up at `/3ds/Roadtrip/Roadtrip.3dsx`, and start it from the Homebrew Launcher. Saves go in `sdmc:/3ds/Roadtrip/`. Sound needs the DSP firmware dump at `sdmc:/3ds/dspfirm.cdc`, which most custom firmware setups already have. It was tested on a New 2DS XL and in the [Azahar](https://azahar-emu.org/) emulator, and uses the New models' faster clock when it is there. Old 3DS models have not been tested.
+**3DS, installed to the HOME Menu (CIA):** scan this code with FBI and Roadtrip installs as its own HOME Menu icon. It always points at the newest `Roadtrip.cia`, so scan it again to update; your saves are kept.
+
+<p align="center"><img src="docs/qr_cia.png" width="200" alt="QR code linking to the latest Roadtrip.cia"></p>
+
+In FBI choose **Remote Install → Scan QR Code**, point the camera at the code, and confirm. Or download `Roadtrip.cia` from the release, copy it to the SD card, and install it with FBI from there.
+
+**3DS, Homebrew Launcher (3dsx):** extract `Roadtrip-3DS.zip` to the root of the SD card, so the game ends up at `/3ds/Roadtrip/Roadtrip.3dsx`, and start it from the Homebrew Launcher.
+
+Both 3DS versions keep their saves in `sdmc:/3ds/Roadtrip/` and share them. Sound needs the DSP firmware dump at `sdmc:/3ds/dspfirm.cdc`, which most custom firmware setups already have. It was tested on a New 2DS XL and in the [Azahar](https://azahar-emu.org/) emulator, and uses the New models' faster clock when it is there. Old 3DS models have not been tested.
 
 ## Controls
 
@@ -187,7 +195,7 @@ $DEVKITPRO/portlibs/3ds/bin/arm-none-eabi-cmake -S platform/3ds -B build-3ds
 make -C build-3ds
 ```
 
-The build produces `build-3ds/Roadtrip.3dsx`. The 3DS version shares every game's source with the PSP one. `platform/3ds/` holds the citro3d drawing back end, input, the lower screen, and small stand-ins for the PSP headers the games include. The top screen shows the PSP's 480×272 frame scaled to fit the 400×240 top screen; the lower screen is drawn separately by `platform/3ds/bottom_3ds.c`.
+The build produces `build-3ds/Roadtrip.3dsx`. If [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/diasurgical/bannertool) are on the PATH (or in `~/.local/ctr-tools`), it also produces `build-3ds/Roadtrip.cia`, using `platform/3ds/roadtrip.rsf` and the banner and chime from `tools/make_banner_3ds.py`. Set the version with `-DCIA_VERSION=0.9.1`. The QR code in `docs/qr_cia.png` was made with [segno](https://pypi.org/project/segno/): `python3 -c "import segno; segno.make('https://github.com/jorgechavezxyz/RoadTrip/releases/latest/download/Roadtrip.cia', error='m').save('docs/qr_cia.png', scale=8, border=3)"`. The 3DS version shares every game's source with the PSP one. `platform/3ds/` holds the citro3d drawing back end, input, the lower screen, and small stand-ins for the PSP headers the games include. The top screen shows the PSP's 480×272 frame scaled to fit the 400×240 top screen; the lower screen is drawn separately by `platform/3ds/bottom_3ds.c`.
 
 ### Benchmark
 

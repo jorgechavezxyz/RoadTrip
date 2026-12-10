@@ -62,3 +62,32 @@ ctr_generate_smdh(roadtrip.smdh
     AUTHOR "Roadtrip"
     ICON ${ROOT}/assets/icon_3ds.png)
 ctr_create_3dsx(roadtrip SMDH roadtrip.smdh OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${APP_FILE})
+
+# Roadtrip.cia, for installing to the HOME Menu with FBI. Needs makerom
+# (github.com/3DSGuy/Project_CTR) and bannertool (github.com/diasurgical/
+# bannertool) on the PATH or in ~/.local/ctr-tools; without them only the
+# .3dsx is built. The banner art and chime come from tools/make_banner_3ds.py.
+set(CIA_VERSION "0.9.1" CACHE STRING "Version written into the .cia (major.minor.micro)")
+find_program(MAKEROM makerom HINTS $ENV{HOME}/.local/ctr-tools)
+find_program(BANNERTOOL bannertool HINTS $ENV{HOME}/.local/ctr-tools)
+if(MAKEROM AND BANNERTOOL AND NOT BENCH)
+    string(REPLACE "." ";" cia_parts "${CIA_VERSION}")
+    list(GET cia_parts 0 cia_major)
+    list(GET cia_parts 1 cia_minor)
+    list(GET cia_parts 2 cia_micro)
+    set(cia_banner ${CMAKE_CURRENT_BINARY_DIR}/banner.bnr)
+    add_custom_command(OUTPUT ${cia_banner}
+        COMMAND ${BANNERTOOL} makebanner -i ${ROOT}/assets/banner_3ds.png -a ${ROOT}/assets/banner_3ds.wav -o ${cia_banner}
+        DEPENDS ${ROOT}/assets/banner_3ds.png ${ROOT}/assets/banner_3ds.wav VERBATIM)
+    add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/Roadtrip.cia
+        COMMAND ${MAKEROM} -f cia -o ${CMAKE_CURRENT_BINARY_DIR}/Roadtrip.cia -target t -exefslogo
+                -elf $<TARGET_FILE:roadtrip> -rsf ${CMAKE_CURRENT_SOURCE_DIR}/roadtrip.rsf
+                -icon ${CMAKE_CURRENT_BINARY_DIR}/roadtrip.smdh -banner ${cia_banner}
+                -major ${cia_major} -minor ${cia_minor} -micro ${cia_micro}
+        DEPENDS roadtrip ${CMAKE_CURRENT_BINARY_DIR}/roadtrip.smdh ${cia_banner} ${CMAKE_CURRENT_SOURCE_DIR}/roadtrip.rsf
+        VERBATIM)
+    add_custom_target(cia ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/Roadtrip.cia)
+    message(STATUS "Roadtrip.cia will be built (makerom and bannertool found)")
+else()
+    message(STATUS "Roadtrip.cia skipped: makerom or bannertool not found")
+endif()
