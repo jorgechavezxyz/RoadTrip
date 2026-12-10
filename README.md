@@ -5,7 +5,7 @@
 **18 offline games for the PSP and the Nintendo 3DS.**
 Web-style arenas, six board games and six card games, all in one homebrew launcher, no internet needed.
 
-[![Download](https://img.shields.io/github/v/release/jorgechavezxyz/pocket-arcade?label=download&style=for-the-badge&color=2f6f8f)](https://github.com/jorgechavezxyz/pocket-arcade/releases/latest)
+[![Download](https://img.shields.io/github/v/release/jorgechavezxyz/RoadTrip?label=download&style=for-the-badge&color=2f6f8f)](https://github.com/jorgechavezxyz/RoadTrip/releases/latest)
 ![PSP](https://img.shields.io/badge/PSP-homebrew-1b2838?style=for-the-badge)
 ![3DS](https://img.shields.io/badge/3DS-homebrew-c0392b?style=for-the-badge)
 ![License](https://img.shields.io/badge/license-MIT-3c763d?style=for-the-badge)
@@ -61,7 +61,7 @@ The 3DS version plays the same games on the top screen and turns the touch scree
 
 ## Install
 
-Download from [Releases](https://github.com/jorgechavezxyz/pocket-arcade/releases/latest).
+Download from [Releases](https://github.com/jorgechavezxyz/RoadTrip/releases/latest).
 
 **PSP:** Extract `PocketArcade-PSP.zip` to the root of the memory stick, then launch Roadtrip from the Game menu. In PPSSPP, open `PSP/GAME/PocketArcade/EBOOT.PBP`.
 
