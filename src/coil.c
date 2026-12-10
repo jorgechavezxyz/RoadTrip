@@ -1618,5 +1618,42 @@ const char *coil_perf_phase(void)
 }
 #endif
 
+/* ---- Save states ----
+ * The whole arena: every snake, the food and its grid, the player's run.
+ * Left out: the session's best length (kept from this session instead),
+ * textures, the camera offsets and the kill feed (all rebuilt). */
+static const SaveRegion save_regions[] = {
+    SAVE_REGION(snakes), SAVE_REGION(commands), SAVE_REGION(humans), SAVE_REGION(feasts),
+    SAVE_REGION(rivals), SAVE_REGION(snake_life), SAVE_REGION(sparks), SAVE_REGION(food_grid),
+    SAVE_REGION(food_links), SAVE_REGION(eaten_food), SAVE_REGION(gulps), SAVE_REGION(gulp_next),
+    SAVE_REGION(rng), SAVE_REGION(ticks), SAVE_REGION(last_spark_sound), SAVE_REGION(last_burst_sound),
+    SAVE_REGION(run_start), SAVE_REGION(run_end), SAVE_REGION(run_kills), SAVE_REGION(run_best_rank),
+    SAVE_REGION(run_peak), SAVE_REGION(near_miss_wait), SAVE_REGION(paused), SAVE_REGION(in_workshop),
+    SAVE_REGION(difficulty), SAVE_REGION(livery), SAVE_REGION(camera), SAVE_REGION(zoom),
+    SAVE_REGION(arena_radius), SAVE_REGION(food_count), SAVE_REGION(crash_killer),
+};
+
+static void save_after_load(void)
+{
+    food_grid.links = food_links; /* a pointer: fixed up, never trusted from the file */
+    feed_reset();
+    audio_music(MUSIC_SLITHER);
+    if (run_peak > best) best = run_peak;
+}
+
+static void save_describe(char *name, char *detail)
+{
+    unsigned seconds = (ticks - run_start) / 60;
+    snprintf(name, 24, "Slither");
+    snprintf(detail, 40, "Length %u  %s  %u:%02u", snakes[0].mass,
+             difficulty == DIFFICULTY_EASY ? "Easy" : difficulty == DIFFICULTY_HARD ? "Hard" : "Normal",
+             seconds / 60, seconds % 60);
+}
+
+static const SaveHooks save_hooks = {
+    .version = 1, .regions = save_regions, .count = sizeof(save_regions) / sizeof(save_regions[0]),
+    .after_load = save_after_load, .describe = save_describe,
+};
+
 const Game coil_game = {"slither", "Snake arena", open_workshop, step, draw,
-                        pause_menu_open, run_ended, setup_menu_open};
+                        pause_menu_open, run_ended, setup_menu_open, &save_hooks};

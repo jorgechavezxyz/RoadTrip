@@ -975,6 +975,7 @@ void ui_action(int x, int y, int width, int height, const char *text, Button but
  * centred panel. `detail` is an optional line such as the run's score. */
 const char *ui_menu_primary;
 bool ui_menu_restart;
+bool ui_menu_save;
 
 void ui_game_menu(const char *game, const char *title, const char *detail, bool paused, bool stats,
                   MenuAction focus)
@@ -982,7 +983,8 @@ void ui_game_menu(const char *game, const char *title, const char *detail, bool 
     /* a win or loss card comes first; the end menu waits until it has gone */
     if (!paused && celebrate_card_pending()) return;
     const int x = 117, width = 246, row_h = 32, row_gap = 6;
-    int rows = 1 + (stats ? 1 : 0) + (!paused && ui_menu_restart ? 1 : 0) + 1;
+    bool save = paused && ui_menu_save;
+    int rows = 1 + (stats ? 1 : 0) + (!paused && ui_menu_restart ? 1 : 0) + (save ? 1 : 0) + 1;
     /* a detail may carry a second line after a newline (a run summary) */
     char first[64] = "";
     const char *second = NULL;
@@ -1021,6 +1023,10 @@ void ui_game_menu(const char *game, const char *title, const char *detail, bool 
     }
     if (!paused && ui_menu_restart) {
         ui_action(x, row, width, row_h, "New match", BUTTON_SQUARE, focus == MENU_RESTART);
+        row += row_h + row_gap;
+    }
+    if (save) {
+        ui_action(x, row, width, row_h, "Save or load", BUTTON_SELECT, focus == MENU_SAVE);
         row += row_h + row_gap;
     }
     ui_action(x, row, width, row_h, UI_RETURN_TO_TITLE, BUTTON_BACK, focus == MENU_PICKER);

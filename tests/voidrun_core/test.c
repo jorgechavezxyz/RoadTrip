@@ -56,6 +56,16 @@ static void step(VrPlayer *p, VrInput in)
 
 static VrInput none(void) { return (VrInput){0, false, false}; }
 
+/* Runners by name, so the tests read; PLAIN has no trait that changes its
+ * physics (Echo's duplicates live in runner.c). */
+static int who(const char *name)
+{
+    for (int c = 0; c < VR_CHARACTER_COUNT; ++c) if (!strcmp(vr_characters[c].name, name)) return c;
+    printf("no runner called %s\n", name);
+    exit(2);
+}
+#define PLAIN who("Echo")
+
 /* Run until grounded for a while at full speed. */
 static void settle(VrPlayer *p, float seconds)
 {
@@ -78,6 +88,7 @@ static Arc jump_arc(int character, int hold_steps)
     vr_player_spawn(&p, character, 5);
     p.vz = vr_characters[character].run_speed;
     settle(&p, 0.3f);
+    for (int k = 0; k < 400 && !p.grounded; ++k) step(&p, none()); /* Rabbit: from a landing */
     Arc a = {0, 0, 0};
     float z0 = p.z;
     for (int i = 0; i < 600; ++i) {
@@ -99,15 +110,17 @@ static void test_characters(void)
         const VrCharacter *k = &vr_characters[c];
         CHECK(k->run_speed >= 9 && k->run_speed <= 12.01f, "%s run speed %.1f outside 9-12", k->name, k->run_speed);
         CHECK(k->lat_max >= 6 && k->lat_max <= 8, "%s sideways %.1f outside 6-8", k->name, k->lat_max);
-        CHECK(k->ground_accel >= 30 && k->ground_accel <= 45, "%s ground accel %.0f", k->name, k->ground_accel);
-        CHECK(k->air_accel >= 20 && k->air_accel <= 35, "%s air accel %.0f", k->name, k->air_accel);
+        CHECK(k->ground_accel >= 24 && k->ground_accel <= 48, "%s ground accel %.0f", k->name, k->ground_accel);
+        CHECK(k->air_accel >= 16 && k->air_accel <= 40, "%s air accel %.0f", k->name, k->air_accel);
         CHECK(k->gravity >= 20 && k->gravity <= 28, "%s gravity %.0f", k->name, k->gravity);
         Arc tap = jump_arc(c, 1), full = jump_arc(c, 400);
-        printf("  %-6s run %4.1f  tap: peak %.2f air %.2fs  hold: peak %.2f air %.2fs reach %.1f units (%.1f rows)\n",
+        printf("  %-10s run %4.1f  tap: peak %.2f air %.2fs  hold: peak %.2f air %.2fs reach %.1f units (%.1f rows)\n",
                k->name, k->run_speed, tap.peak, tap.air, full.peak, full.air, full.distance, full.distance / VR_ROW_LEN);
-        CHECK(tap.peak > 0.25f && tap.peak < 1.0f, "%s tap peak %.2f", k->name, tap.peak);
+        /* Gecko's smallest jump is deliberately big */
+        CHECK(tap.peak > 0.25f && tap.peak < 1.3f, "%s tap peak %.2f", k->name, tap.peak);
         CHECK(full.peak > 1.9f * tap.peak, "%s holding should jump much higher (%.2f vs %.2f)", k->name, full.peak, tap.peak);
-        CHECK(full.peak > 1.9f && full.peak < 3.6f, "%s full peak %.2f", k->name, full.peak);
+        CHECK(full.peak > 1.9f && full.peak < 4.6f, "%s full peak %.2f", k->name, full.peak);
+        CHECK(full.distance >= 3 * VR_ROW_LEN, "%s's held jump reaches only %.1f units", k->name, full.distance);
         if (full.distance < min_jump_distance) min_jump_distance = full.distance;
         if (full.peak < min_jump_peak) min_jump_peak = full.peak;
         float lpr = k->lat_max * VR_ROW_LEN / k->run_speed;
@@ -120,9 +133,9 @@ static void test_no_lift_when_falling(void)
     /* hold Cross all the way: once falling, gravity is back to full */
     tunnel(0, 120, VT_SOLID);
     VrPlayer p;
-    vr_player_spawn(&p, 0, 5);
+    vr_player_spawn(&p, PLAIN, 5);
     settle(&p, 0.2f);
-    float last_v = 0, g = vr_characters[0].gravity;
+    float last_v = 0, g = vr_characters[PLAIN].gravity;
     bool checked = false;
     for (int i = 0; i < 300; ++i) {
         step(&p, (VrInput){0, true, i == 0});
@@ -141,7 +154,7 @@ static void test_no_double_jump(void)
 {
     tunnel(0, 120, VT_SOLID);
     VrPlayer p;
-    vr_player_spawn(&p, 0, 5);
+    vr_player_spawn(&p, PLAIN, 5);
     settle(&p, 0.2f);
     float peak1 = 0;
     for (int i = 0; i < 300; ++i) {
@@ -152,25 +165,212 @@ static void test_no_double_jump(void)
         if (h > peak1) peak1 = h;
         if (p.grounded && i > 5) break;
     }
-    /* POGO may */
-    tunnel(0, 120, VT_SOLID);
-    vr_player_spawn(&p, 3, 5);
-    settle(&p, 0.2f);
-    bool second = false;
-    for (int i = 0; i < 300; ++i) {
-        bool press = i == 0 || i == 40;
-        step(&p, (VrInput){0, i < 30 || i == 40, press});
-        if (i == 40) second = p.events & EV_ABILITY;
-        if (p.grounded && i > 5) break;
+    /* and no runner has a second jump: the air abilities do other things */
+    for (int c = 0; c < VR_CHARACTER_COUNT; ++c) {
+        if (vr_characters[c].traits & (TR_GRAVITY | TR_DASH)) continue;
+        tunnel(0, 120, VT_SOLID);
+        vr_player_spawn(&p, c, 5);
+        settle(&p, 0.2f);
+        for (int k = 0; k < 400 && !p.grounded; ++k) step(&p, none());
+        float base = height_above(&p);
+        bool again = false;
+        for (int i = 0; i < 300; ++i) {
+            bool press = i == 0 || i == 40;
+            step(&p, (VrInput){0, i < 30, press});
+            if (i == 40 && (p.events & (EV_JUMP | EV_ABILITY))) again = true;
+            if (p.grounded && i > 5) break;
+        }
+        CHECK(!again, "%s jumped twice", vr_characters[c].name);
+        (void)base;
     }
-    CHECK(second, "POGO's double jump didn't fire");
+}
+
+
+/* ---- each runner's own trait ---- */
+
+static float fall_speed(const VrPlayer *p) { return p->vx * p->gx + p->vy * p->gy; }
+
+static void test_traits(void)
+{
+    VrPlayer p;
+    /* Dasher gathers speed */
+    tunnel(0, 120, VT_SOLID);
+    vr_player_spawn(&p, who("Dasher"), 5);
+    settle(&p, 0.5f);
+    float early = p.vz;
+    settle(&p, 3.5f);
+    CHECK(p.vz > early + 1.0f, "Dasher doesn't build speed (%.1f then %.1f)", early, p.vz);
+    printf("  Dasher: %.1f after half a second, %.1f after four\n", early, p.vz);
+    /* ... and holding Cross falls slower */
+    float fall[2];
+    for (int held = 0; held < 2; ++held) {
+        tunnel(0, 120, VT_SOLID);
+        vr_player_spawn(&p, who("Dasher"), 5);
+        settle(&p, 0.2f);
+        float worst = 0;
+        /* the same full jump both times; only whether Cross stays held for the fall differs */
+        for (int i = 0; i < 300; ++i) { step(&p, (VrInput){0, held || i < 60, i == 0}); if (fall_speed(&p) > worst) worst = fall_speed(&p); if (p.grounded && i > 5) break; }
+        fall[held] = worst;
+    }
+    CHECK(fall[1] < fall[0] - 0.5f, "Dasher holding Cross should fall slower (%.1f vs %.1f)", fall[1], fall[0]);
+
+    /* Glider carries extra speed through a jump */
+    tunnel(0, 120, VT_SOLID);
+    vr_player_spawn(&p, who("Glider"), 5);
+    p.vz = vr_characters[who("Glider")].run_speed;
+    settle(&p, 0.3f);
+    float top = 0;
+    for (int i = 0; i < 200; ++i) { step(&p, (VrInput){0, true, i == 0}); if (p.vz > top) top = p.vz; if (p.grounded && i > 5) break; }
+    CHECK(top > vr_characters[who("Glider")].run_speed * 1.1f, "Glider's jump didn't carry speed (%.1f)", top);
+
+    /* Rabbit can't stay down, and Cross held bounces higher */
+    float peaks[2];
+    for (int held = 0; held < 2; ++held) {
+        tunnel(0, 120, VT_SOLID);
+        vr_player_spawn(&p, who("Rabbit"), 5);
+        int grounded_steps = 0;
+        float peak = 0;
+        for (int i = 0; i < 240; ++i) {
+            step(&p, (VrInput){0, held, false});
+            grounded_steps += p.grounded;
+            if (height_above(&p) > peak) peak = height_above(&p);
+        }
+        CHECK(grounded_steps < 24, "Rabbit stayed down %d of 240 steps", grounded_steps);
+        peaks[held] = peak;
+    }
+    CHECK(peaks[1] > peaks[0] * 1.5f, "Rabbit's held bounce (%.2f) should beat a plain one (%.2f)", peaks[1], peaks[0]);
+    printf("  Rabbit: bounces %.2f high, %.2f with Cross held\n", peaks[0], peaks[1]);
+
+    /* Kid falls slowly, crosses Fracture tiles without cracking them, but pushing off one does */
+    tunnel(0, 120, VT_SOLID);
+    vr_player_spawn(&p, who("Kid"), 5);
+    settle(&p, 0.2f);
+    float worst = 0;
+    for (int i = 0; i < 300; ++i) { step(&p, (VrInput){0, i < 30, i == 0}); if (fall_speed(&p) > worst) worst = fall_speed(&p); if (p.grounded && i > 5) break; }
+    CHECK(worst <= 5.6f, "Kid fell at %.1f", worst);
+    const char *light[2] = {"Kid", "Phantom"};
+    for (int k = 0; k < 2; ++k) {
+        tunnel(0, 120, VT_SOLID);
+        for (int r = 8; r < 12; ++r) for (int c = 0; c < 5; ++c) set_tile(r, c, VT_FRACTURE);
+        vr_player_spawn(&p, who(light[k]), 5);
+        bool cracked = false, jumped = false;
+        for (int i = 0; i < 400; ++i) {
+            bool press = !jumped && vr_row_of(p.z) == 10 && p.grounded;
+            if (press) jumped = true;
+            step(&p, (VrInput){0, press, press});
+            if (!jumped) for (int r = 8; r < 12; ++r) cracked |= vr_row(r)->timer[2] != 0;
+            if (vr_row_of(p.z) > 14) break;
+        }
+        CHECK(!cracked, "%s cracked a Fracture tile by running over it", light[k]);
+        bool after = vr_row(10)->timer[2] != 0 || vr_row(10)->kind[2] != VT_FRACTURE;
+        CHECK(after == (k == 0), "%s jumping off a Fracture tile: cracked %d", light[k], after);
+    }
+    /* Kid's jumps grow in a chain */
+    tunnel(0, 120, VT_SOLID);
+    vr_player_spawn(&p, who("Kid"), 5);
+    settle(&p, 0.3f);
+    float chain[3] = {0};
+    int jumps = 0;
+    for (int i = 0; i < 1200 && jumps <= 3; ++i) {
+        bool press = p.grounded;
+        step(&p, (VrInput){0, true, press});
+        if (p.events & EV_JUMP) ++jumps;
+        if (jumps >= 1 && jumps <= 3 && height_above(&p) > chain[jumps - 1]) chain[jumps - 1] = height_above(&p);
+    }
+    CHECK(chain[2] > chain[0] + 0.3f, "Kid's third chained jump (%.2f) should beat the first (%.2f)", chain[2], chain[0]);
+    printf("  Kid: falls at most %.1f; chained jumps peak %.2f, %.2f, %.2f\n", worst, chain[0], chain[1], chain[2]);
+
+    /* Magnet, in the air, is drawn to a shard off to the side and takes it */
+    int got[2];
+    const char *mag[2] = {"Echo", "Magnet"};
+    for (int k = 0; k < 2; ++k) {
+        tunnel(0, 120, VT_SOLID);
+        vr_row(13)->shard = 4; /* two tiles to the right of the middle */
+        vr_player_spawn(&p, who(mag[k]), 5);
+        p.vz = 10;
+        got[k] = 0;
+        for (int i = 0; i < 400; ++i) {
+            bool press = vr_row_of(p.z) == 10 && p.grounded;
+            step(&p, (VrInput){0, press, press});
+            if (p.events & EV_SHARD) got[k] = 1;
+        }
+    }
+    CHECK(!got[0] && got[1], "shard two tiles aside: plain %d, Magnet %d", got[0], got[1]);
+
+    /* Architect bridges a three-row gap it runs at; five rows is too far. Corsair: three yes, four no. */
+    struct { const char *name; int gap; bool crosses; } bridge[] = {
+        {"Echo", 3, false}, {"Architect", 3, true}, {"Architect", 5, false}, {"Corsair", 3, true}, {"Corsair", 4, false},
+    };
+    for (unsigned k = 0; k < sizeof(bridge) / sizeof(bridge[0]); ++k) {
+        tunnel(0, 120, VT_SOLID);
+        for (int r = 12; r < 12 + bridge[k].gap; ++r) for (int c = 0; c < vr_cols(0); ++c) set_tile(r, c, VT_EMPTY);
+        vr_player_spawn(&p, who(bridge[k].name), 5);
+        p.vz = 10;
+        for (int i = 0; i < 600 && !p.out; ++i) step(&p, none());
+        bool crossed = !p.out && vr_row_of(p.z) > 12 + bridge[k].gap;
+        CHECK(crossed == bridge[k].crosses, "%s at a %d-row gap without jumping: crossed %d", bridge[k].name, bridge[k].gap, crossed);
+    }
+
+    /* Pupil flips gravity in the air and lands on the ceiling */
+    tunnel(0, 120, VT_SOLID);
+    vr_player_spawn(&p, who("Pupil"), 5);
+    settle(&p, 0.2f);
+    for (int i = 0; i < 600; ++i) {
+        bool press = i == 0 || i == 30;
+        step(&p, (VrInput){0, press, press});
+        if (i > 30 && p.grounded) break;
+    }
+    CHECK(p.grounded && p.gy > 0.99f, "Pupil should stand on the ceiling (g %.2f, %.2f)", p.gx, p.gy);
+    /* ... and holding Cross at the top of a jump floats */
+    tunnel(0, 120, VT_SOLID);
+    vr_player_spawn(&p, who("Pupil"), 5);
+    settle(&p, 0.2f);
+    float air_hold = 0, air_tap = 0;
+    for (int i = 0; i < 600; ++i) { step(&p, (VrInput){0, true, i == 0}); if (i > 3 && p.grounded) { air_hold = i * VR_DT; break; } }
+    tunnel(0, 120, VT_SOLID);
+    vr_player_spawn(&p, who("Pupil"), 5);
+    settle(&p, 0.2f);
+    for (int i = 0; i < 600; ++i) { step(&p, (VrInput){0, i < 28, i == 0}); if (i > 3 && p.grounded) { air_tap = i * VR_DT; break; } }
+    CHECK(air_hold > air_tap + 0.6f, "Pupil floating: %.2f s in the air held, %.2f s not", air_hold, air_tap);
+
+    /* Comet dashes at about twice its speed, and can stop the dash */
+    tunnel(0, 120, VT_SOLID);
+    vr_player_spawn(&p, who("Comet"), 5);
+    p.vz = vr_characters[who("Comet")].run_speed;
+    settle(&p, 0.2f);
+    float fastest = 0, after_cancel = 99;
+    for (int i = 0; i < 200; ++i) {
+        bool press = i == 0 || i == 30 || i == 70;
+        step(&p, (VrInput){0, i < 20, press});
+        if (i > 30 && i < 70 && p.vz > fastest) fastest = p.vz;
+        if (i == 72) after_cancel = p.vz;
+    }
+    float cr = vr_characters[who("Comet")].run_speed;
+    CHECK(fastest > 1.8f * cr, "Comet's dash reached %.1f (run %.1f)", fastest, cr);
+    CHECK(after_cancel <= 1.15f * cr, "Comet's dash didn't stop (%.1f)", after_cancel);
+
+    /* on ice: Snowrunner grips, Frostblade races */
+    float lat_after[2];
+    const char *ice[2] = {"Dasher", "Snowrunner"};
+    for (int k = 0; k < 2; ++k) {
+        tunnel(0, 120, VT_CRYO);
+        vr_player_spawn(&p, who(ice[k]), 5);
+        p.support = VT_CRYO;
+        for (int i = 0; i < 24; ++i) step(&p, (VrInput){1, false, false});
+        lat_after[k] = p.vx * -p.gy + p.vy * p.gx;
+    }
+    CHECK(lat_after[1] > 2 * lat_after[0], "on ice after 0.2 s: Dasher %.1f sideways, Snowrunner %.1f", lat_after[0], lat_after[1]);
+    tunnel(0, 120, VT_CRYO);
+    vr_player_spawn(&p, who("Frostblade"), 5);
+    settle(&p, 3);
+    CHECK(p.vz > vr_characters[who("Frostblade")].run_speed * 1.1f, "Frostblade on ice runs %.1f", p.vz);
 }
 
 static void test_buffer_and_coyote(void)
 {
     tunnel(0, 120, VT_SOLID);
     VrPlayer p;
-    vr_player_spawn(&p, 0, 5);
+    vr_player_spawn(&p, PLAIN, 5);
     settle(&p, 0.2f);
     step(&p, (VrInput){0, false, true}); /* jump */
     int landed_at = -1, jumped_again = -1;
@@ -188,7 +388,7 @@ static void test_buffer_and_coyote(void)
     tunnel(0, 60, VT_SOLID);
     for (int r = 8; r < 60; ++r) for (int c = 0; c < vr_cols(0); ++c) set_tile(r, c, VT_EMPTY);
     for (int r = 11; r < 60; ++r) for (int c = 0; c < vr_cols(0); ++c) set_tile(r, c, VT_SOLID);
-    vr_player_spawn(&p, 0, 5);
+    vr_player_spawn(&p, PLAIN, 5);
     p.vz = 10;
     int off = -1;
     bool jumped = false;
@@ -205,7 +405,7 @@ static void test_lateral(void)
 {
     tunnel(0, 200, VT_SOLID);
     VrPlayer p;
-    vr_player_spawn(&p, 0, 5);
+    vr_player_spawn(&p, PLAIN, 5);
     settle(&p, 0.2f);
     float x0 = p.x;
     int steps = 0;
@@ -213,7 +413,7 @@ static void test_lateral(void)
         step(&p, (VrInput){1, false, false});
         ++steps;
         float vlat = p.vx * -p.gy + p.vy * p.gx;
-        if (vlat >= vr_characters[0].lat_max - 0.01f) break;
+        if (vlat >= vr_characters[PLAIN].lat_max - 0.01f) break;
     }
     CHECK(steps * VR_DT < 0.3f, "reaching top sideways speed took %.2fs", steps * VR_DT);
     CHECK(p.x > x0, "moving right didn't move +x on the floor");
@@ -227,10 +427,10 @@ static void test_lateral(void)
     CHECK(stop * VR_DT < 0.3f, "stopping took %.2fs", stop * VR_DT);
     /* ...and slowly on Cryo */
     tunnel(0, 200, VT_CRYO);
-    vr_player_spawn(&p, 0, 5);
+    vr_player_spawn(&p, PLAIN, 5);
     p.support = VT_CRYO;
     step(&p, none());
-    p.vx = vr_characters[0].lat_max;
+    p.vx = vr_characters[PLAIN].lat_max;
     int slide = 0;
     while (slide < 600) {
         step(&p, none());
@@ -247,7 +447,7 @@ static void test_circumference(void)
     for (int shape = 0; shape < VR_SHAPE_COUNT; ++shape) {
         tunnel(shape, 400, VT_SOLID);
         VrPlayer p;
-        vr_player_spawn(&p, 0, 5);
+        vr_player_spawn(&p, PLAIN, 5);
         settle(&p, 0.2f);
         int sides = vr_shapes[shape].sides, expect = 0, visits = 0;
         float vz_before = 0;
@@ -270,7 +470,7 @@ static void test_circumference(void)
         CHECK(ok && visits >= sides, "shape %d (%d sides): full circle failed, %d shifts", shape, sides, visits);
         /* and back the other way */
         tunnel(shape, 400, VT_SOLID);
-        vr_player_spawn(&p, 0, 5);
+        vr_player_spawn(&p, PLAIN, 5);
         settle(&p, 0.2f);
         int left_shifts = 0;
         for (int i = 0; i < 120 * 20 && !p.out; ++i) {
@@ -290,7 +490,7 @@ static void test_no_shift_without_contact(void)
     /* input alone never turns gravity: jumping, wiggling in the middle */
     tunnel(0, 200, VT_SOLID);
     VrPlayer p;
-    vr_player_spawn(&p, 0, 5);
+    vr_player_spawn(&p, PLAIN, 5);
     for (int i = 0; i < 600; ++i) {
         float lat = (i / 30) % 2 ? 0.6f : -0.6f;
         bool press = i % 90 == 0;
@@ -302,7 +502,7 @@ static void test_no_shift_without_contact(void)
     vr_shapes_init();
     tunnel(3, 200, VT_SOLID); /* octagon: 3 tiles a face */
     for (int r = 0; r < 100; ++r) { set_tile(r, 3, VT_EMPTY); set_tile(r, 4, VT_EMPTY); set_tile(r, 5, VT_EMPTY); }
-    vr_player_spawn(&p, 0, 5);
+    vr_player_spawn(&p, PLAIN, 5);
     for (int i = 0; i < 600 && !p.failed; ++i) step(&p, (VrInput){1, false, false});
     CHECK(p.shifts == 0 && p.failed, "walked into a hole wall: shifts %u, failed %d", p.shifts, p.failed);
 }
@@ -315,7 +515,7 @@ static void test_air_recovery(void)
     tunnel(3, 200, VT_SOLID);
     for (int r = 0; r < 100; ++r) set_tile(r, 2, VT_EMPTY);
     VrPlayer p;
-    vr_player_spawn(&p, 0, 5);
+    vr_player_spawn(&p, PLAIN, 5);
     settle(&p, 0.2f);
     bool landed_on_wall = false;
     for (int i = 0; i < 600 && !p.out; ++i) {
@@ -330,7 +530,7 @@ static void test_holes_and_shadow(void)
     tunnel(0, 100, VT_SOLID);
     for (int r = 10; r < 14; ++r) for (int c = 0; c < vr_cols(0); ++c) set_tile(r, c, VT_EMPTY);
     VrPlayer p;
-    vr_player_spawn(&p, 0, 5);
+    vr_player_spawn(&p, PLAIN, 5);
     p.vz = 10;
     CHECK(vr_shadow(&p, NULL, NULL, NULL, NULL), "no shadow on solid floor");
     bool hid = false, failed = false;
@@ -370,7 +570,7 @@ static void test_transition(void)
         tunnel(0, 0, VT_SOLID);
         tun_shape_of = transition_shape;
         VrPlayer p;
-        vr_player_spawn(&p, 0, 5);
+        vr_player_spawn(&p, PLAIN, 5);
         float ox, oy, tx, ty;
         vr_face_frame(0, 0, &ox, &oy, &tx, &ty);
         p.x += tx * start * 1.1f; p.y += ty * start * 1.1f;
@@ -397,7 +597,7 @@ static void test_fracture(void)
     tunnel(0, 100, VT_SOLID);
     for (int r = 6; r < 30; ++r) for (int c = 0; c < vr_cols(0); ++c) set_tile(r, c, VT_FRACTURE);
     VrPlayer p;
-    vr_player_spawn(&p, 0, 5);
+    vr_player_spawn(&p, PLAIN, 5);
     p.vz = 10;
     int collapsed = 0;
     for (int i = 0; i < 240; ++i) { /* 2 seconds of running over it */
@@ -409,7 +609,7 @@ static void test_fracture(void)
     CHECK(!p.out, "running steadily over Fracture should be survivable");
     /* standing still on one is not */
     tunnel(0, 100, VT_FRACTURE);
-    vr_player_spawn(&p, 0, 5);
+    vr_player_spawn(&p, PLAIN, 5);
     for (int i = 0; i < 360 && !p.out; ++i) {
         p.vz = 0; p.z = 5;
         step(&p, none());
@@ -471,7 +671,7 @@ static void test_boxes(void)
     r->box_h[0] = 18;
     /* run into it: bump */
     VrPlayer p;
-    vr_player_spawn(&p, 0, 5);
+    vr_player_spawn(&p, PLAIN, 5);
     p.vz = 10;
     bool bumped = false;
     for (int i = 0; i < 400; ++i) { step(&p, none()); if (p.events & EV_BUMP) bumped = true; }
@@ -486,7 +686,10 @@ static void test_boxes(void)
         for (int i = 0; i < 600; ++i) {
             float zfront = 12 * VR_ROW_LEN + 0.3f;
             bool press = p.z > zfront - 4.0f && p.grounded && p.z < zfront;
-            step(&p, (VrInput){0, true, press});
+            bool held = true;
+            /* Rabbit bounces low until the landing before the prism, then holds for a high one */
+            if (vr_characters[ch].traits & TR_BOUNCE) { held = p.z > zfront - 6.0f && p.z < zfront + 2.0f; press = false; }
+            step(&p, (VrInput){0, held, press});
             if (p.grounded && height_above(&p) > 1.7f) on_top = true;
             if (p.events & EV_BUMP) bump = true;
         }
@@ -499,7 +702,7 @@ static void test_boxes(void)
         for (int hold = 4; hold <= 40 && !on_top; hold += 4) {
             tunnel(0, 100, VT_SOLID);
             r = vr_row(12); r->box_col[0] = 2; r->box_h[0] = 10;
-            vr_player_spawn(&p, 0, 5);
+            vr_player_spawn(&p, PLAIN, 5);
             p.vz = 10;
             int pressed_at = -1;
             for (int i = 0; i < 400; ++i) {
@@ -750,6 +953,7 @@ int main(void)
     test_characters();
     test_no_lift_when_falling();
     test_no_double_jump();
+    test_traits();
     test_buffer_and_coyote();
     test_lateral();
     test_circumference();

@@ -981,8 +981,48 @@ static bool pause_menu_open(void) { return paused && !over; }
 static bool run_ended(void) { return over && over_timer > 70; }
 static bool setup_menu_open(void) { return picking; }
 
+/* ---- Save states ----
+ * The board, the hand, the run's score and timers, and its options.
+ * Left out: the best scores (blocks.dat keeps those, and a load must never
+ * lower them) and the colour tones (constant, made by prepare()). */
+static const SaveRegion save_regions[] = {
+    SAVE_REGION(n), SAVE_REGION(cell), SAVE_REGION(shapes), SAVE_REGION(total_weight), SAVE_REGION(grid),
+    SAVE_REGION(clear_tone), SAVE_REGION(clear_clock), SAVE_REGION(popped), SAVE_REGION(hand),
+    SAVE_REGION(hand_tone), SAVE_REGION(hand_age), SAVE_REGION(selected), SAVE_REGION(cursor_x),
+    SAVE_REGION(cursor_y), SAVE_REGION(hold_x), SAVE_REGION(hold_y), SAVE_REGION(score),
+    SAVE_REGION(shown_score), SAVE_REGION(combo), SAVE_REGION(since_clear), SAVE_REGION(lines_total),
+    SAVE_REGION(opts), SAVE_REGION(picking), SAVE_REGION(setup_row), SAVE_REGION(setup_age),
+    SAVE_REGION(time_left), SAVE_REGION(time_shown), SAVE_REGION(end_reason), SAVE_REGION(flash),
+    SAVE_REGION(bomb), SAVE_REGION(placements), SAVE_REGION(fever), SAVE_REGION(fever_age),
+    SAVE_REGION(paused), SAVE_REGION(over), SAVE_REGION(new_best), SAVE_REGION(over_timer),
+    SAVE_REGION(shake), SAVE_REGION(intro), SAVE_REGION(combo_flash), SAVE_REGION(banner_timer),
+    SAVE_REGION(banner), SAVE_REGION(rng), SAVE_REGION(frame), SAVE_REGION(held_frames),
+    SAVE_REGION(held_dir), SAVE_REGION(popups), SAVE_REGION(shards), SAVE_REGION(next_shard),
+};
+
+static void save_after_load(void)
+{
+    if (opts.mode >= MODE_COUNT) opts.mode = MODE_CLASSIC;
+    opts.big &= 1;
+    best = bests[opts.mode][opts.big];
+    banner[sizeof(banner) - 1] = 0;
+    audio_music(MUSIC_PARTY);
+}
+
+static void save_describe(char *name, char *detail)
+{
+    static const char *const modes[MODE_COUNT] = {"Classic", "Rush", "Bombs"};
+    snprintf(name, 24, "Blockburst");
+    snprintf(detail, 40, "Score %u  %s  %dx%d", score, modes[opts.mode % MODE_COUNT], n, n);
+}
+
+static const SaveHooks save_hooks = {
+    .version = 1, .regions = save_regions, .count = sizeof(save_regions) / sizeof(save_regions[0]),
+    .after_load = save_after_load, .describe = save_describe,
+};
+
 const Game blocks_game = {"gridpop", "Block puzzle", start, step, draw,
-                          pause_menu_open, run_ended, setup_menu_open};
+                          pause_menu_open, run_ended, setup_menu_open, &save_hooks};
 
 /* The launcher cover: the Blockburst logo art. */
 #include "blocks_cover_art.h"

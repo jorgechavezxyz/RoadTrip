@@ -32,7 +32,7 @@ static const char *const mark_names[MARK_COUNT][2] = {
     {"Frostbitten", "Clear Frostline"}, {"Unbroken", "Clear Shatterbelt"}, {"Night Owl", "Clear Umbra Passage"},
     {"Windrider", "Clear Slipstream Array"}, {"Stevedore", "Clear Cargo Reach"}, {"Twister", "Clear Helix Crossing"},
     {"Haloed", "Clear Broken Halo"}, {"Farpoint", "Clear the Starway Expedition"},
-    {"Full Crew", "Unlock all ten runners"}, {"Solo Flight", "Clear a Farpoint level with no Reserve Crew"},
+    {"Full Crew", "Unlock all fifteen runners"}, {"Solo Flight", "Clear a Farpoint level with no Reserve Crew"},
 };
 
 typedef struct {
@@ -109,6 +109,11 @@ static void earn_mark(int mark)
 typedef enum { SCREEN_TITLE, SCREEN_CHART, SCREEN_LEVELS, SCREEN_CREW, SCREEN_MARKS, SCREEN_OPTIONS, SCREEN_PLAY } Screen;
 static Screen screen;
 static int title_row, chart_region, level_row, crew_row, marks_scroll, options_row;
+/* Title screen: row 0 is the runner carousel, then Explore, Infinite,
+ * Galaxy Map and Shop. crew_info shows a locked runner's card. */
+enum { TITLE_PICKER, TITLE_EXPLORE, TITLE_INFINITE, TITLE_GALAXY, TITLE_SHOP };
+static bool crew_info;
+static float carousel_pos; /* eases toward crew_row; drawing only */
 static unsigned frame;
 static int age;              /* frames on the current screen */
 
@@ -132,6 +137,14 @@ enum { SAFE_SPOTS = 12, SAFE_BACK = 8 };
 static SafeSpot safe_spots[SAFE_SPOTS];
 static int safe_count;
 static uint32_t endless_seed;
+/* Echo's duplicates: two copies split off every few seconds and run their
+ * own lines, one drifting left and one right of the player's steering. You
+ * can bounce off one, and if you fall a duplicate still on its feet takes
+ * over. They break nothing and collect nothing (VrPlayer.ghost). */
+enum { ECHOES = 2 };
+static VrPlayer echoes[ECHOES];
+static float echo_life[ECHOES]; /* seconds left; 0 = gone */
+static float echo_wait;         /* seconds until the next pair */
 
 /* the camera */
 static float cam_roll, cam_ax, cam_ay, cam_lift;
@@ -162,6 +175,8 @@ static void begin_run(void)
     flash = 0;
     hold = 0;
     safe_count = 0;
+    for (int i = 0; i < ECHOES; ++i) echo_life[i] = 0;
+    echo_wait = 1.5f;
     cam_snap = true;
     screen = SCREEN_PLAY;
     attract = false;
@@ -185,7 +200,10 @@ static void start(uint32_t seed, Difficulty difficulty)
     load();
     screen = SCREEN_TITLE;
     age = 0;
-    title_row = 0;
+    title_row = TITLE_EXPLORE;
+    crew_row = save_data.character;
+    crew_info = false;
+    carousel_pos = crew_row;
     begin_attract();
     audio_music(MUSIC_VOIDRUN);
 }
@@ -256,6 +274,69 @@ static void play_events(uint32_t ev)
     if (ev & EV_LAUNCH) audio_play(SFX_BOOST);
     if (ev & EV_BUMP) audio_play(SFX_HIT);
     if (ev & EV_FALL_OUT) audio_play(SFX_NEAR_MISS);
+    if (ev & EV_BRIDGE) audio_play(SFX_BOOST);
+}
+
+static const VrCharacter *runner_char(void) { return &vr_characters[pl.character]; }
+
+/* Echo: split off a pair, run them, bounce off them, take one over. */
+static void update_echoes(float lateral, bool held, bool pressed)
+{
+    if (!(runner_char()->traits & TR_ECHO)) return;
+    const float frame_dt = 2 * VR_DT;
+    echo_wait -= frame_dt;
+    bool any = false;
+    for (int i = 0; i < ECHOES; ++i) any |= echo_life[i] > 0;
+    if (!any && echo_wait <= 0 && pl.grounded && !pl.out) {
+        for (int i = 0; i < ECHOES; ++i) {
+            echoes[i] = pl;
+            echoes[i].ghost = true;
+            echo_life[i] = 4.0f;
+        }
+        echo_wait = 2.5f;
+        audio_play(SFX_SPLIT);
+    }
+    for (int i = 0; i < ECHOES; ++i) {
+        if (echo_life[i] <= 0) continue;
+        /* they split apart for a moment, then hold parallel lines beside you */
+        float bias = echo_life[i] > 3.3f ? (i ? 0.9f : -0.9f) : 0, steer = lateral + bias;
+        for (int k = 0; k < 2; ++k)
+            vr_player_step(&echoes[i], (VrInput){steer > 1 ? 1 : steer < -1 ? -1 : steer, held, pressed && k == 0});
+        echo_life[i] -= frame_dt;
+        if (echoes[i].out) echo_life[i] = 0;
+        /* landing on a duplicate from above springs you off it */
+        VrPlayer *e = &echoes[i];
+        if (echo_life[i] > 0 && !pl.grounded && !pl.out && fabsf(e->gx - pl.gx) < 1e-3f && fabsf(e->gy - pl.gy) < 1e-3f) {
+            float dx = pl.x - e->x, dy = pl.y - e->y;
+            float above = -(dx * pl.gx + dy * pl.gy), side = fabsf(dx * -pl.gy + dy * pl.gx);
+            float falling = pl.vx * pl.gx + pl.vy * pl.gy;
+            if (above > 0.3f && above < 1.3f && side < 0.8f && fabsf(pl.z - e->z) < 0.9f && falling > 0) {
+                vr_player_spring(&pl, runner_char()->jump_speed);
+                audio_play(SFX_POP);
+            }
+        }
+    }
+}
+
+/* Echo, after a fall: the duplicate still standing takes over, if any. */
+static bool echo_takeover(void)
+{
+    if (!(runner_char()->traits & TR_ECHO)) return false;
+    int best = -1;
+    for (int i = 0; i < ECHOES; ++i)
+        if (echo_life[i] > 0 && !echoes[i].out && (best < 0 || echoes[i].grounded)) best = i;
+    if (best < 0) return false;
+    unsigned shards = pl.shards, shifts = pl.shifts;
+    pl = echoes[best];
+    pl.ghost = false;
+    pl.shards = shards;
+    pl.shifts = shifts;
+    for (int i = 0; i < ECHOES; ++i) echo_life[i] = 0;
+    echo_wait = 2.5f;
+    banner_text = "Echo takes over!";
+    banner_timer = 70;
+    audio_play(SFX_UPGRADE);
+    return true;
 }
 
 static void recover(const char *why)
@@ -289,11 +370,12 @@ static void update_play(Input input)
         vr_player_step(&pl, (VrInput){lateral, held, pressed && i == 0});
         events |= pl.events;
     }
+    update_echoes(lateral, held, pressed);
     vr_tiles_update();
     vr_build_to(vr_row_of(pl.z) + VR_VIEW_ROWS + 4);
     play_events(events);
     if (frame % 15 == 0 && pl.grounded && !pl.out && pl.support != VT_FRACTURE && pl.support != VT_RAMP &&
-        pl.support != VT_FALLING && vr_tile_solid(vr_tile(vr_row_of(pl.z) + 1, pl.support_col)))
+        pl.support != VT_FALLING && pl.support != VT_BRIDGE && vr_tile_solid(vr_tile(vr_row_of(pl.z) + 1, pl.support_col)))
         safe_spots[safe_count++ % SAFE_SPOTS] = (SafeSpot){pl.x, pl.y, pl.z, pl.gx, pl.gy};
 
     /* faces touched, for Wall Walker */
@@ -313,12 +395,10 @@ static void update_play(Input input)
         clear_run();
         return;
     }
-    if (pl.failed) {
-        const VrCharacter *c = &vr_characters[pl.character];
-        if (c->ability == AB_REWIND && !rewind_used) {
-            rewind_used = true;
-            recover("Rewind!");
-        } else if (reserves > 0) {
+    if (pl.out && echo_takeover()) {
+        cam_snap = true;
+    } else if (pl.failed) {
+        if (reserves > 0) {
             --reserves;
             ++reserves_used;
             recover("Reserve Crew!");
@@ -350,22 +430,79 @@ static void update_camera(void)
 
 static unsigned menu_dir(Input input) { return menu_dpad_press(input); }
 
+/* Explore Mode runs the first open level not yet cleared, else the last open one. */
+static int explore_level(void)
+{
+    int last = 0;
+    for (int l = 0; l < VR_LEVEL_COUNT; ++l) {
+        if (!level_open(l)) continue;
+        if (!level_cleared(l)) return l;
+        last = l;
+    }
+    return last;
+}
+
+static bool unlock_runner(int i)
+{
+    const VrCharacter *c = &vr_characters[i];
+    if (save_data.shards < c->cost) return false;
+    save_data.shards -= c->cost;
+    save_data.crew |= (uint16_t)(1u << i);
+    save_data.character = (uint8_t)i;
+    if (save_data.crew == (1u << VR_CHARACTER_COUNT) - 1) earn_mark(MARK_FULL_CREW);
+    save();
+    return true;
+}
+
 static void step_title(Input input)
 {
-    static const int rows = 5;
     unsigned dir = menu_dir(input);
-    if (dir & PSP_CTRL_UP) { title_row = (title_row + rows - 1) % rows; audio_play(SFX_MENU); }
-    if (dir & PSP_CTRL_DOWN) { title_row = (title_row + 1) % rows; audio_play(SFX_MENU); }
-    if (input.pressed & PSP_CTRL_CROSS) {
-        audio_play(SFX_CONFIRM);
-        age = 0;
-        switch (title_row) {
-        case 0: screen = SCREEN_CHART; break;
-        case 1: endless = true; begin_run(); break;
-        case 2: screen = SCREEN_CREW; crew_row = save_data.character; break;
-        case 3: screen = SCREEN_MARKS; marks_scroll = 0; break;
-        default: screen = SCREEN_OPTIONS; options_row = 0; break;
+    if (crew_info) {
+        if (input.pressed & PSP_CTRL_CROSS) {
+            if (unlock_runner(crew_row)) { crew_info = false; audio_play(SFX_UPGRADE); }
+            else audio_play(SFX_DENIED);
         }
+        if (input.pressed & PSP_CTRL_CIRCLE) { crew_info = false; audio_play(SFX_CANCEL); }
+        return;
+    }
+    int was = title_row;
+    if (dir & PSP_CTRL_UP) {
+        title_row = title_row == TITLE_GALAXY ? TITLE_EXPLORE : title_row == TITLE_SHOP ? TITLE_GALAXY : TITLE_PICKER;
+    }
+    if (dir & PSP_CTRL_DOWN) {
+        title_row = title_row == TITLE_PICKER ? TITLE_EXPLORE : title_row == TITLE_SHOP ? TITLE_SHOP :
+                    title_row == TITLE_GALAXY ? TITLE_SHOP : TITLE_GALAXY;
+    }
+    if (title_row == TITLE_PICKER) {
+        if (dir & PSP_CTRL_LEFT) { crew_row = (crew_row + VR_CHARACTER_COUNT - 1) % VR_CHARACTER_COUNT; audio_play(SFX_MENU); }
+        if (dir & PSP_CTRL_RIGHT) { crew_row = (crew_row + 1) % VR_CHARACTER_COUNT; audio_play(SFX_MENU); }
+    } else if (title_row == TITLE_EXPLORE || title_row == TITLE_INFINITE) {
+        if (dir & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)) title_row = title_row == TITLE_EXPLORE ? TITLE_INFINITE : TITLE_EXPLORE;
+    }
+    if (title_row != was) {
+        audio_play(SFX_MENU);
+        if (was == TITLE_PICKER) crew_row = save_data.character; /* the outline goes back to your runner */
+    }
+    if (input.pressed & PSP_CTRL_START) { screen = SCREEN_OPTIONS; options_row = 0; age = 0; audio_play(SFX_CONFIRM); return; }
+    if (input.pressed & PSP_CTRL_TRIANGLE) { screen = SCREEN_MARKS; marks_scroll = 0; age = 0; audio_play(SFX_CONFIRM); return; }
+    if (!(input.pressed & PSP_CTRL_CROSS)) return;
+    age = 0;
+    switch (title_row) {
+    case TITLE_PICKER:
+        if (save_data.crew >> crew_row & 1) {
+            save_data.character = (uint8_t)crew_row;
+            save();
+            pl.character = (uint8_t)crew_row; /* the attract runner too */
+            audio_play(SFX_CONFIRM);
+        } else {
+            crew_info = true;
+            audio_play(SFX_MENU);
+        }
+        break;
+    case TITLE_EXPLORE: audio_play(SFX_CONFIRM); endless = false; level = explore_level(); begin_run(); break;
+    case TITLE_INFINITE: audio_play(SFX_CONFIRM); endless = true; begin_run(); break;
+    case TITLE_GALAXY: audio_play(SFX_CONFIRM); screen = SCREEN_CHART; break;
+    default: audio_play(SFX_CONFIRM); screen = SCREEN_CREW; crew_row = save_data.character; break;
     }
 }
 
@@ -383,7 +520,7 @@ static void step_chart(Input input)
         for (int i = 0; i < g->count; ++i) if (level_open(g->first + i)) level_row = i;
         audio_play(SFX_CONFIRM);
     }
-    if (input.pressed & PSP_CTRL_CIRCLE) { screen = SCREEN_TITLE; audio_play(SFX_CANCEL); }
+    if (input.pressed & PSP_CTRL_CIRCLE) { screen = SCREEN_TITLE; crew_row = save_data.character; audio_play(SFX_CANCEL); }
 }
 
 static void step_levels(Input input)
@@ -406,23 +543,17 @@ static void step_crew(Input input)
     if (dir & PSP_CTRL_LEFT) { crew_row = (crew_row + VR_CHARACTER_COUNT - 1) % VR_CHARACTER_COUNT; audio_play(SFX_MENU); }
     if (dir & PSP_CTRL_RIGHT) { crew_row = (crew_row + 1) % VR_CHARACTER_COUNT; audio_play(SFX_MENU); }
     if (input.pressed & PSP_CTRL_CROSS) {
-        const VrCharacter *c = &vr_characters[crew_row];
         if (save_data.crew >> crew_row & 1) {
             save_data.character = (uint8_t)crew_row;
             save();
             audio_play(SFX_CONFIRM);
-        } else if (save_data.shards >= c->cost) {
-            save_data.shards -= c->cost;
-            save_data.crew |= (uint16_t)(1u << crew_row);
-            save_data.character = (uint8_t)crew_row;
-            if (save_data.crew == (1u << VR_CHARACTER_COUNT) - 1) earn_mark(MARK_FULL_CREW);
-            save();
+        } else if (unlock_runner(crew_row)) {
             audio_play(SFX_UPGRADE);
         } else {
             audio_play(SFX_DENIED);
         }
     }
-    if (input.pressed & PSP_CTRL_CIRCLE) { screen = SCREEN_TITLE; audio_play(SFX_CANCEL); }
+    if (input.pressed & PSP_CTRL_CIRCLE) { screen = SCREEN_TITLE; crew_row = save_data.character; audio_play(SFX_CANCEL); }
 }
 
 static void step_marks(Input input)
@@ -430,7 +561,7 @@ static void step_marks(Input input)
     unsigned dir = menu_dir(input);
     if ((dir & PSP_CTRL_DOWN) && marks_scroll < MARK_COUNT - 8) { ++marks_scroll; audio_play(SFX_MENU); }
     if ((dir & PSP_CTRL_UP) && marks_scroll > 0) { --marks_scroll; audio_play(SFX_MENU); }
-    if (input.pressed & PSP_CTRL_CIRCLE) { screen = SCREEN_TITLE; audio_play(SFX_CANCEL); }
+    if (input.pressed & PSP_CTRL_CIRCLE) { screen = SCREEN_TITLE; crew_row = save_data.character; audio_play(SFX_CANCEL); }
 }
 
 static void step_options(Input input)
@@ -443,7 +574,7 @@ static void step_options(Input input)
         save();
         audio_play(SFX_MENU);
     }
-    if (input.pressed & PSP_CTRL_CIRCLE) { screen = SCREEN_TITLE; audio_play(SFX_CANCEL); }
+    if (input.pressed & PSP_CTRL_CIRCLE) { screen = SCREEN_TITLE; crew_row = save_data.character; audio_play(SFX_CANCEL); }
 }
 
 static void step(Input input)
@@ -648,13 +779,25 @@ static void tile_rgb(const VrRow *r, int col, float rgb[3])
     case VT_LUMEN: rgb[0] = 255; rgb[1] = 246; rgb[2] = 196; return;
     case VT_BLACKOUT: {
         float dz = fabsf(r->index * VR_ROW_LEN + 1.25f - pl.z);
-        float light = vr_characters[pl.character].ability == AB_SIGHT ? 0.55f : dz < 5 ? 0.5f * (1 - dz / 5) : 0;
+        float light = dz < 5 ? 0.5f * (1 - dz / 5) : 0;
         if (lit_by_lumen(r->index, col) && light < 0.45f) light = 0.45f;
         rgb[0] = 12 + t[0] * light; rgb[1] = 12 + t[1] * light; rgb[2] = 18 + t[2] * light;
         return;
     }
     case VT_RAMP: k = 1.25f; break;
     case VT_FALLING: k = 0.5f; break;
+    case VT_BRIDGE: {
+        /* glowing; Corsair's are gold planks. Flickers as it runs out. */
+        bool pirate = vr_characters[pl.character].bridge_rows <= 3;
+        float glow = r->timer[col] < 40 && (frame & 4) ? 0.55f : 0.85f + 0.15f * sinf(frame * 0.2f + r->index);
+        if (pirate) {
+            bool plank = (r->index + col) & 1;
+            rgb[0] = 255 * glow; rgb[1] = (plank ? 186 : 150) * glow; rgb[2] = (plank ? 80 : 50) * glow;
+        } else {
+            rgb[0] = 120 * glow; rgb[1] = 240 * glow; rgb[2] = 255 * glow;
+        }
+        return;
+    }
     default: break;
     }
     if (r->flags & ROW_FINISH) { rgb[0] = 255; rgb[1] = 240; rgb[2] = 170; return; }
@@ -933,7 +1076,7 @@ static void draw_stars(void)
  * Original 16x16 aliens, built from a body plan (`look`) in front view;
  * the back view seen in play hides the face and shows a stripe instead.
  * o outline, H light, h body, s shade, A accent, e eye, w glint, m mouth. */
-static const char *const bodies[5][13] = {
+static const char *const bodies[14][13] = {
     { /* round, twin antennae */
         "...A........A...", "...o........o...", "....o.oooo.o....", "....ooHHHHoo....",
         "...oHHHHhhhho...", "..oHHhhhhhhhso..", "..oHweehhweeso..", "..ohheehhheehso.",
@@ -959,6 +1102,51 @@ static const char *const bodies[5][13] = {
         "...oHHHhhhhho...", "..oHHhhhhhhhso..", "..oHweehhweeso..", "..ohheehhheehso.",
         "..ohhhhhhhhhhso.", "...ohhmmmmhhso..", "...oshhhhhhsso..", "....ossssssso...", ".....ooooooo....",
     },
+    { /* 5: long ears (Rabbit) */
+        "...oo......oo...", "..oAHo....oHAo..", "..oAHo....oHAo..", "..oAho....ohAo..",
+        "...oho....oho...", "...ooHHHHhhoo...", "..oHweehhweeso..", "..ohheehhheehso.",
+        "..ohhhhhhhhhhso.", "..oAhhhmmhhhAso.", "...oshhhhhhsso..", "....ossssssso...", ".....ooooooo....",
+    },
+    { /* 6: small, with a balloon on a string (Kid) */
+        "..........ooo...", ".........oAAAo..", ".........oAwAo..", ".........oAAAo..",
+        "..........ooo...", "....oooooo.o....", "...oHHHhhhoo....", "...oweehweeo....",
+        "...oheehheeso...", "...ohhhhhhhso...", "...ohhmmmhhso...", "....osssssso....", ".....oooooo.....",
+    },
+    { /* 7: horseshoe magnet on its head (Magnet) */
+        "....oo....oo....", "...owo....owo...", "...oAo....oAo...", "...oAAo..oAAo...",
+        "....oAAAAAAo....", "...ooHHHHhhoo...", "..oHHhhhhhhhso..", "..oHweehhweeso..",
+        "..ohheehhheehso.", "..ohhhhhhhhhhso.", "..oAhhmmmmhhsAo.", "...oshhhhhhsso..", "....ooooooooo...",
+    },
+    { /* 8: smooth dome with a visor (Echo) */
+        "......oooo......", ".....oHHHHo.....", "....oHHhhhho....", "...oHHhhhhhho...",
+        "...oHhhhhhhho...", "..oHhhhhhhhhso..", "..oAAAAAAAAAAo..", "..oAwwAAAAwwAo..",
+        "..ohhhhhhhhhso..", "..ohhhmmmmhhso..", "...oshhhhhhso...", "....osssssso....", ".....oooooo.....",
+    },
+    { /* 9: hard hat with a lamp (Architect) */
+        ".......oo.......", "......owwo......", ".......oo.......", "....oooooooo....",
+        "...oAAAAAAAAo...", "..oAAAAAAAAAAo..", "..oooooooooooo..", "..oHweehhweeso..",
+        "..ohheehhheeso..", "..ohhhhhhhhhso..", "..ohhhmmmmhhso..", "...osssssssso...", "....ooooooooo...",
+    },
+    { /* 10: a pumpkin with a stem and leaf (Pumpkin) */
+        ".......oo.......", "......oAAo......", ".......oAo.oo...", "....oooooooAAo..",
+        "...oHHhHHhHHo...", "..oHHhhHhhHhhso.", "..oHeeehhheeeso.", "..ohheehhheehso.",
+        "..ohhhhhhhhhhso.", "..ohmhmhmhmhmso.", "..oshmmmmmmmhso.", "...osshsshssso..", "....ooooooooo...",
+    },
+    { /* 11: a wisp of a ghost with a ragged hem (Phantom) */
+        "................", "......oooo......", "....ooHHHHoo....", "...oHHHHhhhho...",
+        "..oHHHhhhhhhho..", "..oHHwehhhwehso.", "..oHheehhheehso.", "..ohhhhhhhhhhso.",
+        "..ohhhhmmhhhhso.", "..ohhhhhhhhhhso.", "..ohshhshhshhso.", "..ososososososo.", "...o.o.o.o.o.o..",
+    },
+    { /* 12: three-cornered hat and an eyepatch (Corsair) */
+        "................", "...oo.oooo.oo...", "..oAAoAAAAoAAo..", "..oAAAAwwAAAAo..",
+        "...oAAAAAAAAo...", "..oooooooooooo..", "..oHHhhhhhhhso..", "..oHmmmmhweeso..",
+        "..ohmmmhhheehso.", "..ohhhhhhhhhhso.", "..ohhhmmmmhhhso.", "...osshhhhhsso..", "....ooooooooo...",
+    },
+    { /* 13: bobble hat and scarf (Snowrunner) */
+        ".......ww.......", "......owwo......", ".....oAAAAo.....", "....oAwAwAwo....",
+        "...oAAAAAAAAo...", "...owwwwwwwwo...", "..oHweehhweeso..", "..ohheehhheeso..",
+        "..ohhhhhhhhhso..", "..ohhhmmmmhhso..", "..oAAAAAAAAAAo..", "...oshhhhhhso...", "....oooooooo....",
+    },
 };
 static const char *const legs[3][3] = {
     {"....oho..oho....", "...oho....oho...", "...oo......oo..."},
@@ -966,20 +1154,29 @@ static const char *const legs[3][3] = {
     {"....oo....oo....", "................", "................"},
 };
 
+/* The title carousel fades runners toward its edges (sprite_shade below 1)
+ * and greys out locked ones; everything else draws them as they are. */
+static float sprite_shade = 1;
+static bool sprite_grey;
+
 static Color sprite_color(char ch, const VrCharacter *c)
 {
+    static const uint8_t outline_rgb[3] = {12, 12, 20}, eye_rgb[3] = {16, 14, 28}, white_rgb[3] = {255, 255, 255};
     const uint8_t *v;
     switch (ch) {
-    case 'o': return RGB(12, 12, 20);
+    case 'o': v = outline_rgb; break;
     case 'H': v = c->colors[0]; break;
     case 'h': v = c->colors[1]; break;
     case 's': v = c->colors[2]; break;
     case 'A': v = c->colors[3]; break;
-    case 'e': case 'm': return RGB(16, 14, 28);
-    case 'w': return RGB(255, 255, 255);
+    case 'e': case 'm': v = eye_rgb; break;
+    case 'w': v = white_rgb; break;
     default: return RGB(255, 0, 255);
     }
-    return RGB(v[0], v[1], v[2]);
+    int r = v[0], g = v[1], b = v[2];
+    if (sprite_grey) { int y = (r * 3 + g * 5 + b * 2) / 10; r = g = b = 40 + y / 3; }
+    if (sprite_shade < 1) { r = (int)(r * sprite_shade); g = (int)(g * sprite_shade); b = (int)(b * sprite_shade); }
+    return RGB(r, g, b);
 }
 
 static char sprite_cell(int look, bool back, int pose, int x, int y)
@@ -996,11 +1193,12 @@ static char sprite_cell(int look, bool back, int pose, int x, int y)
 }
 
 /* Draw a runner with its feet centred on (cx, bottom), merging runs of a colour into one rect. */
-static void blit_runner(int character, bool back, int pose, int cx, int bottom, int px)
+static void blit_runner_style(int character, bool back, int pose, int cx, int bottom, int px, bool ghost)
 {
     const VrCharacter *c = &vr_characters[character];
     int ox = cx - 8 * px, oy = bottom - 16 * px;
     for (int y = 0; y < 16; ++y) {
+        if (ghost && ((y + (int)(frame >> 2)) & 1)) continue; /* a duplicate: see-through scanlines */
         int x = 0;
         while (x < 16) {
             char ch = sprite_cell(c->look, back, pose, x, y);
@@ -1013,6 +1211,11 @@ static void blit_runner(int character, bool back, int pose, int cx, int bottom, 
     }
 }
 
+static void blit_runner(int character, bool back, int pose, int cx, int bottom, int px)
+{
+    blit_runner_style(character, back, pose, cx, bottom, px, false);
+}
+
 static int run_pose(void)
 {
     if (!pl.grounded) return 2;
@@ -1023,7 +1226,30 @@ static void draw_runner(void)
 {
     if (attract) return;
     float fx = pl.x + pl.gx * VR_RADIUS, fy = pl.y + pl.gy * VR_RADIUS, sx, sy;
+    /* Echo's duplicates, farther ones first */
+    for (int i = 0; i < ECHOES; ++i) {
+        const VrPlayer *e = &echoes[i];
+        float ex, ey;
+        if (echo_life[i] <= 0 || e->z < pl.z - 0.5f) continue;
+        if (project(world(e->x + e->gx * VR_RADIUS, e->y + e->gy * VR_RADIUS, e->z), &ex, &ey, NULL))
+            blit_runner_style(pl.character, true, e->grounded ? (int)(e->z / 1.1f) & 1 : 2, (int)ex, (int)ey + 1, 2, true);
+    }
     if (!project(world(fx, fy, pl.z), &sx, &sy, NULL)) return;
+    /* Magnet: a dotted pull line to the shard it is drawn to */
+    if (pl.pull_row >= 0 && !pl.grounded) {
+        VrRow *r = vr_row(pl.pull_row);
+        if (r && r->shard >= 0 && !r->shard_taken) {
+            const VrShape *sh = &vr_shapes[r->shape];
+            int face = r->shard / sh->per_face, t = r->shard % sh->per_face;
+            float u = -sh->face_width * 0.5f + (t + 0.5f) * sh->tile_width, qx, qy, tx, ty;
+            vr_face_point(r->shape, face, u, 0.8f, &qx, &qy);
+            if (project(world(qx, qy, (r->index + 0.5f) * VR_ROW_LEN), &tx, &ty, NULL))
+                for (int k = 1; k < 10; ++k) {
+                    float f = (k + (frame & 3) * 0.25f) / 10.0f;
+                    rect((int)(sx + (tx - sx) * f) - 1, (int)(sy - 16 + (ty - sy + 16) * f) - 1, 2, 2, RGB(255, 120, 120));
+                }
+        }
+    }
     blit_runner(pl.character, true, run_pose(), (int)sx, (int)sy + 1, 2);
 }
 
@@ -1078,6 +1304,14 @@ static void draw_hud(void)
     label(x, 8, 2, RGB(140, 236, 246), text);
     for (int i = -4; i <= 4; ++i) { int half = 4 - (i < 0 ? -i : i); rect(x - 12 - half, 16 + i, 2 * half + 1, 1, RGB(66, 207, 223)); }
     for (int i = 0; i < reserves; ++i) blit_runner(pl.character, false, 0, 460 - i * 18, 52, 1);
+    const VrCharacter *rc = runner_char();
+    if (rc->traits & TR_BRIDGE) {
+        label(362, 60, 1, UI_MUTED, "Bridge");
+        rect(408, 63, 60, 4, RGB(30, 34, 50));
+        rect(408, 63, (int)(60 * pl.energy), 4, rc->bridge_rows <= 3 ? RGB(255, 186, 80) : RGB(120, 240, 255));
+    }
+    if ((rc->traits & TR_GRAVITY) && !pl.grounded && pl.float_time > 0 && pl.float_time < 1)
+        rect(WIDTH / 2 - 20, 250, (int)(40 * (1 - pl.float_time)), 3, RGB(200, 160, 255));
     if (flash) {
         Color glow = RGB(150, 236, 246);
         rect(0, 0, WIDTH, 1 + flash / 3, glow);
@@ -1111,44 +1345,225 @@ static void draw_dev(void)
 
 /* ---- drawing: menus ---- */
 
+/* The title: VOIDRUN in round, chunky strokes, each letter a few
+ * polylines in a 22x32 box, drawn as overlapping disks: a dark grey pass
+ * for the outline, then the medium grey fill on top. */
+typedef struct { int8_t n; int8_t pt[24][2]; } TitleStroke;
+typedef struct { int8_t width, strokes; TitleStroke s[3]; } TitleLetter;
+
+static void letter_arc(TitleStroke *t, float cx, float cy, float rx, float ry, float a0, float a1, int steps)
+{
+    for (int i = 0; i <= steps && t->n < 24; ++i) {
+        float a = a0 + (a1 - a0) * i / steps;
+        t->pt[t->n][0] = (int8_t)lrintf(cx + rx * cosf(a));
+        t->pt[t->n][1] = (int8_t)lrintf(cy + ry * sinf(a));
+        ++t->n;
+    }
+}
+static void letter_pt(TitleStroke *t, int x, int y) { t->pt[t->n][0] = (int8_t)x; t->pt[t->n][1] = (int8_t)y; ++t->n; }
+
+static const TitleLetter *title_letters(void)
+{
+    static TitleLetter l[7];
+    static bool made;
+    if (made) return l;
+    made = true;
+    const float pi = 3.14159265f;
+    memset(l, 0, sizeof(l));
+    /* V */
+    l[0].width = 24; l[0].strokes = 1;
+    letter_pt(&l[0].s[0], 0, 0); letter_pt(&l[0].s[0], 12, 32); letter_pt(&l[0].s[0], 24, 0);
+    /* O */
+    l[1].width = 24; l[1].strokes = 1;
+    letter_arc(&l[1].s[0], 12, 16, 12, 16, 0, 2 * pi, 22);
+    /* I */
+    l[2].width = 0; l[2].strokes = 1;
+    letter_pt(&l[2].s[0], 0, 0); letter_pt(&l[2].s[0], 0, 32);
+    /* D */
+    l[3].width = 22; l[3].strokes = 1;
+    letter_pt(&l[3].s[0], 0, 32); letter_pt(&l[3].s[0], 0, 0);
+    letter_arc(&l[3].s[0], 6, 16, 16, 16, -pi / 2, pi / 2, 14);
+    letter_pt(&l[3].s[0], 0, 32);
+    /* R */
+    l[4].width = 20; l[4].strokes = 2;
+    letter_pt(&l[4].s[0], 0, 32); letter_pt(&l[4].s[0], 0, 0);
+    letter_arc(&l[4].s[0], 9, 9, 10, 9, -pi / 2, pi / 2, 10);
+    letter_pt(&l[4].s[0], 0, 18);
+    letter_pt(&l[4].s[1], 9, 18); letter_pt(&l[4].s[1], 20, 32);
+    /* U */
+    l[5].width = 22; l[5].strokes = 1;
+    letter_pt(&l[5].s[0], 0, 0);
+    letter_arc(&l[5].s[0], 11, 21, 11, 11, pi, 0, 12);
+    letter_pt(&l[5].s[0], 22, 0);
+    /* N */
+    l[6].width = 20; l[6].strokes = 1;
+    letter_pt(&l[6].s[0], 0, 32); letter_pt(&l[6].s[0], 0, 0); letter_pt(&l[6].s[0], 20, 32); letter_pt(&l[6].s[0], 20, 0);
+    return l;
+}
+
 static void draw_title_word(int cx, int y)
 {
-    static const char title[] = "VOIDRUN";
-    int width = label_width(3, title), x = cx - width / 2;
-    for (int i = 0; title[i]; ++i) {
-        char letter[2] = {title[i], 0};
-        int drop = age < 18 + i * 3 ? (18 + i * 3 - age) * 5 : 0;
-        int wave = (int)(sinf(frame * 0.08f + i * 0.7f) * 2);
-        label(x + 2, y + wave - drop + 2, 3, RGB(8, 10, 30), letter);
-        label(x, y + wave - drop, 3, (frame / 4 + i) % 14 == 0 ? UI_TEXT : RGB(66, 207, 223), letter);
-        x += label_width(3, letter);
+    enum { GAP = 15, THICK = 5, EDGE = 2 };
+    const TitleLetter *l = title_letters();
+    int width = 0;
+    for (int i = 0; i < 7; ++i) width += l[i].width + (i ? GAP : 0);
+    for (int pass = 0; pass < 2; ++pass) {
+        int x = cx - width / 2;
+        int radius = pass ? THICK : THICK + EDGE;
+        Color color = pass ? RGB(148, 150, 156) : RGB(62, 64, 70);
+        for (int i = 0; i < 7; ++i) {
+            for (int k = 0; k < l[i].strokes; ++k) {
+                const TitleStroke *t = &l[i].s[k];
+                for (int j = 0; j + 1 < t->n; ++j) {
+                    float x0 = t->pt[j][0], y0 = t->pt[j][1], x1 = t->pt[j + 1][0], y1 = t->pt[j + 1][1];
+                    float len = sqrtf((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+                    int steps = (int)(len / 2) + 1;
+                    for (int q = 0; q <= steps; ++q) {
+                        float f = (float)q / steps;
+                        disk(x + (int)lrintf(x0 + (x1 - x0) * f), y + (int)lrintf(y0 + (y1 - y0) * f), radius, color);
+                    }
+                }
+            }
+            x += l[i].width + GAP;
+        }
     }
+}
+
+/* A box with its corners clipped by one pixel: the "slightly rounded" look. */
+static void round_box(int x, int y, int w, int h, Color fill, Color edge, int thick)
+{
+    rect(x + 1, y, w - 2, h, edge);
+    rect(x, y + 1, w, h - 2, edge);
+    rect(x + thick + 1, y + thick, w - 2 * thick - 2, h - 2 * thick, fill);
+    rect(x + thick, y + thick + 1, w - 2 * thick, h - 2 * thick - 2, fill);
+}
+
+static void round_outline(int x, int y, int w, int h, Color edge)
+{
+    rect(x + 2, y, w - 4, 1, edge);
+    rect(x + 2, y + h - 1, w - 4, 1, edge);
+    rect(x, y + 2, 1, h - 4, edge);
+    rect(x + w - 1, y + 2, 1, h - 4, edge);
+    rect(x + 1, y + 1, 1, 1, edge);
+    rect(x + w - 2, y + 1, 1, 1, edge);
+    rect(x + 1, y + h - 2, 1, 1, edge);
+    rect(x + w - 2, y + h - 2, 1, 1, edge);
+}
+
+static void padlock(int cx, int cy)
+{
+    /* translucent: half-tinted, so the runner shows through */
+    Color c = RGB(220, 222, 228);
+    half_tint_rect(cx - 6, cy - 1, 12, 9, c);
+    half_tint_rect(cx - 4, cy - 7, 2, 6, c);
+    half_tint_rect(cx + 2, cy - 7, 2, 6, c);
+    half_tint_rect(cx - 2, cy - 8, 4, 2, c);
+    rect(cx - 1, cy + 2, 2, 3, RGB(40, 42, 48));
+}
+
+static void galaxy_icon(int cx, int cy, Color c)
+{
+    disk(cx, cy, 2, c);
+    for (int arm = 0; arm < 2; ++arm)
+        for (int i = 2; i < 14; ++i) {
+            float a = i * 0.42f + arm * 3.14159f, r = 1.5f + i * 0.45f;
+            rect(cx + (int)lrintf(cosf(a) * r), cy + (int)lrintf(sinf(a) * r * 0.7f), 1, 1, c);
+        }
+}
+
+static void cart_icon(int cx, int cy, Color c)
+{
+    rect(cx - 7, cy - 5, 3, 1, c);          /* handle */
+    rect(cx - 5, cy - 5, 1, 7, c);
+    rect(cx - 4, cy - 3, 10, 1, c);         /* basket */
+    rect(cx - 4, cy + 1, 9, 1, c);
+    rect(cx + 5, cy - 3, 1, 4, c);
+    rect(cx - 1, cy - 3, 1, 4, c);
+    rect(cx + 2, cy - 3, 1, 4, c);
+    disk(cx - 3, cy + 4, 1, c);             /* wheels */
+    disk(cx + 4, cy + 4, 1, c);
+}
+
+static void title_button(int x, int y, int w, const char *text, bool focus, int icon)
+{
+    enum { H = 22 };
+    round_box(x, y, w, H, focus ? RGB(236, 237, 240) : RGB(192, 194, 198), focus ? RGB(120, 122, 128) : RGB(84, 86, 92), focus ? 2 : 1);
+    Color ink = RGB(14, 14, 18);
+    int tw = label_width(1, text), iw = icon ? 18 : 0, tx = x + (w - tw - iw) / 2 + iw;
+    if (icon == 1) galaxy_icon(tx - 11, y + H / 2, ink);
+    if (icon == 2) cart_icon(tx - 11, y + H / 2 - 1, ink);
+    label(tx, y + (H - 8) / 2, 1, ink, text);
+}
+
+static void draw_carousel(int cy)
+{
+    enum { SPACING = 46, SHOWN = 7 };
+    /* ease toward the cursor along the shorter way round the ring */
+    float n = VR_CHARACTER_COUNT, target = crew_row + n * roundf((carousel_pos - crew_row) / n);
+    carousel_pos += (target - carousel_pos) * 0.3f;
+    if (fabsf(target - carousel_pos) < 0.01f) carousel_pos = target;
+    int first = (int)floorf(carousel_pos) - SHOWN / 2 - 1;
+    for (int k = first; k <= first + SHOWN + 2; ++k) {
+        float off = k - carousel_pos;
+        if (fabsf(off) > SHOWN / 2 + 0.9f) continue;
+        int i = ((k % VR_CHARACTER_COUNT) + VR_CHARACTER_COUNT) % VR_CHARACTER_COUNT;
+        int x = WIDTH / 2 + (int)lrintf(off * SPACING);
+        bool have = save_data.crew >> i & 1;
+        /* full brightness in the middle five, fading to black past them */
+        float shade = 1 - (fabsf(off) - 1.6f) / 2.3f;
+        shade = shade > 1 ? 1 : shade < 0 ? 0 : shade;
+        if (shade <= 0.02f) continue;
+        if (!have) {
+            int g = (int)(14 * shade);
+            disk(x, cy, 16, RGB(g, g, g)); /* a faint grey glow */
+            disk(x, cy, 12, RGB(g * 2, g * 2, g * 2));
+        }
+        sprite_shade = have ? shade : shade * 0.75f;
+        sprite_grey = !have;
+        blit_runner(i, false, i == crew_row && title_row == TITLE_PICKER ? (int)(frame / 8) & 1 : 0, x, cy + 16, 2);
+        sprite_shade = 1;
+        sprite_grey = false;
+        if (!have && shade > 0.4f) padlock(x, cy + 2);
+    }
+    /* the cursor: a thin cyan box, brighter while the row has focus */
+    round_outline(WIDTH / 2 - 21, cy - 21, 42, 42, title_row == TITLE_PICKER ? RGB(80, 240, 255) : RGB(40, 120, 132));
+}
+
+static void draw_crew_info(void)
+{
+    const VrCharacter *c = &vr_characters[crew_row];
+    round_box(90, 70, 300, 136, RGB(20, 21, 26), RGB(84, 86, 92), 1);
+    sprite_grey = true;
+    blit_runner(crew_row, false, 0, 140, 160, 4);
+    sprite_grey = false;
+    padlock(140, 130);
+    label(190, 82, 2, UI_TEXT, c->name);
+    label(190, 104, 1, UI_MUTED, c->blurb);
+    label(190, 122, 1, RGB(236, 200, 112), c->ability_name);
+    char text[48];
+    snprintf(text, sizeof(text), "Unlock: %u Flux Shards", (unsigned)c->cost);
+    label(190, 150, 1, UI_TEXT, text);
+    snprintf(text, sizeof(text), "You have %u", save_data.shards);
+    label(190, 164, 1, save_data.shards >= c->cost ? UI_ACCENT : UI_MUTED, text);
+    if (c->alternate) {
+        snprintf(text, sizeof(text), "A variation of %s", vr_characters[c->alternate - 1].name);
+        label(190, 184, 1, UI_MUTED, text);
+    }
+    control_guide(250, (const ControlHint[]){{BUTTON_CONFIRM, "Unlock"}, {BUTTON_BACK, "Close"}}, 2);
 }
 
 static void draw_title(void)
 {
-    half_tint_rect(60, 8, 360, 236, RGB(4, 6, 16));
-    draw_title_word(WIDTH / 2, 18);
-    static const char *const rows[] = {"Starway Expedition", "Beyond the Rim", "Crew", "Star Marks", "Options"};
-    static const char *const info[] = {
-        "60 levels across the Constellation Chart",
-        "One endless tunnel, harder the further you go",
-        "Pick a runner, or unlock one with Flux Shards",
-        "Goals to chase across every mode",
-        "Reserve Crew and the developer overlay",
-    };
-    for (int i = 0; i < 5; ++i) {
-        int y = 58 + i * 30, slide = age < 6 + i * 3 ? (6 + i * 3 - age) * 24 : 0;
-        bool focus = i == title_row;
-        ui_card(140 + slide, y, 200, 24, focus);
-        ui_center(240 + slide, y + 8, 1, focus ? UI_TEXT : UI_MUTED, rows[i]);
-    }
-    ui_center(WIDTH / 2, 212, 1, UI_MUTED, info[title_row]);
-    char text[48];
-    snprintf(text, sizeof(text), "Flux Shards %u   Best %u m", save_data.shards, save_data.best_m);
-    ui_center(WIDTH / 2, 226, 1, RGB(140, 236, 246), text);
-    blit_runner(save_data.character, false, (frame / 8) & 1, 400, 120, 3);
-    control_guide(250, (const ControlHint[]){{BUTTON_DPAD_VERTICAL, "Choose"}, {BUTTON_CONFIRM, "Open"}, {BUTTON_BACK, "Leave"}}, 3);
+    rect(0, 0, WIDTH, HEIGHT, RGB(0, 0, 0));
+    draw_title_word(WIDTH / 2, 20);
+    draw_carousel(98);
+    if (crew_info) { draw_crew_info(); return; }
+    int y = 138;
+    title_button(138, y, 100, "Explore Mode", title_row == TITLE_EXPLORE, 0);
+    title_button(242, y, 100, "Infinite Mode", title_row == TITLE_INFINITE, 0);
+    title_button(138, y + 26, 204, "Galaxy Map", title_row == TITLE_GALAXY, 1);
+    title_button(138, y + 52, 204, "Shop", title_row == TITLE_SHOP, 2);
+    control_guide(250, (const ControlHint[]){{BUTTON_CONFIRM, "Select"}, {BUTTON_START, "Options"}, {BUTTON_TRIANGLE, "Star Marks"}, {BUTTON_BACK, "Leave"}}, 4);
 }
 
 static void region_xy(int r, int *x, int *y)
@@ -1231,16 +1646,23 @@ static void stat_bar(int x, int y, const char *name, float value)
 static void draw_crew(void)
 {
     half_tint_rect(0, 0, WIDTH, HEIGHT, RGB(2, 3, 10));
-    label(12, 8, 2, RGB(66, 207, 223), "Crew");
+    label(12, 8, 2, RGB(66, 207, 223), "Shop");
+    {
+        char have[32];
+        snprintf(have, sizeof(have), "Flux Shards %u", save_data.shards);
+        label(WIDTH - 12 - label_width(1, have), 14, 1, RGB(140, 236, 246), have);
+    }
     const VrCharacter *c = &vr_characters[crew_row];
     bool owned = save_data.crew >> crew_row & 1;
+    /* ten runners, then the five variations after a gap */
     for (int i = 0; i < VR_CHARACTER_COUNT; ++i) {
-        int x = 30 + i * 44;
+        int x = 14 + i * 29 + (i >= 10 ? 10 : 0);
         bool have = save_data.crew >> i & 1;
-        ui_card(x - 4, 36, 40, 40, i == crew_row);
-        if (have) blit_runner(i, false, 0, x + 16, 72, 2);
-        else label(x + 12, 52, 1, UI_MUTED, "?");
+        ui_card(x, 40, 27, 30, i == crew_row);
+        if (have) blit_runner(i, false, 0, x + 13, 66, 1);
+        else label(x + 10, 50, 1, UI_MUTED, "?");
     }
+    label(14 + 10 * 29 + 10, 74, 1, UI_MUTED, "Variations");
     ui_panel(40, 86, 400, 150);
     blit_runner(crew_row, false, (frame / 8) & 1, 110, 200, 5);
     label(180, 98, 2, UI_TEXT, c->name);
@@ -1298,6 +1720,15 @@ static void draw(MenuAction focus)
 {
     gpu_begin();
     rect(0, 0, WIDTH, HEIGHT, RGB(3, 4, 12));
+    if (screen == SCREEN_TITLE) { /* plain black: no tunnel behind the title */
+        draw_title();
+        if (mark_banner_timer) {
+            half_tint_rect(110, 250, 260, 18, RGB(0, 0, 0));
+            ui_center(WIDTH / 2, 255, 1, RGB(255, 226, 120), mark_banner);
+        }
+        mark_banner_pending = false;
+        return;
+    }
     set_camera();
     draw_stars();
     gpu_scene_begin(projection, view_matrix);
@@ -1349,10 +1780,72 @@ static void draw(MenuAction focus)
 
 static bool pause_menu_open(void) { return screen == SCREEN_PLAY && paused && !failed && !cleared; }
 static bool run_ended(void) { return screen == SCREEN_PLAY && (failed || cleared) && end_timer > 30; }
-static bool setup_menu_open(void) { return screen == SCREEN_TITLE; }
+static bool setup_menu_open(void) { return screen == SCREEN_TITLE && !crew_info; }
+
+/* ---- Save states ----
+ * The run (runner, timers, recovery spots, camera) and the world it runs
+ * in: the tunnel map and the level builder, which live in voidrun_world.c
+ * and voidrun_levels.c. Left out: save_data (voidrun.dat: shards, unlocks,
+ * bests, which a load must never roll back), the scene buffers and the
+ * banner text pointer. The last three regions are filled in by save_link(). */
+static SaveRegion save_regions[] = {
+    SAVE_REGION(screen), SAVE_REGION(title_row), SAVE_REGION(chart_region), SAVE_REGION(level_row),
+    SAVE_REGION(crew_row), SAVE_REGION(marks_scroll), SAVE_REGION(options_row), SAVE_REGION(frame),
+    SAVE_REGION(age), SAVE_REGION(pl), SAVE_REGION(endless), SAVE_REGION(paused), SAVE_REGION(failed),
+    SAVE_REGION(cleared), SAVE_REGION(new_best), SAVE_REGION(attract), SAVE_REGION(level),
+    SAVE_REGION(end_timer), SAVE_REGION(intro), SAVE_REGION(start_z), SAVE_REGION(reserves),
+    SAVE_REGION(reserves_used), SAVE_REGION(rewind_used), SAVE_REGION(run_shards),
+    SAVE_REGION(visited_faces), SAVE_REGION(visited_shape), SAVE_REGION(flash), SAVE_REGION(hold),
+    SAVE_REGION(safe_spots), SAVE_REGION(safe_count), SAVE_REGION(endless_seed), SAVE_REGION(cam_roll),
+    SAVE_REGION(cam_ax), SAVE_REGION(cam_ay), SAVE_REGION(cam_lift), SAVE_REGION(cam_snap),
+    SAVE_REGION(vr_builder), SAVE_REGION(echoes), SAVE_REGION(echo_life), SAVE_REGION(echo_wait),
+    {NULL, sizeof(VrRow) * VR_RING}, {NULL, sizeof(int)}, {NULL, sizeof(int)},
+};
+enum { SAVE_REGION_COUNT = sizeof(save_regions) / sizeof(save_regions[0]) };
+
+static void save_link(void)
+{
+    VrMemory map, counters[2];
+    vr_map_memory(&map);
+    vr_builder_memory(counters);
+    SaveRegion *tail = &save_regions[SAVE_REGION_COUNT - 3];
+    tail[0] = (SaveRegion){map.data, map.size};
+    tail[1] = (SaveRegion){counters[0].data, counters[0].size};
+    tail[2] = (SaveRegion){counters[1].data, counters[1].size};
+}
+
+static void save_before_load(void)
+{
+    save_link();
+    start(frame, DIFFICULTY_NORMAL); /* loads voidrun.dat and the shapes */
+}
+
+static void save_after_load(void)
+{
+    banner_text = NULL;
+    banner_timer = 0;
+    mark_banner_timer = 0;
+    mark_banner_pending = false;
+    if (pl.character >= VR_CHARACTER_COUNT) pl.character = 0;
+    for (int i = 0; i < ECHOES; ++i)
+        if (echoes[i].character >= VR_CHARACTER_COUNT) echo_life[i] = 0;
+    audio_music(MUSIC_VOIDRUN);
+}
+
+static void save_describe(char *name, char *detail)
+{
+    snprintf(name, 24, "Voidrun");
+    if (endless) snprintf(detail, 40, "Beyond the Rim  %u m", (unsigned)(pl.z - start_z));
+    else snprintf(detail, 40, "%u. %s", (unsigned)level + 1, vr_levels[level].name);
+}
+
+static const SaveHooks save_hooks = {
+    .version = 2, .regions = save_regions, .count = SAVE_REGION_COUNT, .before_save = save_link,
+    .before_load = save_before_load, .after_load = save_after_load, .describe = save_describe,
+};
 
 const Game runner_game = {"voidrun", "Gravity tunnel platformer", start, step, draw,
-                          pause_menu_open, run_ended, setup_menu_open};
+                          pause_menu_open, run_ended, setup_menu_open, &save_hooks};
 
 /* ---- the launcher cover: a raycast tunnel with the name on it ---- */
 

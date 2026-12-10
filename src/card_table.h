@@ -30,6 +30,8 @@ enum {
     TABLE_MARK = 2,      /* chosen (marked for exchange, a claim, a move) */
     TABLE_HIDDEN = 4,    /* keep tracking it, but do not draw it (deep in a pile) */
     TABLE_NO_SHADOW = 8, /* resting on other cards, which already cast the shadow */
+    TABLE_INSTANT = 16,  /* go straight to the pose this frame: the game animates it itself */
+    TABLE_TARGET = 32,   /* a pulsing outline: somewhere the held cards may go */
 };
 
 enum { TABLE_MAX_CARDS = 116 };
@@ -49,10 +51,14 @@ void table_begin(void);
 void table_place(unsigned card, CardPose pose, float order, unsigned flags, unsigned deal_slot);
 /* A faint outline where a pile would go, for cards of the given size. */
 void table_slot(Vec3 centre, float yaw, float size);
+/* The same outline, pulsing: an empty place the held cards may go. */
+void table_target_slot(Vec3 centre, float yaw, float size);
 /* Draw the room, the table and every card placed since table_begin(). Must
  * be called inside a GPU frame. */
 void table_draw(void);
-/* True while a card is still on its way somewhere. */
+/* True while the deck is being shuffled, before the deal after table_reset(). */
+bool table_shuffling(void);
+/* True while a card is still on its way somewhere (or the deck is being shuffled). */
 bool table_busy(void);
 /* Every card on the table flies back onto the deck, one after another
  * (stop placing cards meanwhile); table_gathering() until they land. */
@@ -73,5 +79,12 @@ bool table_project(Vec3 p, float *x, float *y);
 void table_axes(const CardPose *pose, Vec3 *right, Vec3 *up, Vec3 *facing);
 /* Card size in world units. */
 float table_card_height(void);
+
+/* Save states: the table's state (poses, shuffle, camera), saved with the
+ * card game's own (see SaveHooks in arcade.h). */
+#include "arcade.h"
+enum { CARD_TABLE_SAVE_REGIONS = 24 };
+extern const SaveRegion card_table_save_regions[CARD_TABLE_SAVE_REGIONS];
+void table_after_load(void);
 
 #endif

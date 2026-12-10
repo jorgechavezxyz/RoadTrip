@@ -86,7 +86,10 @@ static float cell_lift[TABLE_MAX], cell_squash[TABLE_MAX];
 /* Chess: how tall each piece stands this frame (squash and stretch), and
  * the same for the pieces in flight. */
 static float cell_tall[64], float_tall = 1, float_tall2 = 1;
-enum { LAND_FRAMES = 12 };
+enum { LAND_FRAMES = 9 };
+/* How far along its path a hopping piece is: it leaves at full speed and
+ * brakes into its square, so a move reads the instant it is made. */
+static float hop_ease(float e) { return e * (2 - e); }
 static float lift_amount;
 static int lift_square = -1;
 static unsigned frame_clock;
@@ -96,6 +99,8 @@ static struct { Point3 at; unsigned age; Color color; } ripples[RIPPLE_MAX];
 static void start_move_animation(const int8_t *before, const int8_t *after, int from, int to,
                                  int castle_from, int castle_to);
 static void clear_animation(void);
+
+BoardTitle board_current_title(void) { return game_choice; }
 
 void board_select_game(BoardTitle game, unsigned level, bool two_players)
 {
@@ -1591,10 +1596,10 @@ static void draw_trail(void)
     Point3 a = {anim_from % 8 - 3.5f, 0, 3.5f - anim_from / 8}, b = {anim_to % 8 - 3.5f, 0, 3.5f - anim_to / 8};
     float now = anim_t / (float)HOP_FRAMES;
     for (int k = 1; k <= 6; ++k) {
-        float e = now - k * .06f;
+        float e = now - k * .05f;
         if (e <= 0) break;
-        float s = e * e * (3 - 2 * e), fade = (1 - k / 7.f) * .8f;
-        Point3 p = {a.x + (b.x - a.x) * s, anim_arc * 4 * e * (1 - e) + .45f, a.z + (b.z - a.z) * s};
+        float s = hop_ease(e), fade = (1 - k / 7.f) * .9f;
+        Point3 p = {a.x + (b.x - a.x) * s, anim_arc * 4 * s * (1 - s) + .45f, a.z + (b.z - a.z) * s};
         glow_disk(&glow_mesh, p, .2f - k * .02f, gold, fade, 0, 0, 0, 0);
         /* and its light on the board beneath */
         glow_disk(&glow_mesh, (Point3){p.x, .01f, p.z}, .3f, gold, fade * .35f, 0, 0, 0, 0);
@@ -2077,15 +2082,14 @@ static void chess_flourish(float e, int n)
 {
     (void)n;
     if (anim_t < HOP_FRAMES) {
-        const float crouch = .14f;
-        float_tall = e < crouch ? 1 - .16f * sinf(3.14159f * e / crouch)
-                                : 1 + .14f * sinf(3.14159f * (e - crouch) / (1 - crouch));
+        /* stretched as it leaves, back to size as it comes down */
+        float_tall = 1 + .18f * sinf(3.14159f * e) * (1 - e * .5f);
         if (anim_t == 1) add_ripple(cell_point(anim_from), muted);
     } else {
         float f = (anim_t - HOP_FRAMES) / (float)LAND_FRAMES;
         if (f > 1) f = 1;
         /* a damped wobble: squash, overshoot, settle */
-        cell_tall[anim_to] = 1 - .22f * (1 - f) * (1 - f) * cosf(f * 9.42f);
+        cell_tall[anim_to] = 1 - .26f * (1 - f) * (1 - f) * cosf(f * 9.42f);
     }
     /* the taken piece: crushed from the moment the mover comes down on it */
     if (anim_taken[anim_to]) {
@@ -2103,16 +2107,16 @@ static void chess_flourish(float e, int n)
 static void animate(const int8_t *cells, int n)
 {
     float e = anim_t >= HOP_FRAMES ? 1 : anim_t / (float)HOP_FRAMES;
-    float s = e * e * (3 - 2 * e);
+    float s = anim_from >= 0 ? hop_ease(e) : e * e * (3 - 2 * e);
     Point3 to = cell_point(anim_to);
-    bool hit = anim_from >= 0 ? e >= .8f : e >= 1;
+    bool hit = anim_from >= 0 ? s >= .97f : e >= 1;
     if (anim_t < HOP_FRAMES) {
         memcpy(anim_cells, anim_before, (size_t)n);
         if (anim_from >= 0) {
             Point3 from = cell_point(anim_from);
             float_piece = anim_before[anim_from];
             anim_cells[anim_from] = 0;
-            float_at = (Point3){from.x + (to.x - from.x) * s, anim_arc * 4 * e * (1 - e),
+            float_at = (Point3){from.x + (to.x - from.x) * s, anim_arc * 4 * s * (1 - s),
                                 from.z + (to.z - from.z) * s};
         } else {
             /* a placed stone or dropped piece comes down onto its point */
@@ -2124,7 +2128,7 @@ static void animate(const int8_t *cells, int n)
             Point3 a = cell_point(rook_from), b = cell_point(rook_to);
             float_piece2 = anim_before[rook_from];
             anim_cells[rook_from] = 0;
-            float_at2 = (Point3){a.x + (b.x - a.x) * s, .3f * 4 * e * (1 - e), a.z + (b.z - a.z) * s};
+            float_at2 = (Point3){a.x + (b.x - a.x) * s, .3f * 4 * s * (1 - s), a.z + (b.z - a.z) * s};
         }
         if (hit)
             for (int i = 0; i < n; ++i)
@@ -2560,7 +2564,65 @@ static void draw(MenuAction focus)
 
 static bool pause_menu_open(void) { return paused; }
 
+/* ---- Save states ----
+ * The match (position, legal moves, history, move list, result, cursor),
+ * the move animation and replay in progress, and for Xiangqi, Go, Shogi and
+ * Reversi the match kept by table_match.c. Left out: the meshes and labels
+ * (rebuilt), and the bot's search, which starts over after a load. */
+static uint8_t shown_kind; /* shown_cells as a number: 0 none, 1 anim_cells, 2 replay_cells */
+static const SaveRegion save_regions[] = {
+    SAVE_REGION(position), SAVE_REGION(legal), SAVE_REGION(last_move), SAVE_REGION(history),
+    SAVE_REGION(legal_count), SAVE_REGION(history_turn), SAVE_REGION(mode), SAVE_REGION(bot_level),
+    SAVE_REGION(game_choice), SAVE_REGION(local_players), SAVE_REGION(handoff), SAVE_REGION(flipped),
+    SAVE_REGION(recent_squares), SAVE_REGION(replay_before), SAVE_REGION(replay_cells),
+    SAVE_REGION(replay_from), SAVE_REGION(replay_to), SAVE_REGION(replay_ready), SAVE_REGION(replay_t),
+    SAVE_REGION(threatened), SAVE_REGION(check_square), SAVE_REGION(warned_cells), SAVE_REGION(warned_side),
+    SAVE_REGION(warnings_valid), SAVE_REGION(move_log), SAVE_REGION(log_count), SAVE_REGION(log_scroll),
+    SAVE_REGION(log_open), SAVE_REGION(shown_kind), SAVE_REGION(float_piece), SAVE_REGION(float_piece2),
+    SAVE_REGION(float_at), SAVE_REGION(float_at2), SAVE_REGION(anim_before), SAVE_REGION(anim_cells),
+    SAVE_REGION(anim_taken), SAVE_REGION(flip_order), SAVE_REGION(anim_from), SAVE_REGION(anim_to),
+    SAVE_REGION(rook_from), SAVE_REGION(rook_to), SAVE_REGION(anim_t), SAVE_REGION(anim_length),
+    SAVE_REGION(anim_arc), SAVE_REGION(anim_burst), SAVE_REGION(cell_lift), SAVE_REGION(cell_squash),
+    SAVE_REGION(cell_tall), SAVE_REGION(float_tall), SAVE_REGION(float_tall2), SAVE_REGION(lift_amount),
+    SAVE_REGION(lift_square), SAVE_REGION(frame_clock), SAVE_REGION(sparks), SAVE_REGION(ripples),
+    SAVE_REGION(result), SAVE_REGION(cursor), SAVE_REGION(selected), SAVE_REGION(promotion_square),
+    SAVE_REGION(promotion_choice), SAVE_REGION(bot_frames), SAVE_REGION(in_check), SAVE_REGION(paused),
+    SAVE_REGION(overhead), SAVE_REGION(have_last), SAVE_REGION(random_state),
+};
+
+static void save_before_save(void)
+{
+    shown_kind = shown_cells == anim_cells ? 1 : shown_cells == replay_cells ? 2 : 0;
+}
+
+static void save_after_load(void)
+{
+    shown_cells = shown_kind == 1 ? anim_cells : shown_kind == 2 ? replay_cells : NULL;
+    for (unsigned i = 0; i < log_count && i < LOG_MAX; ++i) move_log[i].text[sizeof(move_log[i].text) - 1] = 0;
+    if (log_count > LOG_MAX) log_count = LOG_MAX;
+    bot_started = false; /* the bot's search is not saved: it thinks again */
+    bot_frames = 0;
+    repeated_direction = repeat_wait = 0;
+    mesh_dirty = camera_dirty = true;
+    if (extended()) table_match_after_load();
+    else audio_music(mode == BOARD_CHESS ? MUSIC_CHESS : MUSIC_CHECKERS);
+}
+
+static void save_describe(char *name, char *detail)
+{
+    snprintf(name, 24, "%s", board_title_name(game_choice));
+    unsigned moves = log_count;
+    if (local_players) snprintf(detail, 40, "2 players  Move %u", moves + 1);
+    else snprintf(detail, 40, "Bot level %u  Move %u", bot_level, moves + 1);
+}
+
+static const SaveHooks save_hooks = {
+    .version = 1, .regions = save_regions, .count = sizeof(save_regions) / sizeof(save_regions[0]),
+    .before_save = save_before_save, .after_load = save_after_load, .describe = save_describe,
+    .extra = table_match_save_regions, .extra_count = TABLE_MATCH_SAVE_REGIONS,
+};
+
 const Game board_game = {
     "Board games", "Six classic games", open_game, step, draw,
-    pause_menu_open, run_ended, NULL
+    pause_menu_open, run_ended, NULL, &save_hooks
 };

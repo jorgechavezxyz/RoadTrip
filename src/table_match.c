@@ -480,3 +480,20 @@ void table_draw_panel(MenuAction focus)
     if (count < 4 || view.game != SHOGI) hints[count++] = (ControlHint){BUTTON_START, "Menu"};
     board_panel_hints(hints, count);
 }
+
+/* ---- Save states ---- */
+const SaveRegion table_match_save_regions[TABLE_MATCH_SAVE_REGIONS] = {
+    SAVE_REGION(view), SAVE_REGION(choices), SAVE_REGION(promotions), SAVE_REGION(history),
+    SAVE_REGION(go_history), SAVE_REGION(review_score), SAVE_REGION(review_limit), SAVE_REGION(in_check),
+    SAVE_REGION(choice_count), SAVE_REGION(history_count), SAVE_REGION(bot_frames), SAVE_REGION(bot_started),
+    SAVE_REGION(local_players), SAVE_REGION(random_state),
+};
+
+void table_match_after_load(void)
+{
+    bot_started = false; /* the bot's search state is not saved: it thinks again */
+    bot_frames = 0;
+    view.detail[sizeof(view.detail) - 1] = 0;
+    audio_music(view.game == XIANGQI ? MUSIC_XIANGQI : view.game == GO ? MUSIC_GO :
+                view.game == SHOGI ? MUSIC_SHOGI : MUSIC_REVERSI);
+}

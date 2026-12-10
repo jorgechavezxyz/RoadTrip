@@ -26,5 +26,10 @@ void table_match_start(TableGame game, unsigned level, uint32_t seed, bool two_p
 void table_reveal_turn(void);
 bool table_match_step(Input input, unsigned direction);
 void table_draw_panel(MenuAction focus);
+/* Save states: this match's state, saved after board.c's own (see SaveHooks). */
+enum { TABLE_MATCH_SAVE_REGIONS = 14 };
+extern const SaveRegion table_match_save_regions[TABLE_MATCH_SAVE_REGIONS];
+/* After a load: the bot starts its search again, and the music. */
+void table_match_after_load(void);
 
 #endif

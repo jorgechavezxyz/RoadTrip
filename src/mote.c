@@ -1398,5 +1398,41 @@ static void draw(MenuAction focus)
 
 static bool pause_menu_open(void) { return paused; }
 
+/* ---- Save states ----
+ * The whole pool: swimmers, food and its grid, pellets, blooms, the run.
+ * Left out: the session's best mass, and food_claims and live, which hold
+ * pointers but are scratch, rebuilt every step. */
+static const SaveRegion save_regions[] = {
+    SAVE_REGION(swimmers), SAVE_REGION(commands), SAVE_REGION(humans), SAVE_REGION(rivals),
+    SAVE_REGION(food), SAVE_REGION(food_grid), SAVE_REGION(food_links), SAVE_REGION(eaten_food),
+    SAVE_REGION(ejected), SAVE_REGION(blooms), SAVE_REGION(camera), SAVE_REGION(aim), SAVE_REGION(zoom),
+    SAVE_REGION(frames), SAVE_REGION(next_gulp), SAVE_REGION(run_start), SAVE_REGION(run_end),
+    SAVE_REGION(run_kills), SAVE_REGION(run_best_rank), SAVE_REGION(run_peak), SAVE_REGION(run_alive),
+    SAVE_REGION(paused), SAVE_REGION(picking_skin), SAVE_REGION(difficulty), SAVE_REGION(skin_collection),
+    SAVE_REGION(selected_skin), SAVE_REGION(skin_cursor), SAVE_REGION(rng),
+};
+
+static void save_after_load(void)
+{
+    food_grid.links = food_links;
+    memset(food_claims, 0, sizeof(food_claims));
+    skin_repeat_direction = skin_repeat_wait = 0;
+    feed_reset();
+    audio_music(MUSIC_AGAR);
+    if (run_peak > high) high = run_peak;
+}
+
+static void save_describe(char *name, char *detail)
+{
+    unsigned seconds = (frames - run_start) / 60;
+    snprintf(name, 24, "Agar");
+    snprintf(detail, 40, "Mass %u  %s  %u:%02u", total_mass(&swimmers[0]), difficulty == DIFFICULTY_EASY ? "Easy" : difficulty == DIFFICULTY_HARD ? "Hard" : "Normal", seconds / 60, seconds % 60);
+}
+
+static const SaveHooks save_hooks = {
+    .version = 1, .regions = save_regions, .count = sizeof(save_regions) / sizeof(save_regions[0]),
+    .after_load = save_after_load, .describe = save_describe,
+};
+
 const Game mote_game = {"agar", "Cell arena", open_skin_picker, step, draw,
-                        pause_menu_open, run_ended, setup_menu_open};
+                        pause_menu_open, run_ended, setup_menu_open, &save_hooks};

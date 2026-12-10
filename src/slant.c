@@ -1847,8 +1847,44 @@ static bool pause_menu_open(void) { return paused && !dead && !over; }
 static bool run_ended(void) { return over && end_timer > 20; }
 static bool setup_menu_open(void) { return picking; }
 
+/* ---- Save states ----
+ * The track (built rows, queued rows and the generator), the ball and its
+ * spin, the score and timers. Left out: the best score (slant.dat keeps
+ * it), the camera matrices and the draw batch (rebuilt every frame). */
+static const SaveRegion save_regions[] = {
+    SAVE_REGION(rows), SAVE_REGION(generated), SAVE_REGION(pending), SAVE_REGION(pend_head),
+    SAVE_REGION(pend_count), SAVE_REGION(gen), SAVE_REGION(rng), SAVE_REGION(picking), SAVE_REGION(paused),
+    SAVE_REGION(dead), SAVE_REGION(crashed), SAVE_REGION(over), SAVE_REGION(new_best),
+    SAVE_REGION(end_timer), SAVE_REGION(boost_timer), SAVE_REGION(hint_timer), SAVE_REGION(menu_age),
+    SAVE_REGION(frame), SAVE_REGION(score), SAVE_REGION(run_seed), SAVE_REGION(ticks),
+    SAVE_REGION(scored_row), SAVE_REGION(dist), SAVE_REGION(speed), SAVE_REGION(bx), SAVE_REGION(by),
+    SAVE_REGION(vx), SAVE_REGION(vy), SAVE_REGION(last_ground_y), SAVE_REGION(grounded),
+    SAVE_REGION(in_tunnel), SAVE_REGION(hit_red), SAVE_REGION(boosts), SAVE_REGION(boost_tid),
+    SAVE_REGION(boost_pool), SAVE_REGION(boost_rate), SAVE_REGION(tun_region), SAVE_REGION(orient),
+    SAVE_REGION(omega), SAVE_REGION(cam_x), SAVE_REGION(cam_y), SAVE_REGION(cam_fov),
+    SAVE_REGION(shards), SAVE_REGION(sect_t0),
+};
+
+static void save_after_load(void)
+{
+    batch_n = 0;
+    batch_tex = -1;
+    audio_music(MUSIC_SLANT);
+}
+
+static void save_describe(char *name, char *detail)
+{
+    snprintf(name, 24, "Slant");
+    snprintf(detail, 40, "Score %u  Best %u", score, best > score ? best : score);
+}
+
+static const SaveHooks save_hooks = {
+    .version = 1, .regions = save_regions, .count = sizeof(save_regions) / sizeof(save_regions[0]),
+    .after_load = save_after_load, .describe = save_describe,
+};
+
 const Game slant_game = {"slant", "Downhill roller", start, step, draw,
-                         pause_menu_open, run_ended, setup_menu_open};
+                         pause_menu_open, run_ended, setup_menu_open, &save_hooks};
 
 /* ---- The launcher cover: the wireframe city, the track, the globe ball ---- */
 

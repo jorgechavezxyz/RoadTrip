@@ -26,8 +26,8 @@ unsigned menu_dpad_press(Input input);
 
 typedef enum { DIFFICULTY_EASY, DIFFICULTY_NORMAL, DIFFICULTY_HARD, DIFFICULTY_COUNT } Difficulty;
 /* In-game menu rows. MENU_RESTART ("New match") only appears after an arena run ends;
- * MENU_STATS only in the Diep pause menu. */
-typedef enum { MENU_PRIMARY, MENU_STATS, MENU_RESTART, MENU_PICKER, MENU_ACTION_COUNT } MenuAction;
+ * MENU_STATS only in the Diep pause menu; MENU_SAVE ("Save or load") in every pause menu. */
+typedef enum { MENU_PRIMARY, MENU_STATS, MENU_RESTART, MENU_SAVE, MENU_PICKER, MENU_ACTION_COUNT } MenuAction;
 
 /* Player options from the launcher's Options panel, saved with the settings. */
 typedef struct {
@@ -40,6 +40,31 @@ typedef enum { THEME_WALNUT, THEME_MARBLE, THEME_TOURNAMENT, THEME_MIDNIGHT, THE
 extern const char *const board_theme_names[THEME_COUNT];
 extern ArcadeOptions arcade_options;
 
+/* Save states (savestate.c). A game's state is a list of memory regions,
+ * written and read back byte for byte. Regions must hold no pointers, or
+ * after_load must repair them: the program may load at another address. */
+typedef struct { void *data; uint32_t size; } SaveRegion;
+#define SAVE_REGION(variable) {&(variable), (uint32_t)sizeof(variable)}
+typedef struct {
+    /* Bump when the regions or their types change: older saves then show
+     * as out of date instead of loading garbage. */
+    uint16_t version;
+    const SaveRegion *regions;
+    unsigned count;
+    /* Optional, before regions are written (turn pointers into indices). */
+    void (*before_save)(void);
+    /* Optional, instead of the game's start() before the regions are read:
+     * get the game ready to have its state replaced. */
+    void (*before_load)(void);
+    /* After the regions are read: rebuild caches, fix pointers, music. */
+    void (*after_load)(void);
+    /* What the slot shows: which game (24 chars) and its progress (40). */
+    void (*describe)(char *name, char *detail);
+    /* A second list, for state kept in another file (saved after regions). */
+    const SaveRegion *extra;
+    unsigned extra_count;
+} SaveHooks;
+
 typedef struct {
     const char *name;
     const char *description;
@@ -49,6 +74,7 @@ typedef struct {
     bool (*pause_menu_open)(void);
     bool (*run_ended)(void);
     bool (*setup_menu_open)(void);
+    const SaveHooks *save;
 } Game;
 
 extern const Game coil_game;
@@ -175,6 +201,8 @@ void ui_action(int x, int y, int width, int height, const char *text, Button but
 extern const char *ui_menu_primary;
 /* Whether a run-ended menu offers "New match" (only the arenas have one). */
 extern bool ui_menu_restart;
+/* Whether the next pause menu offers "Save or load" (set by the main loop). */
+extern bool ui_menu_save;
 void ui_game_menu(const char *game, const char *title, const char *detail, bool paused, bool stats,
                   MenuAction focus);
 

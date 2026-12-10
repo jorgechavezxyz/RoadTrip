@@ -10,8 +10,10 @@ typedef enum { TITLE_OPTIONS_CLOSED = -1, TITLE_MUSIC, TITLE_EFFECTS, TITLE_OPTI
 
 typedef enum {
     BOARD_SETUP_CLOSED = -1, BOARD_SETUP_MODE, BOARD_SETUP_DIFFICULTY, CARD_SETUP_LEVEL, CARD_SETUP_SCORING,
-    SETUP_CARD_SPEED, SETUP_WARNINGS, SETUP_THEME, SETUP_ARENA_LEVEL, SETUP_KILL_FEED
+    SETUP_CARD_SPEED, SETUP_WARNINGS, SETUP_THEME, SETUP_ARENA_LEVEL, SETUP_KILL_FEED, CARD_SETUP_LADDER
 } BoardSetup;
+/* Solitaire's mode on its setup screen: the Ladder run (true) or a classic deal. */
+extern uint8_t launcher_sol_mode; /* SolMode, cards.h */
 
 enum { SETUP_MAX_ROWS = 6 };
 /* The rows of a game's setup screen, in order. game is the arena game,

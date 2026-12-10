@@ -237,6 +237,14 @@ bool solitaire_stock(Solitaire *sol)
     return true;
 }
 
+bool solitaire_stock_n(Solitaire *sol, unsigned n)
+{
+    CardPile *stock = &sol->piles[SOL_STOCK], *waste = &sol->piles[SOL_WASTE];
+    if (!stock->count) return solitaire_stock(sol);
+    for (unsigned i = 0; i < n && stock->count; ++i) deal(stock, waste);
+    return true;
+}
+
 static void next_seat(CardRound *round)
 {
     round->turn = ((int)round->turn + (int)round->seats + round->direction) % (int)round->seats;
@@ -540,23 +548,26 @@ void card_cheat_bot(CardRound *round)
 
 static bool red(unsigned card) { return card_suit(card) == 1 || card_suit(card) == 2; }
 
-bool solitaire_move(Solitaire *sol, int from, int index, int to)
+bool solitaire_can_move(const Solitaire *sol, int from, int index, int to)
 {
     if (from < SOL_WASTE || from >= SOL_PILES || to < SOL_FOUNDATION ||
         to >= SOL_PILES || from == to) return false;
-    CardPile *source = &sol->piles[from], *target = &sol->piles[to];
+    const CardPile *source = &sol->piles[from], *target = &sol->piles[to];
     if (index < 0 || index >= source->count) return false;
     unsigned n = source->count - index, card = source->cards[index];
     if (from < SOL_TABLEAU && n != 1) return false;
     if (from >= SOL_TABLEAU && index < sol->hidden[from - SOL_TABLEAU]) return false;
-    if (to < SOL_TABLEAU) {
-        if (n != 1 || card_suit(card) != to - SOL_FOUNDATION ||
-            card_rank(card) != target->count + 1) return false;
-    } else if (!target->count) {
-        if (card_rank(card) != 13) return false;
-    } else if (red(card) == red(top(target)) || card_rank(card) + 1 != card_rank(top(target))) {
-        return false;
-    }
+    if (to < SOL_TABLEAU)
+        return n == 1 && card_suit(card) == to - SOL_FOUNDATION && card_rank(card) == target->count + 1;
+    if (!target->count) return card_rank(card) == 13;
+    return red(card) != red(top(target)) && card_rank(card) + 1 == card_rank(top(target));
+}
+
+bool solitaire_move(Solitaire *sol, int from, int index, int to)
+{
+    if (!solitaire_can_move(sol, from, index, to)) return false;
+    CardPile *source = &sol->piles[from], *target = &sol->piles[to];
+    unsigned n = source->count - index;
     memcpy(&target->cards[target->count], &source->cards[index], n);
     target->count += n;
     source->count = index;

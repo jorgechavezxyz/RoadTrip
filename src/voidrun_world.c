@@ -37,6 +37,12 @@ void vr_shapes_init(void)
 
 static VrRow ring[VR_RING];
 
+void vr_map_memory(VrMemory *map)
+{
+    map->data = ring;
+    map->size = sizeof(ring);
+}
+
 VrRow *vr_row(int index)
 {
     if (index < 0) return NULL;
@@ -110,6 +116,8 @@ void vr_tiles_update(void)
                 r->kind[c] = VT_FALLING;
                 r->timer[c] = 1;
                 cascade(r->index, c, cols);
+            } else if (r->kind[c] == VT_BRIDGE && (!r->timer[c] || --r->timer[c] == 0)) {
+                r->kind[c] = VT_EMPTY;
             } else if (r->kind[c] == VT_FALLING && ++r->timer[c] >= FALL_FRAMES) {
                 r->kind[c] = VT_EMPTY;
                 r->timer[c] = 0;
@@ -166,32 +174,64 @@ float vr_support_height(int kind, float z)
 }
 
 /* ---- characters ----
- * NOVA is the baseline; the others trade from it. The spec's relative
- * table was not available here, so these are this build's own numbers:
- * all inside the spec's ranges (run 9-12, sideways 6-8, ground accel 30-45,
- * air 20-35, gravity 20-28). */
+ * Ten runners and five variations of them. Dasher is the baseline; every
+ * number below is this game's own. Each one's plain held jump still clears
+ * three rows and it still drifts a column sideways in the rows the level
+ * builder allows (tests/voidrun_core checks both), so no route needs an
+ * ability; the abilities make routes easier, or open other ones.
+ *
+ *  name, role, ability text,
+ *  run, lat, ground acc, air acc, jump, hold, gravity, fall scale, fall cap, tap cut, bridge rows, bridge speed,
+ *  traits, cost, look, alternate of, colours (light, body, shade, accent) */
+#define C3(a, b, c) {a, b, c}
 const VrCharacter vr_characters[VR_CHARACTER_COUNT] = {
-    {"NOVA", "Steady all-rounder", "None",            10.0f, 7.0f, 38, 28, 8.6f, 0.24f, 24, AB_NONE, 0, 0,
-     {{150, 236, 170}, {86, 190, 120}, {40, 112, 74}, {255, 214, 96}}},
-    {"VECTOR", "Fast, low jumps", "Slipstream: Drag tiles don't slow it", 11.6f, 7.0f, 34, 22, 8.0f, 0.20f, 25, AB_SLIPSTREAM, 60, 1,
-     {{140, 200, 255}, {70, 130, 220}, {36, 64, 140}, {255, 120, 90}}},
-    {"GEKK", "Sharp grip", "Grip: full traction on Cryo and conveyors", 9.6f, 7.8f, 45, 30, 8.4f, 0.24f, 24, AB_GRIP, 90, 2,
-     {{200, 240, 110}, {140, 196, 60}, {78, 118, 30}, {255, 90, 140}}},
-    {"POGO", "Springy", "Double jump: Cross again in the air", 9.4f, 6.6f, 34, 26, 9.4f, 0.26f, 25, AB_DOUBLE_JUMP, 140, 3,
-     {{255, 180, 220}, {226, 110, 170}, {140, 56, 110}, {120, 240, 255}}},
-    {"WISP", "Light and floaty", "Glide: hold Cross while falling", 9.8f, 7.2f, 32, 34, 8.2f, 0.28f, 20, AB_GLIDE, 180, 4,
-     {{230, 230, 255}, {176, 180, 236}, {104, 108, 170}, {180, 255, 240}}},
-    {"FLUX", "Twitchy", "Dash: Cross in the air bursts sideways", 10.6f, 7.6f, 42, 32, 8.4f, 0.22f, 26, AB_DASH, 240, 1,
-     {{255, 220, 120}, {236, 160, 60}, {150, 90, 30}, {120, 120, 255}}},
-    {"ECHO", "Second chances", "Rewind: once a run, a fall puts it back", 10.0f, 7.0f, 36, 26, 8.6f, 0.24f, 24, AB_REWIND, 300, 2,
-     {{190, 170, 255}, {130, 108, 220}, {70, 56, 140}, {255, 240, 150}}},
-    {"PRISM", "Sees in the dark", "Sight: Blackout tiles always show", 10.2f, 7.0f, 38, 28, 8.6f, 0.24f, 24, AB_SIGHT, 360, 0,
-     {{255, 255, 255}, {200, 220, 236}, {120, 140, 170}, {255, 110, 200}}},
-    {"POLAR", "Cold-blooded", "Insulated: runs faster on Cryo", 9.8f, 6.8f, 40, 26, 8.6f, 0.24f, 25, AB_INSULATED, 420, 3,
-     {{220, 246, 255}, {150, 210, 240}, {80, 130, 180}, {90, 200, 255}}},
-    {"COMET", "Fastest, longest jumps", "Overdrive: Thrust lasts twice as long", 12.0f, 7.0f, 30, 20, 9.0f, 0.22f, 27, AB_OVERDRIVE, 600, 4,
-     {{255, 170, 120}, {236, 100, 70}, {150, 46, 40}, {255, 240, 160}}},
+    {"Dasher", "Balanced all-rounder", "Builds speed; hold Cross to fall slower",
+     10.0f, 7.4f, 44, 32, 8.6f, 0.24f, 24, 1, 0, 3.2f, 0, 0, TR_BUILDUP | TR_HOLD_SLOWFALL, 0, 0, 0,
+     {C3(150, 236, 170), C3(86, 190, 120), C3(40, 112, 74), C3(255, 214, 96)}},
+    {"Glider", "Speed and momentum", "Carries its speed into long, low jumps",
+     12.0f, 6.3f, 26, 18, 7.8f, 0.18f, 22, 0.9f, 0, 3.2f, 0, 0, TR_CARRY, 60, 1, 0,
+     {C3(140, 200, 255), C3(70, 130, 220), C3(36, 64, 140), C3(255, 120, 90)}},
+    {"Gecko", "High jumper", "Huge, floaty jumps; no small hops",
+     9.2f, 6.8f, 34, 26, 11.0f, 0.30f, 22, 0.8f, 0, 6.0f, 0, 0, 0, 90, 2, 0,
+     {C3(200, 240, 110), C3(140, 196, 60), C3(78, 118, 30), C3(255, 90, 140)}},
+    {"Rabbit", "Never stops bouncing", "Bounces on landing; hold Cross to go higher",
+     12.0f, 7.6f, 40, 38, 8.2f, 0.26f, 24, 1, 0, 3.2f, 0, 0, TR_BOUNCE, 140, 5, 0,
+     {C3(255, 236, 236), C3(236, 196, 206), C3(160, 120, 140), C3(255, 120, 170)}},
+    {"Kid", "Light and floaty", "Floats down; light on fragile tiles",
+     10.0f, 6.2f, 32, 24, 8.4f, 0.30f, 20, 0.55f, 5.5f, 3.2f, 0, 0, TR_LIGHT | TR_CHAIN, 180, 6, 0,
+     {C3(255, 226, 170), C3(236, 176, 110), C3(160, 104, 60), C3(255, 80, 110)}},
+    {"Magnet", "Shard collector", "In the air, pulls itself to shards ahead",
+     10.0f, 7.0f, 38, 30, 8.6f, 0.24f, 23, 0.85f, 0, 3.2f, 0, 0, TR_MAGNET, 220, 7, 0,
+     {C3(220, 220, 236), C3(160, 166, 190), C3(90, 96, 124), C3(240, 70, 70)}},
+    {"Echo", "Second chances", "Runs with duplicates; take one over in a fall",
+     10.0f, 7.0f, 38, 28, 8.6f, 0.24f, 24, 1, 0, 3.2f, 0, 0, TR_ECHO, 280, 8, 0,
+     {C3(190, 170, 255), C3(130, 108, 220), C3(70, 56, 140), C3(120, 255, 240)}},
+    {"Architect", "Bridge builder", "Builds energy bridges over gaps",
+     10.0f, 7.0f, 38, 28, 8.6f, 0.24f, 24, 1, 0, 3.2f, 4, 1.15f, TR_BRIDGE, 340, 9, 0,
+     {C3(150, 230, 255), C3(80, 170, 220), C3(36, 96, 140), C3(255, 200, 60)}},
+    {"Pupil", "Gravity bender", "Cross in the air flips gravity; hold to float",
+     9.2f, 6.8f, 36, 30, 7.8f, 0.24f, 24, 1, 0, 3.2f, 0, 0, TR_GRAVITY, 400, 3, 0,
+     {C3(230, 200, 255), C3(170, 130, 230), C3(96, 64, 150), C3(120, 240, 200)}},
+    {"Comet", "Midair propulsion", "Cross in the air dashes; again to stop",
+     9.2f, 6.8f, 36, 28, 8.6f, 0.24f, 24, 1, 0, 3.2f, 0, 0, TR_DASH, 480, 4, 0,
+     {C3(255, 170, 120), C3(236, 100, 70), C3(150, 46, 40), C3(255, 240, 160)}},
+    {"Snowrunner", "Winter Dasher", "Grips ice and builds speed",
+     10.2f, 7.4f, 46, 32, 8.6f, 0.24f, 24, 1, 0, 3.2f, 0, 0, TR_BUILDUP | TR_HOLD_SLOWFALL | TR_ICE_GRIP, 520, 13, 1,
+     {C3(236, 246, 255), C3(176, 214, 240), C3(96, 140, 180), C3(220, 60, 80)}},
+    {"Pumpkin", "Pumpkin Dasher", "High, floaty jumps with Dasher's control",
+     9.6f, 7.4f, 44, 32, 10.0f, 0.28f, 23, 0.85f, 0, 3.6f, 0, 0, TR_HOLD_SLOWFALL, 560, 10, 1,
+     {C3(255, 190, 90), C3(240, 140, 40), C3(160, 80, 20), C3(90, 170, 60)}},
+    {"Frostblade", "Ice Glider", "Races on ice; long, low jumps",
+     12.0f, 6.4f, 28, 20, 7.8f, 0.18f, 22, 0.9f, 0, 3.2f, 0, 0, TR_CARRY | TR_ICE_GRIP | TR_ICE_SPEED, 620, 1, 2,
+     {C3(230, 250, 255), C3(160, 220, 245), C3(80, 150, 200), C3(120, 230, 255)}},
+    {"Phantom", "Ghostly Kid", "Floats; never breaks fragile tiles",
+     10.0f, 7.2f, 40, 32, 8.4f, 0.26f, 21, 0.7f, 7.0f, 3.2f, 0, 0, TR_LIGHT | TR_LIGHT_JUMP, 680, 11, 5,
+     {C3(240, 244, 255), C3(200, 210, 236), C3(130, 140, 180), C3(130, 255, 220)}},
+    {"Corsair", "Pirate Architect", "Fast pirate bridges over short gaps",
+     10.0f, 7.0f, 38, 28, 8.6f, 0.24f, 24, 1, 0, 3.2f, 3, 1.35f, TR_BRIDGE, 750, 12, 8,
+     {C3(255, 214, 170), C3(220, 160, 110), C3(140, 90, 56), C3(60, 50, 70)}},
 };
+#undef C3
 
 /* ---- the runner ---- */
 
@@ -219,6 +259,22 @@ void vr_player_spawn(VrPlayer *p, int character, float z)
     p->support = VT_SOLID;
     p->support_col = tile_index(s, 0, u);
     p->safe_z = z; p->safe_x = p->x; p->safe_y = p->y; p->safe_gx = 0; p->safe_gy = -1;
+    p->energy = 1;
+    p->pull_row = -1;
+}
+
+void vr_player_spring(VrPlayer *p, float speed)
+{
+    float vup = -(p->vx * p->gx + p->vy * p->gy);
+    if (vup < speed) {
+        p->vx += -p->gx * (speed - vup);
+        p->vy += -p->gy * (speed - vup);
+    }
+    p->grounded = false;
+    p->jumping = false;
+    p->air_used = false;
+    p->float_time = 0;
+    p->events |= EV_BOUNCE;
 }
 
 void vr_player_recover(VrPlayer *p)
@@ -227,8 +283,10 @@ void vr_player_recover(VrPlayer *p)
     p->gx = p->safe_gx; p->gy = p->safe_gy;
     p->vx = p->vy = 0;
     p->vz *= 0.5f;
-    p->out = p->failed = p->jumping = false;
+    p->out = p->failed = p->jumping = p->dashing = false;
     p->out_time = p->air_time = 0;
+    p->carry = p->momentum = 0;
+    p->pull_row = -1;
     p->grounded = false;
     VrRow *r = vr_row(vr_row_of(p->z));
     if (r) p->shape = r->shape;
@@ -384,63 +442,161 @@ static bool outside(const VrPlayer *p, float *depth)
     return worst > 0.3f;
 }
 
+/* TR_BRIDGE: on solid ground (or just off it), facing a hole in its own
+ * column with a tile again within reach, the runner lays a bridge over the
+ * gap. It costs energy per tile, which comes back while running on solid
+ * ground; a gap longer than the runner's reach, or with no tile beyond it,
+ * gets no bridge. */
+enum { BRIDGE_FRAMES = 150 };
+static void build_bridges(VrPlayer *p, const VrCharacter *c)
+{
+    bool short_range = c->bridge_rows <= 3;
+    float cost = short_range ? 0.13f : 0.2f;
+    if (p->grounded && p->support != VT_BRIDGE)
+        p->energy = fminf(1, p->energy + (short_range ? 0.45f : 0.3f) * VR_DT);
+    if (!p->grounded && p->air_time > 0.25f) return;
+    int row = vr_row_of(p->z);
+    VrRow *here = vr_row(row);
+    if (!here || p->out) return;
+    int col = vr_column_at(here->shape, p->x, p->y, NULL, NULL);
+    if (vr_tile(row + 1, col) != VT_EMPTY) return;
+    int reach = (int)c->bridge_rows, land = 0;
+    for (int k = 2; k <= reach + 1; ++k) {
+        VrRow *r = vr_row(row + k);
+        if (!r || r->shape != here->shape) return;
+        if (vr_tile_solid(r->kind[col])) { land = k; break; }
+        if (r->kind[col] != VT_EMPTY) return;
+    }
+    if (!land || p->energy < cost * (land - 1)) return;
+    p->energy -= cost * (land - 1);
+    for (int k = 1; k < land; ++k) {
+        VrRow *r = vr_row(row + k);
+        r->kind[col] = VT_BRIDGE;
+        r->timer[col] = BRIDGE_FRAMES;
+    }
+    p->events |= EV_BRIDGE;
+}
+
+/* TR_MAGNET: the nearest Flux Shard a little ahead, as a point in the
+ * cross-section, if there is one in reach. */
+static bool magnet_target(VrPlayer *p, float *tx, float *ty, float *tz)
+{
+    int row = vr_row_of(p->z);
+    for (int k = 0; k <= 3; ++k) {
+        VrRow *r = vr_row(row + k);
+        if (!r || r->shape != p->shape || r->shard < 0 || r->shard_taken) continue;
+        const VrShape *s = &vr_shapes[r->shape];
+        int face = r->shard / s->per_face, t = r->shard % s->per_face;
+        float u = -s->face_width * 0.5f + (t + 0.5f) * s->tile_width;
+        vr_face_point(r->shape, face, u, 0.8f, tx, ty);
+        *tz = (r->index + 0.5f) * VR_ROW_LEN;
+        float dx = *tx - p->x, dy = *ty - p->y;
+        if (dx * dx + dy * dy > 7.0f * 7.0f) continue;
+        p->pull_row = r->index;
+        return true;
+    }
+    p->pull_row = -1;
+    return false;
+}
+
 void vr_player_step(VrPlayer *p, VrInput in)
 {
     const VrCharacter *c = &vr_characters[p->character];
     const float dt = VR_DT;
+    unsigned tr = c->traits;
     p->events = 0;
     if (p->failed) return;
     if (in.jump_pressed) p->buffer = 0.1f;
     else p->buffer = fmaxf(0, p->buffer - dt);
     p->shift_time += dt;
-    int ability = c->ability;
+    p->since_land += dt;
 
     /* the frame gravity defines: up, and right */
     float ux = -p->gx, uy = -p->gy, rx = -p->gy, ry = p->gx;
     float vlat = p->vx * rx + p->vy * ry, vup = p->vx * ux + p->vy * uy;
     int kind = p->grounded ? p->support : -1;
 
+    if ((tr & TR_BRIDGE) && !p->ghost) build_bridges(p, c);
+
     /* sideways: continuous, no lanes */
     float traction = 1;
-    if (kind == VT_CRYO && ability != AB_GRIP && ability != AB_INSULATED) traction = 0.14f;
+    if (kind == VT_CRYO && !(tr & TR_ICE_GRIP)) traction = 0.14f;
     float target = clampf(in.lateral, -1, 1) * c->lat_max;
-    if ((kind == VT_DRIFT_L || kind == VT_DRIFT_R) && ability != AB_GRIP)
+    if (kind == VT_DRIFT_L || kind == VT_DRIFT_R)
         target += kind == VT_DRIFT_R ? 4.0f : -4.0f; /* right is towards higher columns */
     float accel = p->grounded ? c->ground_accel * traction : c->air_accel;
-    if (fabsf(vlat) > c->lat_max + 0.5f && !p->grounded) accel *= 0.4f; /* keep a dash's burst a moment */
     approach(&vlat, target, accel * dt);
 
     /* forward: auto-run towards the character's speed */
     float run = c->run_speed;
-    if (kind == VT_THRUST) p->boost = ability == AB_OVERDRIVE ? 1.4f : 0.7f;
+    if (tr & TR_BUILDUP) {
+        if (p->grounded && kind != VT_DRAG) p->momentum = fminf(1, p->momentum + dt / 3.0f);
+        if (kind == VT_DRAG) p->momentum = fmaxf(0, p->momentum - dt);
+        run *= 0.86f + 0.18f * p->momentum;
+    }
+    if (kind == VT_THRUST) p->boost = 0.7f;
     if (p->boost > 0) { run *= 1.4f; p->boost -= dt; }
-    if (kind == VT_DRAG && ability != AB_SLIPSTREAM) run *= 0.55f;
-    if (kind == VT_CRYO && ability == AB_INSULATED) run *= 1.15f;
-    approach(&p->vz, run, (p->vz < run ? 9.0f : 14.0f) * dt);
+    if (kind == VT_DRAG) run *= 0.55f;
+    if (kind == VT_CRYO && (tr & TR_ICE_SPEED)) run *= 1.2f;
+    if (kind == VT_BRIDGE && c->bridge_speed > 0) run *= c->bridge_speed;
+    if (!p->grounded) run += p->carry;
+    if (p->dashing) run = 2 * c->run_speed;
+    approach(&p->vz, run, (p->dashing ? 40.0f : p->vz < run ? 9.0f : 14.0f) * dt);
 
     /* jumping */
-    if (p->grounded) p->air_used = false;
+    if (p->grounded) { p->air_used = false; p->float_time = 0; p->carry = 0; }
+    int row_here = vr_row_of(p->z);
     if (p->buffer > 0 && (p->grounded || p->coyote > 0)) {
-        vup = fmaxf(vup, 0) + c->jump_speed;
+        float js = c->jump_speed;
+        if (tr & TR_CHAIN) {
+            /* jump again soon after landing and the chain grows */
+            p->chain = p->since_land < 0.3f && p->chain < 3 ? p->chain + 1 : p->since_land < 0.3f ? p->chain : 0;
+            js *= 1 + 0.08f * p->chain;
+        }
+        if (tr & TR_CARRY) p->carry = 0.18f * c->run_speed;
+        /* a light runner still cracks a Fracture tile by pushing off it */
+        if (kind == VT_FRACTURE && (tr & TR_LIGHT) && !(tr & TR_LIGHT_JUMP) && !p->ghost) {
+            vr_fracture_touch(row_here, p->support_col);
+            p->events |= EV_FRACTURE;
+        }
+        vup = fmaxf(vup, 0) + js;
         p->jumping = true;
         p->hold = 0;
         p->grounded = false;
         p->coyote = p->buffer = 0;
         p->events |= EV_JUMP;
-    } else if (in.jump_pressed && !p->grounded && !p->air_used && p->air_time > 0.08f) {
-        if (ability == AB_DOUBLE_JUMP) {
-            vup = c->jump_speed * 0.85f;
-            p->jumping = true;
-            p->hold = 0;
+    } else if ((tr & TR_BOUNCE) && p->grounded && kind != VT_RAMP) {
+        /* Rabbit can't stay down: every landing is a bounce, higher with Cross held */
+        vup = fmaxf(vup, 0) + (in.jump_held ? c->jump_speed : c->jump_speed * 0.6f);
+        p->jumping = in.jump_held;
+        p->hold = 0;
+        p->grounded = false;
+        p->coyote = 0;
+        p->events |= EV_BOUNCE;
+    } else if (in.jump_pressed && !p->grounded && p->air_time > 0.08f) {
+        if ((tr & TR_GRAVITY) && !p->air_used) {
+            /* flip gravity: fall the other way, to whatever lies across the tunnel */
+            float wx = rx * vlat + ux * vup, wy = ry * vlat + uy * vup;
+            p->gx = -p->gx; p->gy = -p->gy;
+            p->face = -1;
+            ux = -p->gx; uy = -p->gy; rx = -p->gy; ry = p->gx;
+            vlat = wx * rx + wy * ry;
+            vup = fminf(wx * ux + wy * uy, 0) - 2.0f;
+            p->jumping = false;
             p->air_used = true;
             p->buffer = 0;
+            p->shift_time = 0;
             p->events |= EV_ABILITY;
-        } else if (ability == AB_DASH) {
-            float dir = in.lateral > 0.2f ? 1 : in.lateral < -0.2f ? -1 : 0;
-            vlat = dir * 13.0f;
-            p->vz += dir ? 1.0f : 4.0f;
-            vup = fmaxf(vup, 1.5f);
+        } else if ((tr & TR_DASH) && p->dashing) {
+            p->dashing = false; /* cut it short */
+            p->vz = fminf(p->vz, c->run_speed * 1.1f);
+            p->buffer = 0;
+            p->events |= EV_ABILITY;
+        } else if ((tr & TR_DASH) && !p->air_used) {
+            p->dashing = true;
+            p->dash_time = 0;
             p->air_used = true;
+            vup = fmaxf(vup, 0.5f);
             p->buffer = 0;
             p->events |= EV_ABILITY;
         }
@@ -448,20 +604,45 @@ void vr_player_step(VrPlayer *p, VrInput in)
 
     /* variable height: holding keeps some lift while rising; letting go
      * cuts the rise; nothing adds lift once falling */
-    float gscale = 1;
+    float gscale = 1, cap = c->fall_cap > 0 ? c->fall_cap : 30;
     if (p->jumping) {
         if (vup <= 0) p->jumping = false;
         else if (in.jump_held && p->hold < c->hold_time) { gscale = 0.42f; p->hold += dt; }
-        else if (!in.jump_held) { if (vup > 3.2f) vup = 3.2f; p->jumping = false; }
+        else if (!in.jump_held) { if (vup > c->tap_cut) vup = c->tap_cut; p->jumping = false; }
     }
-    if (ability == AB_GLIDE && !p->grounded && vup < 0 && in.jump_held) {
-        gscale = 0.3f;
-        if (vup < -2.6f) vup = -2.6f;
+    if (!p->grounded && vup < 0) {
+        gscale *= c->fall_scale;
+        if ((tr & TR_HOLD_SLOWFALL) && in.jump_held) { gscale *= 0.6f; cap = fminf(cap, 9.0f); }
+    }
+    if ((tr & TR_GRAVITY) && !p->grounded && !p->jumping && !p->air_used && in.jump_held &&
+        vup < 1.0f && p->float_time < 1.0f) {
+        /* floating at the top of a jump: gravity off for up to a second */
+        gscale = 0;
+        vup *= 0.9f;
+        p->float_time += dt;
+    }
+    if (p->dashing) {
+        p->dash_time += dt;
+        gscale *= 0.25f;
+        if (vup < -2) vup = -2;
+        if (p->dash_time > 0.7f || p->grounded) p->dashing = false;
+    }
+    float mx, my, mz;
+    if ((tr & TR_MAGNET) && !p->grounded && !p->ghost && !p->out && magnet_target(p, &mx, &my, &mz)) {
+        /* pulled across the tunnel towards the shard, and held up while it pulls */
+        float dx = mx - p->x, dy = my - p->y, d = sqrtf(dx * dx + dy * dy) + 1e-3f;
+        float pull = 34 * dt / d;
+        vlat += (dx * rx + dy * ry) * pull;
+        vup += (dx * ux + dy * uy) * pull;
+        gscale *= 0.2f;
+        (void)mz;
+    } else if (!(tr & TR_MAGNET) || p->grounded) {
+        p->pull_row = -1;
     }
     vup -= c->gravity * gscale * dt;
     /* on a slope, climb with it (a hair slower, so the slope keeps contact) */
     if (p->grounded && kind == VT_RAMP) vup = fmaxf(vup, p->vz * VR_RAMP_RISE / VR_ROW_LEN - 0.3f);
-    if (vup < -30) vup = -30;
+    if (vup < -cap) vup = -cap;
 
     p->vx = rx * vlat + ux * vup;
     p->vy = ry * vlat + uy * vup;
@@ -490,20 +671,23 @@ void vr_player_step(VrPlayer *p, VrInput in)
     if (!p->out && collide_boxes(p, px, py, pz)) standing = true;
 
     if (standing) {
-        if (!was_grounded && p->air_time > 0.05f) p->events |= EV_LAND;
+        if (!was_grounded && p->air_time > 0.05f) { p->events |= EV_LAND; p->since_land = 0; }
         if (p->support == VT_RAMP && !was_grounded) p->events |= EV_LAND;
         p->grounded = true;
         p->jumping = false;
+        p->dashing = false;
         p->air_time = 0;
         p->coyote = 0;
         if (p->support == VT_FRACTURE) {
-            int before = vr_row(vr_row_of(p->z))->timer[p->support_col];
-            vr_fracture_touch(vr_row_of(p->z), p->support_col);
-            if (!before) p->events |= EV_FRACTURE;
-        } else if (p->support != VT_RAMP && p->support != VT_FALLING) {
+            if (!p->ghost && !(tr & TR_LIGHT)) {
+                int before = vr_row(vr_row_of(p->z))->timer[p->support_col];
+                vr_fracture_touch(vr_row_of(p->z), p->support_col);
+                if (!before) p->events |= EV_FRACTURE;
+            }
+        } else if (p->support != VT_RAMP && p->support != VT_FALLING && p->support != VT_BRIDGE) {
             /* remember solid ground for recovery, if the row ahead holds too */
-            if (vr_tile_solid(vr_tile(vr_row_of(p->z) + 1, p->support_col)) &&
-                vr_tile(vr_row_of(p->z) + 1, p->support_col) != VT_FRACTURE) {
+            int ahead = vr_tile(vr_row_of(p->z) + 1, p->support_col);
+            if (vr_tile_solid(ahead) && ahead != VT_FRACTURE && ahead != VT_BRIDGE) {
                 p->safe_z = p->z; p->safe_x = p->x; p->safe_y = p->y;
                 p->safe_gx = p->gx; p->safe_gy = p->gy;
             }
@@ -526,23 +710,31 @@ void vr_player_step(VrPlayer *p, VrInput in)
     if (now_out) {
         p->out = true;
         p->grounded = false;
+        p->dashing = false;
         p->out_time += dt;
         if (p->out_time > 0.6f || depth > 6) p->failed = true;
     }
 
-    /* Flux Shards: over a tile, within reach above it */
+    /* Flux Shards: over a tile, within reach above it (Magnet reaches further) */
     r = vr_row(vr_row_of(p->z));
-    if (r && r->shard >= 0 && !r->shard_taken && !p->out) {
+    if (r && r->shard >= 0 && !r->shard_taken && !p->out && !p->ghost) {
         int face;
         float u;
         int col = vr_column_at(r->shape, p->x, p->y, &face, &u);
         float ox, oy, tx, ty;
         vr_face_frame(r->shape, face, &ox, &oy, &tx, &ty);
         float h = vr_shapes[r->shape].apothem - (p->x * ox + p->y * oy);
-        if (col == r->shard && h < 2.0f) {
+        int cols = vr_cols(r->shape), off = ((col - r->shard) % cols + cols) % cols;
+        bool magnet = tr & TR_MAGNET;
+        if ((col == r->shard || (magnet && (off == 1 || off == cols - 1))) && h < (magnet ? 3.0f : 2.0f)) {
             r->shard_taken = true;
             ++p->shards;
             p->events |= EV_SHARD;
+            /* Magnet springs off each shard it grabs in the air, to chain the next */
+            if (magnet && !p->grounded) {
+                float up = -(p->vx * p->gx + p->vy * p->gy);
+                if (up < 4.0f) { p->vx -= p->gx * (4.0f - up); p->vy -= p->gy * (4.0f - up); }
+            }
         }
     }
 }

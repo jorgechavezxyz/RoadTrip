@@ -7,6 +7,7 @@
 #include "runner.h"
 #include "slant.h"
 #include "board_bot.h"
+#include "save_panel.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -14,6 +15,7 @@
 #include <pspctrl.h>
 #include <pspkernel.h>
 #include <psppower.h>
+#include <psprtc.h>
 
 PSP_MODULE_INFO("Roadtrip", PSP_MODULE_USER, 1, 0);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER);
@@ -288,6 +290,7 @@ typedef struct {
     /* added later: an older, shorter file keeps the defaults for these */
     uint8_t fast_cards, board_warnings, kill_feed, extras_present;
     uint8_t board_theme, theme_present; /* added later still */
+    uint8_t sol_ladder, ladder_present;  /* and later: Solitaire's Ladder mode */
 } Settings;
 const char *const board_theme_names[THEME_COUNT] = {"Walnut", "Marble", "Tournament", "Midnight"};
 
@@ -304,6 +307,7 @@ static bool load_settings(Settings *settings)
     bool ok = got >= offsetof(Settings, fast_cards) && loaded.magic == SETTINGS_MAGIC;
     if (got <= offsetof(Settings, extras_present)) loaded.extras_present = 0;
     if (got <= offsetof(Settings, theme_present)) loaded.theme_present = 0;
+    if (got <= offsetof(Settings, ladder_present)) loaded.ladder_present = 0;
     fclose(file);
     if (ok) *settings = loaded;
     return ok;
@@ -356,14 +360,47 @@ static BoardSetup move_setup_focus(BoardSetup setup, int step, unsigned tab, Tit
     return next >= 0 && next < (int)count ? rows[next] : setup;
 }
 
-static MenuAction move_menu_focus(MenuAction focus, unsigned direction, bool stats, bool restart)
+bool save_clock(uint16_t *year, uint8_t *month, uint8_t *day, uint8_t *hour, uint8_t *minute)
+{
+    ScePspDateTime now;
+    if (sceRtcGetCurrentClockLocalTime(&now) < 0) return false;
+    *year = now.year;
+    *month = (uint8_t)now.month;
+    *day = (uint8_t)now.day;
+    *hour = (uint8_t)now.hour;
+    *minute = (uint8_t)now.minute;
+    return true;
+}
+
+/* Replace whatever is running with the game in a save slot. NULL when the
+ * slot fails its checks (nothing has been touched then). */
+static const Game *load_saved_game(unsigned slot, unsigned index, Difficulty difficulty)
+{
+    if (index >= TITLE_GAME_COUNT || !games[index]->save) return NULL;
+    const Game *game = games[index];
+    const SaveHooks *hooks = game->save;
+    if (!save_slot_verify(slot, hooks)) return NULL;
+    audio_cancel_pending();
+    celebrate_stop();
+    if (hooks->before_load) hooks->before_load();
+    else game->start(sceKernelGetSystemTimeLow(), difficulty);
+    if (!save_slot_read(slot, hooks)) {
+        /* checked a moment ago, so only a failing card ends up here: play on from a fresh start */
+        game->start(sceKernelGetSystemTimeLow(), difficulty);
+        return game;
+    }
+    hooks->after_load();
+    return game;
+}
+
+static MenuAction move_menu_focus(MenuAction focus, unsigned direction, bool stats, bool restart, bool save)
 {
     /* Left/right also move, for menus whose buttons sit side by side. */
     int offset = !!(direction & (PSP_CTRL_DOWN | PSP_CTRL_RIGHT)) - !!(direction & (PSP_CTRL_UP | PSP_CTRL_LEFT));
     if (!offset) return focus;
     do {
         focus = (focus + MENU_ACTION_COUNT + offset) % MENU_ACTION_COUNT;
-    } while ((!stats && focus == MENU_STATS) || (!restart && focus == MENU_RESTART));
+    } while ((!stats && focus == MENU_STATS) || (!restart && focus == MENU_RESTART) || (!save && focus == MENU_SAVE));
     return focus;
 }
 
@@ -395,6 +432,7 @@ int main(void)
     bool setup_two_players = false;
     unsigned setup_level = 5, color_level = 5, setup_color_level = 5;
     bool color_low_score = false, setup_low_score = false;
+    unsigned sol_mode = SOL_MODE_CLASSIC; /* Solitaire's mode, kept like the other choices */
     Difficulty difficulty = DIFFICULTY_NORMAL;
     MenuAction menu_focus = MENU_PRIMARY;
     bool stick_held = false;
@@ -417,6 +455,7 @@ int main(void)
         }
         if (settings.theme_present && settings.board_theme < THEME_COUNT)
             arcade_options.board_theme = settings.board_theme;
+        if (settings.ladder_present && settings.sol_ladder < SOL_MODE_COUNT) sol_mode = settings.sol_ladder;
         card_two_players = settings.card_two_players;
         if (settings.color_level >= 1 && settings.color_level <= 10) color_level = settings.color_level;
         color_low_score = settings.color_low_score;
@@ -437,10 +476,32 @@ int main(void)
         settings.board_warnings = arcade_options.board_warnings; \
         settings.kill_feed = arcade_options.kill_feed; settings.extras_present = 1; \
         settings.board_theme = arcade_options.board_theme; settings.theme_present = 1; \
+        settings.sol_ladder = (uint8_t)sol_mode; settings.ladder_present = 1; \
         for (int i = 0; i < BOARD_TITLE_COUNT; ++i) settings.board_levels[i] = board_levels[i]; \
         for (int i = 0; i < CARD_TITLE_COUNT; ++i) settings.card_bots[i] = card_bots[i]; \
         save_settings(&settings); \
     } while (0)
+    {
+        /* An update that changed a game's saved state: its old save states
+         * can't load any more, so they are deleted, and the player is told. */
+        const SaveHooks *hooks[TITLE_GAME_COUNT];
+        for (unsigned i = 0; i < TITLE_GAME_COUNT; ++i) hooks[i] = games[i] ? games[i]->save : NULL;
+        char names[SAVE_SLOTS][24];
+        unsigned gone = save_slots_prune(hooks, TITLE_GAME_COUNT, names);
+        if (gone) {
+            char which[96] = "";
+            for (unsigned i = 0; i < gone; ++i) {
+                size_t used = strlen(which);
+                snprintf(which + used, sizeof(which) - used, "%s%s", i ? ", " : "", names[i]);
+            }
+            const char *lines[3] = {
+                gone == 1 ? "A save state from the older version can't load" : "Save states from the older version can't load",
+                gone == 1 ? "in this one, so it was deleted:" : "in this one, so they were deleted:",
+                which,
+            };
+            save_panel_notice("Game updated", lines);
+        }
+    }
 #ifdef PERF_LOG
     unsigned last_present_vblank = (unsigned)sceDisplayGetVcount();
 #endif
@@ -453,6 +514,41 @@ int main(void)
             input.analog_x = input.analog_y = 0;
         }
         bool launched = false;
+        if (save_panel_is_open()) {
+            unsigned slot = 0, index = 0;
+            PanelResult panel = save_panel_step(input, launcher_direction(input, &stick_held, &dpad_latched),
+                                                &slot, &index);
+            if (panel == PANEL_LOAD) {
+                const Game *loaded = load_saved_game(slot, index, difficulty);
+                if (loaded) {
+                    save_panel_step((Input){.pressed = PSP_CTRL_CIRCLE}, 0, &slot, &index);
+                    if (!current) SAVE_SETTINGS();
+                    current = loaded;
+                    launched = true;
+                    menu_focus = MENU_PRIMARY;
+                    if (index <= TITLE_DIEP || index >= TITLE_BLOCKS) { tab = 0; arena = (TitleGame)index; }
+                    else if (index == TITLE_BOARDS) {
+                        tab = 1;
+                        BoardTitle loaded_board = board_current_title();
+                        if (loaded_board < BOARD_TITLE_COUNT) board = loaded_board;
+                    } else {
+                        /* the title screen comes back on the game that was loaded */
+                        tab = 2;
+                        CardTitle loaded_card = card_current_title();
+                        if (loaded_card < CARD_TITLE_COUNT) card = loaded_card;
+                        if (loaded_card == CARD_SOLITAIRE) sol_mode = card_current_sol_mode();
+                    }
+                } else {
+                    save_panel_message("That save failed its check: can't load");
+                    audio_play(SFX_DENIED);
+                }
+            }
+            /* the panel has the buttons to itself, this frame included */
+            input.pressed = 0;
+            input.held &= ~(unsigned)(PSP_CTRL_CROSS | PSP_CTRL_CIRCLE | PSP_CTRL_SQUARE | PSP_CTRL_TRIANGLE |
+                                       PSP_CTRL_START | PSP_CTRL_SELECT);
+            if (current) input.held = 0, input.x = input.y = input.analog_x = input.analog_y = 0;
+        }
         bool paused = current && current->pause_menu_open();
         bool ended = current && current->run_ended();
         bool in_setup = current && current->setup_menu_open && current->setup_menu_open();
@@ -462,14 +558,24 @@ int main(void)
             (paused || ended || in_setup) && (input.pressed & PSP_CTRL_CIRCLE);
         if (paused || ended) {
             bool arena = current == &coil_game || current == &mote_game || current == &tank_game;
+            bool can_save = paused && !ended && current->save;
             menu_focus = move_menu_focus(menu_focus, menu_dpad_press(input),
                                         paused && !ended && current == &tank_game,
-                                        ended && !paused && arena);
+                                        ended && !paused && arena, can_save);
+            bool open_saves = can_save && (input.pressed & PSP_CTRL_SELECT);
             if ((input.pressed & PSP_CTRL_CROSS) && !returned_to_launcher) {
-                if (menu_focus == MENU_PICKER) returned_to_launcher = true;
+                if (menu_focus == MENU_SAVE) open_saves = true;
+                else if (menu_focus == MENU_PICKER) returned_to_launcher = true;
                 else if (menu_focus == MENU_STATS) input.pressed = PSP_CTRL_TRIANGLE;
                 else if (menu_focus == MENU_RESTART) input.pressed = PSP_CTRL_SQUARE;
                 else if (paused) input.pressed = PSP_CTRL_START;
+            }
+            if (open_saves) {
+                unsigned index = 0;
+                while (index < TITLE_GAME_COUNT && games[index] != current) ++index;
+                save_panel_open(games, TITLE_GAME_COUNT, (int)index);
+                audio_play(SFX_MENU);
+                input.pressed = 0;
             }
         } else {
             menu_focus = MENU_PRIMARY;
@@ -529,8 +635,11 @@ int main(void)
                             color_level = setup_color_level;
                             color_low_score = setup_low_score;
                         }
-                        card_select_game(card, card_two_players ? 2 : 1, setup_level,
-                                         setup_color_level, setup_low_score);
+                        sol_mode = launcher_sol_mode;
+                        bool solo = card == CARD_SOLITAIRE && (sol_mode == SOL_MODE_LADDER || sol_mode == SOL_MODE_BLITZ);
+                        card_select_sol_mode(card == CARD_SOLITAIRE ? (SolMode)sol_mode : SOL_MODE_CLASSIC);
+                        card_select_game(card, card_two_players && !solo ? 2 : 1,
+                                         setup_level, setup_color_level, setup_low_score);
                         achievement_game_played(ACH_CARD_SLOT + card);
                         launch = &card_game;
                     } else {
@@ -558,6 +667,15 @@ int main(void)
                         audio_play(SFX_MENU);
                     } else if (setup == SETUP_THEME) {
                         arcade_options.board_theme = (arcade_options.board_theme + THEME_COUNT + change) % THEME_COUNT;
+                        audio_play(SFX_MENU);
+                    } else if (setup == CARD_SETUP_LADDER) {
+                        /* Classic, Draw Three, Daily Deal, Blitz, Ladder run */
+                        static const uint8_t order[SOL_MODE_COUNT] = {SOL_MODE_CLASSIC, SOL_MODE_DRAW3, SOL_MODE_DAILY,
+                                                                      SOL_MODE_BLITZ, SOL_MODE_LADDER};
+                        unsigned at = 0;
+                        while (at < SOL_MODE_COUNT && order[at] != launcher_sol_mode) ++at;
+                        at = (at + SOL_MODE_COUNT + change) % SOL_MODE_COUNT;
+                        launcher_sol_mode = order[at];
                         audio_play(SFX_MENU);
                     } else if (setup == SETUP_CARD_SPEED) {
                         arcade_options.fast_cards = !arcade_options.fast_cards;
@@ -648,13 +766,17 @@ int main(void)
                     if (header_focus == 0) options = TITLE_MUSIC;
                     else { trophies_open = true; trophy_cursor = 0; }
                     audio_play(SFX_MENU);
+                } else if (input.pressed & PSP_CTRL_SELECT) {
+                    save_panel_open(games, TITLE_GAME_COUNT, -1);
+                    audio_play(SFX_MENU);
                 } else if (input.pressed & PSP_CTRL_SQUARE) {
                     trophies_open = true;
                     trophy_cursor = 0;
                     audio_play(SFX_MENU);
                 } else if (input.pressed & PSP_CTRL_CROSS) {
                     if (tab) {
-                        setup = BOARD_SETUP_MODE;
+                        launcher_sol_mode = (uint8_t)sol_mode;
+                        setup = tab == 2 && card == CARD_SOLITAIRE ? CARD_SETUP_LADDER : BOARD_SETUP_MODE;
                         setup_two_players = tab == 2 ? card_two_players : two_players;
                         setup_level = tab == 2 ? card_bots[card] : board_levels[board];
                         setup_color_level = color_level;
@@ -706,6 +828,7 @@ int main(void)
             }
         }
         ui_menu_restart = current == &coil_game || current == &mote_game || current == &tank_game;
+        ui_menu_save = current && current->save;
         if (current) current->draw(menu_focus);
         else {
             launcher_set_header(options == TITLE_OPTIONS_CLOSED && !trophies_open ? header_focus : -1,
@@ -713,6 +836,7 @@ int main(void)
             launcher_draw(tab == 2 ? TITLE_CARDS : tab == 1 ? TITLE_BOARDS : arena, board, card, setup_level,
                            difficulty, options, quit, setup, setup_two_players, setup_color_level, setup_low_score);
         }
+        save_panel_draw();
         if (screen_fade) {
             /* black, then 7/8, 3/4 and 1/2 dark over the new screen */
             unsigned layers = screen_fade > FADE_FRAMES - 2 ? 4 : (screen_fade + 2) / 3;

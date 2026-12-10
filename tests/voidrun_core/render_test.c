@@ -17,6 +17,7 @@ unsigned menu_dpad_press(Input input) { return input.pressed & 0xf0; }
 void half_tint_rect(int x, int y, int w, int h, Color c) { (void)x; (void)y; (void)w; (void)h; (void)c; ++rects; }
 void rect(int x, int y, int w, int h, Color c) { (void)x; (void)y; (void)w; (void)h; (void)c; ++rects; }
 void outline(int x, int y, int w, int h, Color c) { (void)x; (void)y; (void)w; (void)h; (void)c; }
+void disk(int x, int y, int r, Color c) { (void)x; (void)y; (void)r; (void)c; }
 void gpu_begin(void) {}
 const void *make_texture(const Color *t, int w, int h) { (void)w; (void)h; return t; }
 void gpu_scene_begin(const float p[16], const float v[16]) { (void)p; (void)v; }

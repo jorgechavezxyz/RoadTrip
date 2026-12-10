@@ -43,7 +43,17 @@ static float projection[16], view_matrix[16], view_projection[16];
 static Vec3 eye;
 static const void *deck_texture[2], *wood_texture, *room_texture;
 
-typedef struct { Vec3 centre; float yaw, size; } Slot;
+/* The shuffle shown before every deal: a stand-in deck of SHOW_CARDS backs
+ * riffles twice and is cut, then the real cards take over. Two riffles
+ * and a cut, each a list of where every slot of the stack lands. */
+enum { SHOW_CARDS = 26, SHOW_HALF = SHOW_CARDS / 2 };
+static unsigned show_t, show_riffle, show_cut, show_len, show_round;
+static uint8_t show_land[2][SHOW_CARDS];
+static float show_jitter[SHOW_CARDS];
+static CardPose show_deck;
+
+typedef struct { Vec3 centre; float yaw, size; bool target; } Slot;
+static unsigned pulse_frame; /* counts drawn frames, for pulsing outlines */
 static Slot slots[16];
 static unsigned slot_count;
 
@@ -260,6 +270,41 @@ void table_set_view(TableView which)
     set_camera(view);
 }
 
+static void start_show(CardPose deck_pose)
+{
+    show_deck = deck_pose;
+    bool fast = arcade_options.fast_cards;
+    show_riffle = fast ? 26 : 46;
+    show_cut = fast ? 20 : 36;
+    show_len = 2 * show_riffle + show_cut;
+    show_t = 0;
+    uint32_t r = 0x9E3779B9u * ++show_round;
+    for (int k = 0; k < 2; ++k) {
+        /* release from the bottom of each half, one or two at a time */
+        unsigned left = 0, right = 0, j = 0;
+        bool from_left = (r >> 7) & 1;
+        while (j < SHOW_CARDS) {
+            r = r * 1664525u + 1013904223u;
+            unsigned run = 1 + ((r >> 20) % 3 == 0);
+            for (unsigned n = 0; n < run && j < SHOW_CARDS; ++n) {
+                if (from_left ? left >= SHOW_HALF : right >= SHOW_CARDS - SHOW_HALF) break;
+                if (from_left) show_land[k][left++] = (uint8_t)j++;
+                else show_land[k][SHOW_HALF + right++] = (uint8_t)j++;
+            }
+            if (left >= SHOW_HALF) from_left = false;
+            else if (right >= SHOW_CARDS - SHOW_HALF) from_left = true;
+            else from_left = !from_left;
+        }
+    }
+    for (int i = 0; i < SHOW_CARDS; ++i) {
+        r = r * 1664525u + 1013904223u;
+        show_jitter[i] = ((r >> 16 & 255) / 255.f - .5f) * 0.22f;
+    }
+}
+
+static bool showing(void) { return show_t < show_len; }
+bool table_shuffling(void) { return showing(); }
+
 void table_reset(TableDeck which, TableView v, CardPose deck_pose)
 {
     deck = which;
@@ -272,6 +317,7 @@ void table_reset(TableDeck which, TableView v, CardPose deck_pose)
                             .order_from = order, .order_to = order, .order = order, .fresh = true};
     layout_pending = true;
     placed_count = 0;
+    start_show(deck_pose);
 }
 
 void table_begin(void)
@@ -289,6 +335,14 @@ void table_place(unsigned card, CardPose pose, float order, unsigned flags, unsi
     a->placed = true;
     a->flags = (uint8_t)flags;
     if (pose.size <= 0) pose.size = 1;
+    if (flags & TABLE_INSTANT) {
+        a->from = a->to = a->now = pose;
+        a->order_from = a->order_to = a->order = order;
+        a->t = a->delay = a->duration = 0;
+        a->lift = 0;
+        a->big = a->secret = a->fresh = false;
+        return;
+    }
     if (!pose_differs(&pose, &a->to)) {
         a->order_to = order;
         if (a->t >= a->delay + a->duration) a->order = order;
@@ -310,6 +364,12 @@ void table_place(unsigned card, CardPose pose, float order, unsigned flags, unsi
     if (arcade_options.fast_cards) frames *= 0.55f;
     a->duration = (uint16_t)clampf(frames, arcade_options.fast_cards ? 7 : 12, 78);
     a->lift = distance > 1.0f ? clampf(distance * 0.16f, 0.2f, 1.3f) : 0;
+    /* turning over where it lies: a little hop, so it is seen to flip */
+    if (fabsf(pose.flip - a->from.flip) > 2.5f && distance < 1.0f) {
+        a->lift = 0.5f;
+        frames += 6;
+        a->duration = (uint16_t)clampf(frames, arcade_options.fast_cards ? 9 : 16, 78);
+    }
     a->big = distance > 0.6f || turn > 0.5f;
     a->delay = a->fresh ? (uint16_t)(deal_slot * deal_gap) : 0;
     a->fresh = false;
@@ -318,8 +378,15 @@ void table_place(unsigned card, CardPose pose, float order, unsigned flags, unsi
 
 void table_slot(Vec3 centre, float yaw, float size)
 {
-    if (slot_count < sizeof(slots) / sizeof(slots[0])) slots[slot_count++] = (Slot){centre, yaw, size};
+    if (slot_count < sizeof(slots) / sizeof(slots[0])) slots[slot_count++] = (Slot){centre, yaw, size, false};
 }
+
+void table_target_slot(Vec3 centre, float yaw, float size)
+{
+    if (slot_count < sizeof(slots) / sizeof(slots[0])) slots[slot_count++] = (Slot){centre, yaw, size, true};
+}
+
+static float pulse(void) { return 0.5f + 0.5f * sinf(pulse_frame * 0.16f); }
 
 void table_gather(CardPose deck_pose)
 {
@@ -355,7 +422,7 @@ bool table_gathering(void)
 
 bool table_busy(void)
 {
-    if (layout_pending) return true;
+    if (layout_pending || showing()) return true;
     for (unsigned i = 0; i < placed_count; ++i) {
         const Actor *a = &actors[placed_list[i]];
         if (a->big && a->t < a->delay + a->duration) return true;
@@ -489,6 +556,129 @@ static void draw_background(void)
     half_tint_rect(0, 0, WIDTH, HEIGHT, RGB(18, 12, 8));
 }
 
+/* A card's shadow on the table, softer and fainter the higher the card is; 0 if it falls off the table. */
+static unsigned shadow_quad(const CardPose *now, SceneVertex *out, const float shadow_uv[4], float grow_x, float grow_y)
+{
+    float height = now->pos.y;
+    if (height > 5.5f) return 0;
+    Frame f = pose_frame(now);
+    float spread = 1 + height * 0.12f;
+    Vec3 c[4];
+    card_corners(now, &f, grow_x * spread, grow_y * spread, c);
+    for (int k = 0; k < 4; ++k) {
+        float y = c[k].y < light.y - 0.5f ? c[k].y : light.y - 0.5f;
+        float s = light.y / (light.y - y);
+        c[k] = v3(light.x + (c[k].x - light.x) * s, 0.004f, light.z + (c[k].z - light.z) * s);
+        if (c[k].x * c[k].x + c[k].z * c[k].z > table_radius * table_radius) return 0;
+    }
+    return quad(out, c, shadow_uv, grey(0, 0.5f * clampf(1 - height / 5.5f, 0, 1)));
+}
+
+static void draw_actor(const Actor *a, unsigned card, SceneTexture cards, const float shadow_uv[4],
+                       float grow_x, float grow_y);
+
+/* ---- the shuffle ---- */
+
+static float smooth(float x) { x = clampf(x, 0, 1); return x * x * (3 - 2 * x); }
+
+/* A spot beside the deck: dx across it, dy up, in card widths at the deck's size and turn. */
+static CardPose show_spot(float dx, float dy, float yaw, float flip)
+{
+    CardPose p = show_deck;
+    float size = show_deck.size > 0 ? show_deck.size : 1, c = cosf(show_deck.yaw), s = sinf(show_deck.yaw);
+    p.pos.x += c * dx * size;
+    p.pos.z -= s * dx * size;
+    p.pos.y += dy;
+    p.yaw += yaw;
+    p.flip = flip;
+    return p;
+}
+
+static CardPose mix(CardPose a, CardPose b, float e)
+{
+    CardPose p = a;
+    p.pos = add(a.pos, mul(sub(b.pos, a.pos), e));
+    p.yaw = lerp(a.yaw, b.yaw, e);
+    p.flip = lerp(a.flip, b.flip, e);
+    return p;
+}
+
+static const float show_step = 0.36f / SHOW_CARDS, show_side = 1.1f, show_lift = 0.22f, show_bend = 0.36f;
+
+/* Riffle k (0 or 1) for the card in slot p of the stack, x through the riffle. */
+static CardPose riffle_pose(int k, unsigned p, float x)
+{
+    bool left = p < SHOW_HALF;
+    unsigned q = left ? p : p - SHOW_HALF, j = show_land[k][p];
+    float side = left ? -show_side : show_side, flip = show_deck.flip + (left ? -show_bend : show_bend);
+    float splay = left ? 0.1f : -0.1f;
+    CardPose home = show_spot(0, p * show_step, 0, show_deck.flip);
+    const float split_end = 0.22f, drop = 0.1f, drops = 0.5f;
+    float release = split_end + drops * j / (SHOW_CARDS - 1);
+    if (x < release) {
+        /* cards of this half already released, so the half sinks as it empties */
+        unsigned gone = 0;
+        for (unsigned i = left ? 0 : SHOW_HALF; i < (left ? SHOW_HALF : SHOW_CARDS); ++i)
+            if (split_end + drops * show_land[k][i] / (SHOW_CARDS - 1) <= x) ++gone;
+        float height = show_lift + ((float)q - (gone < q ? gone : q)) * show_step;
+        CardPose held = show_spot(side, height, splay, flip);
+        if (x >= split_end) return held;
+        /* the split: the stack parts into two halves that lift at their inner edges */
+        CardPose split = show_spot(side, show_lift + q * show_step, splay, flip);
+        return mix(home, split, smooth(x / split_end));
+    }
+    CardPose from = show_spot(side, show_lift, splay, flip);
+    CardPose landed = show_spot(0, j * show_step, show_jitter[j], show_deck.flip);
+    if (x < release + drop) {
+        float e = (x - release) / drop;
+        CardPose p2 = mix(from, landed, smooth(e));
+        p2.pos.y = lerp(from.pos.y, landed.pos.y, e * e); /* it falls */
+        return p2;
+    }
+    /* squared up with a tap at the end */
+    float square = smooth((x - 0.84f) / 0.16f);
+    CardPose done = landed;
+    done.yaw = lerp(landed.yaw, show_deck.yaw, square);
+    return done;
+}
+
+/* The cut: the top part slides aside, the bottom part arcs over onto it, and the deck slides home. */
+static CardPose cut_pose(unsigned p, float x)
+{
+    const unsigned cut = SHOW_CARDS / 2 - 2;
+    bool top = p >= cut;
+    unsigned to = top ? p - cut : p + (SHOW_CARDS - cut);
+    float home_x = 0, aside = show_side * 1.15f;
+    float slide_back = smooth((x - 0.74f) / 0.26f), back_x = lerp(aside, home_x, slide_back);
+    if (top) {
+        float out = smooth(x / 0.3f);
+        float drop = smooth((x - 0.08f) / 0.25f);
+        return show_spot(lerp(home_x, x < 0.74f ? aside : back_x, x < 0.74f ? out : 1),
+                         lerp(p * show_step, to * show_step, drop), 0, show_deck.flip);
+    }
+    if (x < 0.32f) return show_spot(home_x, p * show_step, 0, show_deck.flip);
+    float e = smooth((x - 0.32f) / 0.4f);
+    if (e < 1) {
+        CardPose a = show_spot(home_x, p * show_step, 0, show_deck.flip);
+        CardPose b = show_spot(aside, to * show_step, 0, show_deck.flip);
+        CardPose m = mix(a, b, e);
+        m.pos.y += 0.9f * 4 * e * (1 - e);
+        m.flip += 0.35f * 4 * e * (1 - e); /* tipped as it is carried over */
+        return m;
+    }
+    return show_spot(back_x, to * show_step, 0, show_deck.flip);
+}
+
+static CardPose show_pose(unsigned card)
+{
+    unsigned slot = card;
+    if (show_t < show_riffle) return riffle_pose(0, slot, (float)show_t / show_riffle);
+    slot = show_land[0][slot];
+    if (show_t < 2 * show_riffle) return riffle_pose(1, slot, (float)(show_t - show_riffle) / show_riffle);
+    slot = show_land[1][slot];
+    return cut_pose(slot, (float)(show_t - 2 * show_riffle) / show_cut);
+}
+
 void table_draw(void)
 {
     load_textures();
@@ -497,7 +687,15 @@ void table_draw(void)
     layout_pending = false;
     ease_camera();
     ++deal_quiet;
-    for (unsigned i = 0; i < placed_count; ++i) advance(&actors[placed_list[i]]);
+    ++pulse_frame;
+    bool show = showing();
+    if (show) {
+        if (show_t == 0 || show_t == show_riffle) audio_play(SFX_CARD_SHUFFLE);
+        if (show_t == 2 * show_riffle + show_cut * 7 / 10) audio_play(SFX_CARD_DEAL);
+        ++show_t;
+    } else {
+        for (unsigned i = 0; i < placed_count; ++i) advance(&actors[placed_list[i]]);
+    }
     /* sort the placed cards back to front */
     for (unsigned i = 1; i < placed_count; ++i) {
         unsigned card = placed_list[i];
@@ -526,46 +724,73 @@ void table_draw(void)
         CardPose pose = {slots[i].centre, 0, slots[i].yaw, 0, 0, slots[i].size};
         Frame f = pose_frame(&pose);
         Vec3 c[4];
-        card_corners(&pose, &f, grow_x * 1.02f, grow_y * 1.02f, c);
-        n += quad(&scene[n], c, shadow_uv, tint(255, 236, 190, 0.22f));
+        float grow = slots[i].target ? 1.04f + 0.05f * pulse() : 1.02f;
+        card_corners(&pose, &f, grow_x * grow, grow_y * grow, c);
+        n += quad(&scene[n], c, shadow_uv, slots[i].target ? tint(120, 240, 190, 0.35f + 0.4f * pulse()) :
+                                                              tint(255, 236, 190, 0.22f));
     }
     if (n) gpu_scene_triangles(cards, SCENE_ADD, scene, n);
     n = 0;
 
     /* shadows on the table, softer and fainter the higher the card is */
-    for (unsigned i = 0; i < placed_count && n + 6 <= MAX_SCENE; ++i) {
+    CardPose show_now[SHOW_CARDS];
+    unsigned show_order[SHOW_CARDS];
+    if (show) {
+        for (unsigned i = 0; i < SHOW_CARDS; ++i) {
+            show_now[i] = show_pose(i);
+            /* bottom first: a higher card lies over a lower one */
+            unsigned j = i;
+            while (j && show_now[show_order[j - 1]].pos.y > show_now[i].pos.y) { show_order[j] = show_order[j - 1]; --j; }
+            show_order[j] = i;
+        }
+        for (unsigned i = 0; i < SHOW_CARDS && n + 6 <= MAX_SCENE; ++i)
+            n += shadow_quad(&show_now[i], &scene[n], shadow_uv, grow_x, grow_y);
+    }
+    for (unsigned i = 0; i < placed_count && n + 6 <= MAX_SCENE && !show; ++i) {
         const Actor *a = &actors[placed_list[i]];
         if (a->flags & (TABLE_HIDDEN | TABLE_NO_SHADOW) && a->t >= a->delay + a->duration) continue;
         if (a->flags & TABLE_HIDDEN) continue;
-        float height = a->now.pos.y;
-        if (height > 5.5f) continue;
-        Frame f = pose_frame(&a->now);
-        float spread = 1 + height * 0.12f;
-        Vec3 c[4];
-        card_corners(&a->now, &f, grow_x * spread, grow_y * spread, c);
-        bool on_table = true;
-        for (int k = 0; k < 4; ++k) {
-            float y = c[k].y < light.y - 0.5f ? c[k].y : light.y - 0.5f;
-            float s = light.y / (light.y - y);
-            c[k] = v3(light.x + (c[k].x - light.x) * s, 0.004f, light.z + (c[k].z - light.z) * s);
-            if (c[k].x * c[k].x + c[k].z * c[k].z > table_radius * table_radius) on_table = false;
-        }
-        if (!on_table) continue;
-        n += quad(&scene[n], c, shadow_uv, grey(0, 0.5f * clampf(1 - height / 5.5f, 0, 1)));
+        n += shadow_quad(&a->now, &scene[n], shadow_uv, grow_x, grow_y);
     }
     if (n) gpu_scene_triangles(cards, SCENE_BLEND, scene, n);
+
+    if (show) {
+        for (unsigned i = 0; i < SHOW_CARDS; ++i) {
+            Actor stand_in = {.now = show_now[show_order[i]], .secret = true};
+            draw_actor(&stand_in, 0, cards, shadow_uv, grow_x, grow_y);
+        }
+        gpu_scene_end();
+        return;
+    }
 
     /* the cards, back to front, each with its edge and any highlight */
     for (unsigned i = 0; i < placed_count; ++i) {
         const Actor *a = &actors[placed_list[i]];
         if (a->flags & TABLE_HIDDEN) continue;
-        n = 0;
+        draw_actor(a, placed_list[i], cards, shadow_uv, grow_x, grow_y);
+    }
+    gpu_scene_end();
+}
+
+static void draw_actor(const Actor *a, unsigned card, SceneTexture cards, const float shadow_uv[4],
+                       float grow_x, float grow_y)
+{
+    const DeckArt *art = &deck_art[deck];
+    unsigned n = 0;
+    {
         Frame f = pose_frame(&a->now);
         Vec3 c[4], to_eye = sub(eye, a->now.pos);
         bool face = dot(f.normal, to_eye) > 0;
         bool show_face = face && !a->secret;
         Vec3 lit_normal = face ? f.normal : mul(f.normal, -1);
         float k = 0.86f + 0.2f * clampf(dot(lit_normal, normal(sub(light, a->now.pos))), 0, 1);
+        if (a->flags & TABLE_TARGET) {
+            float grow = 1.12f + 0.06f * pulse();
+            card_corners(&a->now, &f, grow_x * grow, grow_y * (grow - 0.03f), c);
+            n += quad(&scene[n], c, shadow_uv, tint(120, 240, 190, 0.35f + 0.45f * pulse()));
+            gpu_scene_triangles(cards, SCENE_ADD, scene, n);
+            n = 0;
+        }
         if (a->flags & (TABLE_GLOW | TABLE_MARK)) {
             card_corners(&a->now, &f, grow_x * 1.1f, grow_y * 1.07f, c);
             uint32_t color = a->flags & TABLE_GLOW ? tint(255, 200, 80, 0.75f) : tint(110, 230, 180, 0.6f);
@@ -583,10 +808,28 @@ void table_draw(void)
             n += quad(&scene[n], c, edge_uv, grey(0.42f * k, 1));
         }
         float uv[4];
-        tile_uv(show_face ? face_tile(placed_list[i]) : art->back, uv);
+        tile_uv(show_face ? face_tile(card) : art->back, uv);
         card_corners(&a->now, &f, 1, 1, c);
         n += quad(&scene[n], c, uv, grey(k, 1));
         gpu_scene_triangles(cards, SCENE_BLEND, scene, n);
     }
-    gpu_scene_end();
+}
+
+/* ---- Save states ----
+ * Every card's pose and flight, the shuffle in progress and the camera, so
+ * a loaded card game looks just as it was. Plain data: no pointers. */
+const SaveRegion card_table_save_regions[CARD_TABLE_SAVE_REGIONS] = {
+    SAVE_REGION(actors), SAVE_REGION(placed_list), SAVE_REGION(placed_count), SAVE_REGION(deck),
+    SAVE_REGION(view), SAVE_REGION(deal_gap), SAVE_REGION(layout_pending), SAVE_REGION(show_t),
+    SAVE_REGION(show_riffle), SAVE_REGION(show_cut), SAVE_REGION(show_len), SAVE_REGION(show_round),
+    SAVE_REGION(show_land), SAVE_REGION(show_jitter), SAVE_REGION(show_deck), SAVE_REGION(pulse_frame),
+    SAVE_REGION(slots), SAVE_REGION(slot_count), SAVE_REGION(fit_target), SAVE_REGION(wanted_target),
+    SAVE_REGION(fit_distance), SAVE_REGION(wanted_distance), SAVE_REGION(fit_eased), SAVE_REGION(deal_quiet),
+};
+
+void table_after_load(void)
+{
+    if (placed_count > TABLE_MAX_CARDS) placed_count = TABLE_MAX_CARDS;
+    if (slot_count > sizeof(slots) / sizeof(slots[0])) slot_count = 0;
+    set_camera(view);
 }

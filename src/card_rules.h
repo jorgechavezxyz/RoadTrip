@@ -61,6 +61,10 @@ bool card_cheat_play(CardRound *round, uint64_t marked);
 bool card_cheat_challenge(CardRound *round);
 void card_cheat_bot(CardRound *round);
 bool solitaire_stock(Solitaire *sol);
+/* Turn up n cards at once (Draw Three); an empty stock turns the waste over. */
+bool solitaire_stock_n(Solitaire *sol, unsigned n);
+/* Whether solitaire_move would succeed, without making the move. */
+bool solitaire_can_move(const Solitaire *sol, int from, int index, int to);
 bool solitaire_move(Solitaire *sol, int from, int index, int to);
 bool solitaire_won(const Solitaire *sol);
 

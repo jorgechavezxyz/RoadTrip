@@ -1854,5 +1854,39 @@ static void draw(MenuAction focus)
 
 static bool pause_menu_open(void) { return paused && !allocating && !refitting; }
 
+/* ---- Save states ----
+ * The whole field: tanks, shapes and their grid, shots, the run, and the
+ * stat and class menus. Left out: the session's best score and the field
+ * mesh (rebuilt every frame). */
+static const SaveRegion save_regions[] = {
+    SAVE_REGION(tanks), SAVE_REGION(rivals), SAVE_REGION(targets), SAVE_REGION(target_grid),
+    SAVE_REGION(target_links), SAVE_REGION(shots), SAVE_REGION(commands), SAVE_REGION(humans),
+    SAVE_REGION(rng), SAVE_REGION(view), SAVE_REGION(frames), SAVE_REGION(shot_cursor),
+    SAVE_REGION(selection), SAVE_REGION(refit_column), SAVE_REGION(run_born), SAVE_REGION(run_end),
+    SAVE_REGION(run_kills), SAVE_REGION(run_best_rank), SAVE_REGION(run_peak), SAVE_REGION(next_shot_sound),
+    SAVE_REGION(next_impact_sound), SAVE_REGION(shown_refit_options), SAVE_REGION(paused),
+    SAVE_REGION(refitting), SAVE_REGION(allocating), SAVE_REGION(menu_stick_held), SAVE_REGION(autofire),
+    SAVE_REGION(autospin), SAVE_REGION(difficulty), SAVE_REGION(stat_selection), SAVE_REGION(camera),
+};
+
+static void save_after_load(void)
+{
+    target_grid.links = target_links;
+    feed_reset();
+    audio_music(MUSIC_DIEP);
+    if (run_peak > best) best = run_peak;
+}
+
+static void save_describe(char *name, char *detail)
+{
+    snprintf(name, 24, "Diep");
+    snprintf(detail, 40, "Score %u  Level %u  %s", tanks[0].score, level(&tanks[0]), difficulty == DIFFICULTY_EASY ? "Easy" : difficulty == DIFFICULTY_HARD ? "Hard" : "Normal");
+}
+
+static const SaveHooks save_hooks = {
+    .version = 1, .regions = save_regions, .count = sizeof(save_regions) / sizeof(save_regions[0]),
+    .after_load = save_after_load, .describe = save_describe,
+};
+
 const Game tank_game = {"diep", "Tank arena", open_field, step, draw,
-                        pause_menu_open, run_ended, NULL};
+                        pause_menu_open, run_ended, NULL, &save_hooks};

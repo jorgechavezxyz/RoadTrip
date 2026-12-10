@@ -104,6 +104,12 @@ static int cols_now(void) { return vr_cols(vr_builder.shape); }
 static int wrapc(int c) { int n = cols_now(); return ((c % n) + n) % n; }
 static int current_segment;
 
+void vr_builder_memory(VrMemory counters[2])
+{
+    counters[0] = (VrMemory){&next_row, sizeof(next_row)};
+    counters[1] = (VrMemory){&current_segment, sizeof(current_segment)};
+}
+
 static VrRow *row_begin(uint8_t fill)
 {
     VrRow *r = vr_row_new(next_row++);

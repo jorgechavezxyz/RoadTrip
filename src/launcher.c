@@ -198,6 +198,9 @@ static void draw_setup_frame(const Color *art, const char *name, const char *blu
     rect(184, 80, 1, 136, line);
 }
 
+uint8_t launcher_sol_mode;
+#define launcher_ladder (launcher_sol_mode == SOL_MODE_LADDER)
+
 unsigned launcher_setup_rows(TitleGame game, CardTitle card, bool two_players, unsigned bots,
                              BoardSetup rows[SETUP_MAX_ROWS])
 {
@@ -208,7 +211,8 @@ unsigned launcher_setup_rows(TitleGame game, CardTitle card, bool two_players, u
         rows[count++] = SETUP_WARNINGS;
         rows[count++] = SETUP_THEME;
     } else if (game == TITLE_CARDS) {
-        rows[count++] = BOARD_SETUP_MODE;
+        if (card == CARD_SOLITAIRE) rows[count++] = CARD_SETUP_LADDER;
+        if (card != CARD_SOLITAIRE || (!launcher_ladder && launcher_sol_mode != SOL_MODE_BLITZ)) rows[count++] = BOARD_SETUP_MODE;
         if (card != CARD_SOLITAIRE) rows[count++] = BOARD_SETUP_DIFFICULTY;
         if (card == CARD_COLOR && bots) rows[count++] = CARD_SETUP_LEVEL;
         if (card == CARD_COLOR) rows[count++] = CARD_SETUP_SCORING;
@@ -236,7 +240,10 @@ static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, un
     if (game == TITLE_BOARDS)
         draw_setup_frame(board_covers[board], board_title_name(board), board_blurbs[board]);
     else if (game == TITLE_CARDS)
-        draw_setup_frame(card_covers[card], card_title_name(card),
+        draw_setup_frame(card_covers[card], card == CARD_SOLITAIRE && launcher_ladder ? "Ladder" :
+                         card == CARD_SOLITAIRE && launcher_sol_mode != SOL_MODE_CLASSIC ? card_sol_mode_name((SolMode)launcher_sol_mode) :
+                         card_title_name(card),
+                         card == CARD_SOLITAIRE && launcher_ladder ? "A solitaire climb: beat score targets, buy trinkets" :
                          card == CARD_SOLITAIRE && two_players ? "Solve together, one move each" : card_blurbs[card]);
     else
     {
@@ -269,6 +276,7 @@ static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, un
         case SETUP_THEME: name = "Board theme"; shown = board_theme_names[arcade_options.board_theme]; break;
         case SETUP_ARENA_LEVEL: name = "Difficulty"; shown = difficulty_names[difficulty]; break;
         case SETUP_KILL_FEED: name = "Kill feed"; shown = arcade_options.kill_feed ? "On" : "Off"; break;
+        case CARD_SETUP_LADDER: name = "Mode"; shown = card_sol_mode_name((SolMode)launcher_sol_mode); break;
         default: break;
         }
         draw_setting(196, top + (int)i * gap, 256, name, shown, rows[i] == focus);
@@ -276,7 +284,18 @@ static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, un
     /* a plain line on the focused option, or the pass-and-play note */
     const char *note = focus >= 0 && focus < (int)(sizeof(about) / sizeof(about[0])) ? about[focus] : NULL;
     if (!note && game == TITLE_BOARDS && two_players) note = "Pass the PSP between turns";
-    if (note) draw_wrapped(200, top + (int)count * gap + 4, 248, 1, UI_MUTED, note);
+    if (game == TITLE_CARDS && card == CARD_SOLITAIRE && launcher_ladder) {
+        /* how the Ladder plays, in six lines */
+        draw_wrapped(200, top + (int)count * gap + 2, 248, 6, UI_MUTED,
+                     "Climb 8 tiers of 3 deals, each with a score target. Cards sent home give pips; "
+                     "turning hidden cards, suit streaks and empty columns give heat. Triangle, or "
+                     "turning the stock over, cashes in pips x heat: 3 passes a deal. Beat the target, "
+                     "then spend marks on trinkets. Miss it and the run ends.");
+    } else if (game == TITLE_CARDS && card == CARD_SOLITAIRE && focus == CARD_SETUP_LADDER) {
+        draw_wrapped(200, top + (int)count * gap + 2, 248, 4, UI_MUTED, card_sol_mode_about((SolMode)launcher_sol_mode));
+    } else if (note) {
+        draw_wrapped(200, top + (int)count * gap + 4, 248, 1, UI_MUTED, note);
+    }
     setting_height = 24;
     control_guide(246, (const ControlHint[]){
         {BUTTON_DPAD_VERTICAL, "Choose"}, {BUTTON_DPAD_HORIZONTAL, "Adjust"},
@@ -433,14 +452,16 @@ void launcher_draw(TitleGame game, BoardTitle board, CardTitle card, unsigned se
         else draw_board_collection(board);
         control_guide(246, (const ControlHint[]){
             {BUTTON_DPAD, "Browse"}, {BUTTON_CONFIRM, "Select"},
-            {BUTTON_TRIANGLE, "Settings"}, {BUTTON_SQUARE, "Trophies"}, {BUTTON_BACK, "Quit"}
-        }, 5);
+            {BUTTON_TRIANGLE, "Settings"}, {BUTTON_SQUARE, "Trophies"}, {BUTTON_SELECT, "Saves"},
+            {BUTTON_BACK, "Quit"}
+        }, 6);
     } else {
         draw_arenas(game, difficulty);
         control_guide(246, (const ControlHint[]){
             {BUTTON_DPAD, "Browse"}, {BUTTON_CONFIRM, "Select"},
-            {BUTTON_TRIANGLE, "Settings"}, {BUTTON_SQUARE, "Trophies"}, {BUTTON_BACK, "Quit"}
-        }, 5);
+            {BUTTON_TRIANGLE, "Settings"}, {BUTTON_SQUARE, "Trophies"}, {BUTTON_SELECT, "Saves"},
+            {BUTTON_BACK, "Quit"}
+        }, 6);
     }
     if (quit != QUIT_CLOSED) draw_quit_confirmation(quit == QUIT_FOCUS_BACK);
 }

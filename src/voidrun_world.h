@@ -38,6 +38,7 @@ typedef enum {
     VT_BLACKOUT,  /* solid, but dark unless lit */
     VT_RAMP,      /* a launch slope rising VR_RAMP_RISE along its row */
     VT_FALLING,   /* a collapsed Fracture tile on its way out: no collision */
+    VT_BRIDGE,    /* an energy bridge a runner built over a gap: fades back to a hole */
     VT_KIND_COUNT
 } VrTile;
 
@@ -63,6 +64,13 @@ typedef struct {
     uint8_t tint;                  /* the tunnel's colour, an index into the palette */
 } VrRow;
 
+/* ---- save states (runner.c) ----
+ * The memory behind the map and the level builder: plain data, no
+ * pointers, saved and restored byte for byte. vr_builder is extern below. */
+typedef struct { void *data; unsigned size; } VrMemory;
+void vr_map_memory(VrMemory *map);
+void vr_builder_memory(VrMemory counters[2]); /* rows built so far, current segment */
+
 /* ---- the map ---- */
 VrRow *vr_row(int index);          /* NULL when not built (yet, or any more) */
 int vr_row_of(float z);
@@ -80,11 +88,25 @@ void vr_face_point(int shape, int face, float u, float h, float *x, float *y);
 /* Which face and column a cross-section point lies over, by angle. */
 int vr_column_at(int shape, float x, float y, int *face, float *u);
 
-/* ---- characters ---- */
-typedef enum {
-    AB_NONE, AB_SLIPSTREAM, AB_GRIP, AB_DOUBLE_JUMP, AB_GLIDE, AB_DASH,
-    AB_REWIND, AB_SIGHT, AB_INSULATED, AB_OVERDRIVE
-} VrAbility;
+/* ---- characters ----
+ * Every runner has its own stats; what makes each one play differently is
+ * a set of traits, which the physics checks. */
+enum {
+    TR_BUILDUP = 1,        /* gathers speed the longer it runs */
+    TR_HOLD_SLOWFALL = 2,  /* holding Cross while falling falls a little slower */
+    TR_CARRY = 4,          /* a jump carries extra forward speed through the air */
+    TR_BOUNCE = 8,         /* bounces whenever it lands; holding Cross bounces higher */
+    TR_LIGHT = 16,         /* running over Fracture tiles doesn't crack them */
+    TR_LIGHT_JUMP = 32,    /* ... and nor does jumping off them */
+    TR_CHAIN = 64,         /* jumps made soon after landing get stronger, up to three */
+    TR_MAGNET = 128,       /* in the air, pulls itself towards Flux Shards ahead */
+    TR_ECHO = 256,         /* runs with duplicates and can take one over (runner.c) */
+    TR_BRIDGE = 512,       /* builds short-lived energy bridges over gaps on its line */
+    TR_GRAVITY = 1024,     /* Cross in the air flips gravity; holding at the top of a jump floats */
+    TR_DASH = 2048,        /* Cross in the air dashes forward; again stops the dash */
+    TR_ICE_GRIP = 4096,    /* full traction on Cryo */
+    TR_ICE_SPEED = 8192,   /* runs faster on Cryo */
+};
 typedef struct {
     const char *name, *blurb, *ability_name;
     float run_speed;    /* forward speed it settles at, units per second */
@@ -93,20 +115,28 @@ typedef struct {
     float jump_speed;   /* launch speed of a jump */
     float hold_time;    /* how long holding Cross keeps lifting */
     float gravity;
-    uint8_t ability;
+    float fall_scale;   /* gravity while falling, as a share of `gravity` */
+    float fall_cap;     /* fastest fall, units per second (0: the usual 30) */
+    float tap_cut;      /* letting go of Cross early cuts the rise to this */
+    float bridge_rows;  /* TR_BRIDGE: longest gap it bridges, in rows */
+    float bridge_speed; /* TR_BRIDGE: speed on a bridge, times run_speed */
+    uint16_t traits;
     uint16_t cost;      /* Flux Shards to unlock; 0 = from the start */
     uint8_t look;       /* sprite body plan */
+    uint8_t alternate;  /* 0, or 1 + the main runner it is a variation of */
     uint8_t colors[4][3];
 } VrCharacter;
-enum { VR_CHARACTER_COUNT = 10 };
+enum { VR_CHARACTER_COUNT = 15 };
 extern const VrCharacter vr_characters[VR_CHARACTER_COUNT];
+/* The bridge energy a TR_BRIDGE runner has, 0-1, is in VrPlayer.energy. */
 
 /* ---- the runner ---- */
 typedef struct { float lateral; bool jump_held, jump_pressed; } VrInput;
 
 enum {
     EV_JUMP = 1, EV_LAND = 2, EV_SHIFT = 4, EV_FALL_OUT = 8, EV_SHARD = 16,
-    EV_FRACTURE = 32, EV_LAUNCH = 64, EV_BUMP = 128, EV_ABILITY = 256
+    EV_FRACTURE = 32, EV_LAUNCH = 64, EV_BUMP = 128, EV_ABILITY = 256,
+    EV_BRIDGE = 512, EV_BOUNCE = 1024
 };
 
 typedef struct {
@@ -127,14 +157,26 @@ typedef struct {
     float safe_x, safe_y, safe_gx, safe_gy;
     uint32_t events;          /* EV_ flags raised during the last step */
     uint8_t character;
+    bool ghost;               /* an ECHO duplicate: breaks nothing, collects nothing */
+    bool dashing;             /* TR_DASH: the dash is on */
+    uint8_t chain;            /* TR_CHAIN: jumps in the chain so far */
     unsigned shifts, shards;
+    float momentum;           /* TR_BUILDUP: 0 at the start of a run, 1 at full speed */
+    float carry;              /* TR_CARRY: extra forward speed held through a jump */
+    float since_land;         /* seconds since the last landing */
+    float energy;             /* TR_BRIDGE: bridge energy, 0-1 */
+    float float_time;         /* TR_GRAVITY: seconds of floating used this jump */
+    float dash_time;          /* TR_DASH: seconds the dash has run */
+    int32_t pull_row;         /* TR_MAGNET: row of the shard it pulls to, -1 for none */
 } VrPlayer;
 
 void vr_player_spawn(VrPlayer *p, int character, float z);
 /* One fixed physics step of VR_DT seconds. */
 void vr_player_step(VrPlayer *p, VrInput in);
-/* Put the runner back on its last safe ground (Reserve Crew, ECHO). */
+/* Put the runner back on its last safe ground (Reserve Crew). */
 void vr_player_recover(VrPlayer *p);
+/* Spring the runner off something under it (an ECHO duplicate): a jump. */
+void vr_player_spring(VrPlayer *p, float speed);
 /* Where the runner's shadow falls: along gravity, onto the first face it
  * meets. False over a hole, or when the runner is out of the tunnel. */
 bool vr_shadow(const VrPlayer *p, int *face, float *u, float *h, float *distance);
