@@ -16,23 +16,11 @@ Web-style arenas, board games, card games and four puzzle games share one offlin
 
 ## What’s new in v0.12.0
 
-- **Bedazzled** joins Puzzles with faceted gems, powered chains, five modes, and touch controls on 3DS.
-- Chess adds clock presets and a rematch option.
-- Open **Tutorials** next to Trophies for instructions and controls for all 22 games.
+- **Bedazzled** joins the four-game Puzzles tab with animated gem cascades, powered gems, and five modes. In Orbit, gravity turns after every successful swap.
+- **Chess** adds named clock presets and a **Rematch** button alongside move review.
+- **Tutorials** covers rules and controls for all 22 games. Open it from the launcher beside Trophies.
 
-## What’s new in v0.11.0
-
-- **Three puzzle games.** Color Paths, Mahjong Match and Crate Shift live in a new **Puzzles** tab. Each has its own modes, daily puzzle, records and touch controls on 3DS.
-- **Wide 3DS top screen.** On supported 3DS and New 2DS XL systems the top screen renders at 800×240. Hold **L + R** when launching to use 400×240.
-- **Puzzle quality of life.** Perspective and flat board views (press **R**), undo, retry and the level picker shown in the on-screen prompts, and dead-square hints in Crate Shift.
-- **Fixes.** The Cheat bot no longer divides by zero in an edge case, Diep rejects invalid upgrade selections, Blockburst restores board sizes from saves, and top-screen text lines up with the display's pixel grid.
-
-## What’s new in v0.10.0
-
-- **Chess clocks and move review.** Set the starting time and increment before a match. Press **L** to look back, use **Left/Right** to step through positions, and press **R** to jump to the live board.
-- **Five languages and a reading font choice.** Choose English, Mandarin Chinese (Simplified), Hindi, Spanish or Standard Arabic on first launch. Action labels follow the selected language, while controller markings such as **A**, **L** and **START** keep their original lettering. OpenDyslexic is available for English and Spanish.
-- **Full-size 3DS top screen.** The game now renders directly at **400×240** with clearer UI text and no internal letterboxing.
-- **Steadier Slant camera and safer save overwrites.** The camera tracks the ball through drops and tunnels, and the previous save can survive an interrupted overwrite.
+[Release notes and downloads](https://github.com/jorgechavezxyz/RoadTrip/releases/tag/v0.12.0) · [Earlier releases](https://github.com/jorgechavezxyz/RoadTrip/releases)
 
 ## The games
 
@@ -64,7 +52,7 @@ The collection shares 40 achievements and three save slots. Competitive games of
 
 ### Nintendo 3DS
 
-The 3DS version plays the same games on the top screen: 800×240 on supported 3DS and New 2DS XL systems, and 400×240 on the original 2DS or when you hold L + R at launch. The touch screen shows a tappable mini board and move list for board games, touch controls, arena leaderboards and game stats. In Chess it also shows the clocks and a **Live** button during move review.
+The 3DS top screen uses **800×240** by default on supported systems, including the New 2DS XL. The original 2DS uses **400×240**. Hold **L + R** at launch to use 400×240 on supported wide-screen models. The lower screen offers playable puzzle boards, move lists and clocks in Chess, and game-specific controls and stats.
 
 <table>
 <tr>
@@ -94,6 +82,12 @@ In FBI choose **Remote Install → Scan QR Code**, point the camera at the code,
 **3DS, Homebrew Launcher (3dsx):** extract `Roadtrip-3DS.zip` to the root of the SD card, so the game ends up at `/3ds/Roadtrip/Roadtrip.3dsx`, and start it from the Homebrew Launcher.
 
 Both 3DS versions keep their saves in `sdmc:/3ds/Roadtrip/` and share them. Sound needs the DSP firmware dump at `sdmc:/3ds/dspfirm.cdc`, which most custom firmware setups already have. It was tested on a New 2DS XL and in the [Azahar](https://azahar-emu.org/) emulator, and uses the New models' faster clock when it is there. Old 3DS models have not been tested.
+
+## Language and reading font
+
+At first launch, choose **English**, **Mandarin Chinese (Simplified)**, **Hindi**, **Spanish**, or **Standard Arabic**. You can change this later in **Settings → Language**. Action words such as **Quit** and **Saves** are translated. Controller markings such as **A**, **L**, and **START** keep their original lettering.
+
+Choose **Normal** or **OpenDyslexic** in **Settings → Reading font** or during first-launch setup. OpenDyslexic gives letters heavier bottoms and distinct shapes that may help some readers tell them apart. It’s available for English and Spanish. All five languages and the reading fonts are built into the PSP and 3DS downloads.
 
 ## Tutorials
 
@@ -167,19 +161,13 @@ The physics run at a fixed 120 Hz. `tests/voidrun_core/run.sh` builds the physic
 
 ### Chess
 
-In Chess setup, choose a named **Clock preset** from Untimed, Bullet, Blitz, Rapid or Classical. The **Clock** and **Increment** rows let you set a custom time. A timed game can add up to **30 seconds per completed move**. The active clock runs during move review. Pause and local pass-and-play handoffs stop both clocks.
+In Chess setup, choose **Untimed** or a **Clock preset**. Bullet offers 1+0 and 2+1, Blitz offers 3+2 and 5+0, Rapid offers 10+0, 10+5, and 15+10, and Classical offers 30+0. Each pair gives starting minutes and seconds added per move. Use **Clock** and **Increment** for a custom time. The active clock runs during move review. Pausing and local pass-and-play handoffs stop both clocks.
 
-After a match, choose **Rematch** to play again with the same players, difficulty and clock. After a move, press **L** to look back. Use **Left** and **Right** to step through positions, or press **R** to jump back to the live board. Review works after the match ends. It preserves the actual moves, clock and turn, and keeps up to the latest 513 positions. Saves made before move review was added can still load and recover the last move when available.
+After a match, choose **Rematch** to play again with the same players, difficulty and clock. After a move, press **L** to look back. Use **Left** and **Right** to step through positions, or press **R** or tap **Live** on 3DS to jump back to the live board. Review works after the match ends. It preserves the actual moves, clock and turn, and keeps up to the latest 513 positions. Saves made before move review was added can still load and recover the last move when available.
 
 ### Puzzles
 
-Open the **Puzzles** tab with **L/R**. The puzzle games include built-in boards and solvable generated boards.
-
-- **Color Paths.** Select a numbered endpoint and steer with the D-pad. Match each pair without crossing another path, and fill every square. You can reselect a path to change it.
-- **Mahjong Match.** Select two identical tiles to remove them. A tile is free when it has no tile above it and at least one open side to its left or right. Clear every tile to win.
-- **Crate Shift.** Move with the D-pad and push crates onto all marked targets. Push one crate at a time and use undo if a crate gets stuck.
-
-The on-screen prompts show how to undo, retry, return to the level picker, and pause to save. On the 3DS touch screen, trace or tap Color Paths, tap pairs in Mahjong Match, or tap the floor and adjacent crates to move in Crate Shift. Undo, retry and the level picker are also available by touch.
+Open the **Puzzles** tab with **L/R**. All four games have a date-based daily puzzle, a raised or perspective view, and a flat view on **R**. On 3DS, you can also play directly on the lower screen. The game-specific prompts show which hints, retries, and other tools are available.
 
 #### Color Paths
 
@@ -203,6 +191,18 @@ Play the three original rooms in **Classic**, earn stars across **24 Campaign st
 
 Crates turn red when the rules can prove they are stuck. In **Tools**, **Show dead squares** marks floor squares that can never lead a crate to a goal. **Undo last push** is also available through **Select** during play. It rewinds the last push and any walking that followed it.
 
+#### Bedazzled
+
+Swap two adjacent gems to make a line of three. Faceted gems slide, burst into sparks, and fall into place as the board refills. Matches of four create row or column powers. A line of five or a crossing match creates a Nova that clears in both directions. Match powered gems to set them off and chain their effects. Consecutive cascades multiply your score. A board with no valid swaps deals a fresh grid without spending a move.
+
+- **Survey** gives you 22 moves per sector to beat an increasing score target.
+- **Orbit** rotates gravity after every successful swap. You have 30 moves.
+- **Gem Rush** gives you 90 seconds and unlimited swaps.
+- **Daily Puzzle** uses the same starting board on the same calendar date and gives you 24 moves.
+- **Zen** removes the clock and move limit.
+
+Select two adjacent gems with the D-pad and **Cross/A**, or tap them on 3DS. Press **Square/Y** for a hint, **L** for the mode picker, and **R** to toggle the view. Pause to save your run. Best scores are tracked by mode, with a separate record for the current daily puzzle.
+
 ### Slant
 
 Steer a ball down an endless track through a wireframe city, all in neon green, black and red. The ball is a black globe whose green grid lines roll with it; the platforms and towers are solid black with glowing green grids. The ball rolls by itself and keeps speeding up; steering left and right with the D-pad or the analog nub is the only control, and the nub steers harder the further you push it. Steering has momentum, so the ball slides a little.
@@ -225,23 +225,11 @@ Every card you send to a suit pile adds its pips to the tally (number cards thei
 
 Between deals the Trinket Stall offers two trinkets and a suit polish. Trinkets change the rules (15 of them; you can hold 5), polish adds pips to one suit, rerolling costs 2 marks and goes up each time, and Square sells a trinket for half its price. `tests/sol_run/run.sh` checks the rules on your computer and runs bot players over thousands of runs; the targets were set from those runs.
 
-### Bedazzled
-
-Swap two adjacent gems to make a line of three. Matches of four create row or column powers. A line of five or a crossing match creates a Nova that clears in both directions. Match powered gems to set them off and chain their effects. Consecutive cascades multiply your score. A board with no valid swaps deals a fresh grid without spending a move.
-
-- **Survey** gives you 22 moves per sector to beat an increasing score target.
-- **Orbit** rotates gravity after every successful swap. You have 30 moves.
-- **Gem Rush** gives you 90 seconds and unlimited swaps.
-- **Daily Puzzle** uses the same starting board on the same calendar date and gives you 24 moves.
-- **Zen** removes the clock and move limit.
-
-Use the D-pad and confirm to select two gems, or tap them on 3DS. Use the hint button to highlight a legal swap, **L** to choose a mode, and **R** to toggle raised gems. Pause to save. Rules are tested by `tests/gems/run.sh`.
-
 ## Saved games
 
 There are 3 save slots, shared by every game. Pause any game and choose **Save or load** (or press Select while paused): Cross saves to the highlighted slot, and Square loads one. On the title screen, Select opens the saved games: Cross loads and Triangle deletes. Each slot shows the game, how far it had got and when it was saved. When every slot is full, you pick one to save over, and the game asks before replacing it. Loading keeps the save in its slot, so you can go back to it. A loaded game starts paused.
 
-Saves are `state1.sav` to `state3.sav` next to the game's other save files, on the memory stick (PSP) or in `sdmc:/3ds/Roadtrip/` (3DS). Each file records a format number, the game's own save version and the layout of what it saved, plus a checksum. Roadtrip loads compatible older layouts and registered migrations. An unrecognized or damaged save stays in its slot until you delete or overwrite it. Best scores and achievements are not part of a saved game, so loading one never lowers them. `tests/savestate/run.sh` checks the file format on your computer.
+Saves are `state1.sav` to `state3.sav` next to the game's other save files, on the memory stick (PSP) or in `sdmc:/3ds/Roadtrip/` (3DS). Each file records a format number, the game's own save version and the layout of what it saved, plus a checksum. Roadtrip loads compatible older layouts and registered migrations. An unrecognized or damaged save stays in its slot until you delete or overwrite it. A failed load leaves your current game intact. Best scores and achievements are not part of a saved game, so loading one never lowers them. `tests/savestate/run.sh` checks the file format on your computer.
 
 For future save changes, keep the base regions and existing appended fields in order. Add new fields at the end of the appended list and initialize any required defaults after loading. For an incompatible change, bump the game's save version, keep its previous region list in `SaveHooks.legacy`, and provide a migration from those fields to the current state. Retain earlier migrations and test every supported layout. Loading a save never rewrites the file.
 
@@ -281,11 +269,11 @@ Hold **L + R** while starting Roadtrip to use 400×240 for that session. For Aza
 
 ### Adding a game
 
-Each game supplies a `Game` descriptor with its name, description, and callbacks for starting, updating, drawing, and checking whether its pause menu is open. Its optional `SaveHooks` lists the memory a saved game holds and fixes up pointers after loading; bump the hooks' `version` whenever that state changes so older saves are refused. Register the descriptor in `src/main.c` and list the source in `CMakeLists.txt` to add a game to the launcher.
+Each game supplies a `Game` descriptor with its name, description, and callbacks for starting, updating, drawing, and checking whether its pause menu is open. Its optional `SaveHooks` describes the saved fields and restores runtime state after loading. Follow the [save compatibility rules](#saved-games) when changing those fields. Register the game in `src/main.c` and add its sources to the PSP and 3DS CMake files.
 
 Source code and built-in artwork are available under the MIT license.
 
-On the first launch after the language update, choose English, Mandarin Chinese (Simplified Chinese), Hindi, Spanish or Standard Arabic, and choose Normal or OpenDyslexic. The choices are also in **Settings → Language** and **Settings → Reading font**. OpenDyslexic gives letters heavier bottoms and distinct shapes that may help some people with dyslexia tell them apart. Action labels beside controller icons use the chosen language and reading font. The controller symbols, including A/B/X/Y, L/R, START and SELECT, and game logo art keep their original lettering. The alternate reading font supports English and Spanish. Simplified Chinese, Devanagari and Arabic text use the corresponding Noto faces.
+### Fonts and built-in assets
 
 Normal uses [Libre Bodoni](https://github.com/googlefonts/Libre-Bodoni) for headings and [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) for small text. The alternate face uses [OpenDyslexic Regular](https://opendyslexic.org/). Both builds include pre-rendered glyphs. See `LICENSE-LIBRE-BODONI`, `LICENSE-NOTO-SANS` and `LICENSE-OPENDYSLEXIC`.
 
