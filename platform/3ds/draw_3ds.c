@@ -2,7 +2,7 @@
  *
  * Every frame is a GPU frame here (the PSP's CPU frames, used by the
  * launcher, are drawn by the GPU too). The games draw directly into the
- * top screen's native 400x240 target. The projection maps the shared layout
+ * top screen's 400x240 target (800x240 in wide mode). The projection maps the shared layout
  * coordinates to those pixels. The bottom screen is drawn at 1:1 between
  * bottom_begin() and bottom_end().
  *
@@ -13,6 +13,7 @@
 #include "ui_backend.h"
 #include <3ds.h>
 #include <citro3d.h>
+#include <math.h>
 #include <string.h>
 #include "roadtrip_shaders_shbin.h"
 
@@ -39,6 +40,7 @@ static unsigned pool_index, pool_used, pool_drawn;
 static bool frame_open, on_bottom, filter_disks;
 static float clip_w = WIDTH, clip_h = HEIGHT;
 static float offset_x, offset_y; /* draw_translate() */
+static int top_columns;
 
 /* ---- Textures ----
  * Handles given out as `const void *` point to one of these. */
@@ -59,9 +61,13 @@ enum { MAX_TEXTURES = 192 };
 static Tex3 textures[MAX_TEXTURES];
 static unsigned texture_count;
 static Tex3 *locale_atlas[LOCAL_ATLAS_MAX_PAGES];
-static Tex3 *disk_mask, *glow_mask, *white, *atlas[FONT_FACES], *icon_atlas;
-static uint16_t glyph_u[FONT_FACES][FONT_SIZES][FONT_GLYPHS];
-static uint16_t glyph_v[FONT_FACES][FONT_SIZES][FONT_GLYPHS];
+static Tex3 *disk_mask, *glow_mask, *white, *icon_atlas;
+typedef struct { uint16_t u, v; uint8_t w, h; } GlyphSprite;
+typedef struct {
+    Tex3 *texture;
+    GlyphSprite glyph[FONT_SIZES][FONT_GLYPHS];
+} FontAtlas;
+static FontAtlas bottom_font[FONT_FACES], top_font[FONT_FACES];
 static uint16_t icon_u[ICON_COUNT], icon_v[ICON_COUNT];
 
 /* Texel (x, y), y down from the top of the image, in the GPU's tiled layout:
@@ -237,6 +243,7 @@ static bool room(unsigned vertices) { return pool_used + vertices <= POOL_VERTIC
  * in texels of the bound texture, clipped to the current screen. */
 static void sprite(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, uint32_t color)
 {
+    if (!(x0 < x1 && y0 < y1) || !room(6) || !bound) return;
     x0 += offset_x;
     x1 += offset_x;
     y0 += offset_y;
@@ -245,7 +252,7 @@ static void sprite(float x0, float y0, float x1, float y1, float u0, float v0, f
     if (y0 < 0) { v0 -= y0 * (v1 - v0) / (y1 - y0); y0 = 0; }
     if (x1 > clip_w) { u1 -= (x1 - clip_w) * (u1 - u0) / (x1 - x0); x1 = clip_w; }
     if (y1 > clip_h) { v1 -= (y1 - clip_h) * (v1 - v0) / (y1 - y0); y1 = clip_h; }
-    if (!(x0 < x1 && y0 < y1) || !room(6) || !bound) return;
+    if (!(x0 < x1 && y0 < y1)) return;
     float iw = 1.0f / bound->width, ih = 1.0f / bound->height;
     float s0 = u0 * iw, s1 = u1 * iw, t0 = 1.0f - v0 * ih, t1 = 1.0f - v1 * ih;
     GpuVertex *v = &pool[pool_used];
@@ -295,31 +302,59 @@ static void build_locale_atlas(void)
     }
 }
 
-static bool build_atlas(Tex3 *t, unsigned face)
+static unsigned mask_alpha(const uint8_t *mask, unsigned i)
 {
+    return i % 2 ? mask[i / 2] & 15 : mask[i / 2] >> 4;
+}
+
+/* Integrate the original coverage over each display pixel once. Sampling this
+ * atlas at 1:1 keeps stem weights stable as labels move by a layout unit. */
+static unsigned resample_glyph(const uint8_t *mask, int sw, int sh, int w, int h, int col, int row)
+{
+    int left = col * sw, right = left + sw, top = row * sh, bottom = top + sh;
+    unsigned coverage = 0;
+    for (int y = top / h; y * h < bottom; ++y) {
+        int y0 = y * h > top ? y * h : top;
+        int y1 = (y + 1) * h < bottom ? (y + 1) * h : bottom;
+        for (int x = left / w; x * w < right; ++x) {
+            int x0 = x * w > left ? x * w : left;
+            int x1 = (x + 1) * w < right ? (x + 1) * w : right;
+            coverage += mask_alpha(mask, (unsigned)(y * sw + x)) * (x1 - x0) * (y1 - y0);
+        }
+    }
+    return (coverage + (unsigned)(sw * sh / 2)) / (unsigned)(sw * sh);
+}
+
+static void build_atlas(FontAtlas *atlas, unsigned face, bool native)
+{
+    int height = native && top_columns > TOP_W ? 512 : ATLAS_H;
+    Tex3 *t = new_texture(ATLAS_W, height, GPU_RGBA4);
+    if (!t) return;
     clear_mask_atlas(t);
     int x = 1, y = 1, shelf = 0;
     for (unsigned scale = 0; scale < FONT_SIZES; ++scale) {
         UiFont font = ui_fonts[face][scale];
         for (unsigned g = 0; g < FONT_GLYPHS; ++g) {
             const UiGlyph *glyph = &font.glyphs[g];
+            if (!glyph->width || !glyph->height) continue;
             const uint8_t *mask = font.coverage + glyph->offset;
-            if (x + glyph->width >= ATLAS_W) { x = 1; y += shelf; shelf = 0; }
-            if (y + glyph->height >= ATLAS_H) return false;
-            glyph_u[face][scale][g] = (uint16_t)x;
-            glyph_v[face][scale][g] = (uint16_t)y;
-            for (int row = 0; row < glyph->height; ++row)
-                for (int col = 0; col < glyph->width; ++col) {
-                    unsigned i = (unsigned)(row * glyph->width + col);
-                    unsigned alpha = i % 2 ? mask[i / 2] & 15 : mask[i / 2] >> 4;
+            int w = native ? (glyph->width * top_columns + WIDTH / 2) / WIDTH : glyph->width;
+            int h = native ? (glyph->height * TOP_H + HEIGHT / 2) / HEIGHT : glyph->height;
+            if (x + w >= t->width) { x = 1; y += shelf; shelf = 0; }
+            if (y + h >= t->height) return;
+            atlas->glyph[scale][g] = (GlyphSprite){x, y, w, h};
+            for (int row = 0; row < h; ++row)
+                for (int col = 0; col < w; ++col) {
+                    unsigned alpha = native ? resample_glyph(mask, glyph->width, glyph->height, w, h, col, row) :
+                                     mask_alpha(mask, (unsigned)(row * w + col));
                     put16(t, x + col, y + row, (uint16_t)(0xfff0 | alpha));
                 }
-            x += glyph->width + 2;
-            if (glyph->height + 2 > shelf) shelf = glyph->height + 2;
+            x += w + 2;
+            if (h + 2 > shelf) shelf = h + 2;
         }
     }
     finish_texture(t);
-    return true;
+    atlas->texture = t;
 }
 
 static unsigned icon_alpha(const UiIconMask *m, unsigned i)
@@ -355,10 +390,18 @@ static bool build_icon_atlas(Tex3 *t)
 
 void draw_init(void)
 {
-    C3D_Init(C3D_DEFAULT_CMDBUF_SIZE * 4);
-    top_target = C3D_RenderTargetCreate(TOP_H, TOP_W, GPU_RB_RGBA8, -1);
-    C3D_RenderTargetSetOutput(top_target, GFX_TOP, GFX_LEFT, TRANSFER_FLAGS);
+    if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE * 4)) platform_exit();
+    bool wide = gfxIsWide();
+    top_columns = wide ? GSP_SCREEN_HEIGHT_TOP_2X : TOP_W;
+    top_target = C3D_RenderTargetCreate(TOP_H, top_columns, GPU_RB_RGBA8, -1);
+    if (!top_target && wide) {
+        gfxSetWide(false);
+        top_columns = TOP_W;
+        top_target = C3D_RenderTargetCreate(TOP_H, top_columns, GPU_RB_RGBA8, -1);
+    }
     bottom_target = C3D_RenderTargetCreate(BOTTOM_H, BOTTOM_W, GPU_RB_RGBA8, -1);
+    if (!top_target || !bottom_target) platform_exit();
+    C3D_RenderTargetSetOutput(top_target, GFX_TOP, GFX_LEFT, TRANSFER_FLAGS);
     C3D_RenderTargetSetOutput(bottom_target, GFX_BOTTOM, GFX_LEFT, TRANSFER_FLAGS);
 
     shader_dvlb = DVLB_ParseFile((u32 *)roadtrip_shaders_shbin, roadtrip_shaders_shbin_size);
@@ -382,6 +425,7 @@ void draw_init(void)
 
     pools[0] = linearAlloc(POOL_VERTICES * sizeof(GpuVertex));
     pools[1] = linearAlloc(POOL_VERTICES * sizeof(GpuVertex));
+    if (!pools[0] || !pools[1]) platform_exit();
 
     white = new_texture(WHITE_SIZE, WHITE_SIZE, GPU_RGBA4);
     if (white) {
@@ -407,13 +451,13 @@ void draw_init(void)
             }
         finish_texture(glow_mask);
     }
-    for (unsigned face = 0; face < FONT_FACES; ++face) {
-        Tex3 *t = new_texture(ATLAS_W, ATLAS_H, GPU_RGBA4);
-        if (t && build_atlas(t, face)) atlas[face] = t;
-    }
+    for (unsigned face = 0; face < FONT_FACES; ++face)
+        build_atlas(&bottom_font[face], face, false);
     icon_atlas = new_texture(ICON_ATLAS_W, ICON_ATLAS_H, GPU_RGBA4);
     if (icon_atlas && !build_icon_atlas(icon_atlas)) icon_atlas = NULL;
     build_locale_atlas();
+    for (unsigned face = 0; face < FONT_FACES; ++face)
+        build_atlas(&top_font[face], face, true);
 }
 
 /* ---- Textures for games ---- */
@@ -774,13 +818,20 @@ void locale_draw_layout(int x, int y, int scale, Color color, float squeeze,
     const uint8_t *coverage;
     const LocalMask *masks = locale_masks(&masks_count, &coverage);
     float sy = locale_scale(scale), sx = sy * squeeze;
+    float origin_x = x, origin_y = y;
+    if (!on_bottom) {
+        const float dx = (float)WIDTH / top_columns, dy = (float)HEIGHT / TOP_H;
+        origin_x = roundf((origin_x + offset_x) / dx) * dx - offset_x;
+        origin_y = roundf((origin_y + offset_y) / dy) * dy - offset_y;
+    }
     uint32_t tint = gpu_color(color);
     for (unsigned i = 0; i < count; ++i) {
+        if (glyphs[i].glyph >= masks_count) continue;
         const LocalMask *m = &masks[glyphs[i].glyph];
         Tex3 *texture = locale_atlas[m->page];
         if (!texture) continue;
         use(texture, MODE_BLEND, true);
-        float left = x + glyphs[i].x * sx / 16, top = y + glyphs[i].y * sy / 16;
+        float left = origin_x + glyphs[i].x * sx / 16, top = origin_y + glyphs[i].y * sy / 16;
         sprite(left - sx, top - sy, left + (m->width + 1) * sx, top + (m->height + 1) * sy,
                m->u - 1, m->v - 1, m->u + m->width + 1, m->v + m->height + 1, tint);
     }
@@ -788,15 +839,12 @@ void locale_draw_layout(int x, int y, int scale, Color color, float squeeze,
 
 int plain_label_width(int scale, const char *text)
 {
-    const UiFont font = ui_fonts[0][font_size_index(scale)];
-    int width = 0;
-    for (; *text; ++text) width += font.glyphs[glyph_index((unsigned char)*text)].advance;
-    return width;
+    return label_face_width(UI_FONT_NORMAL, scale, text);
 }
 
 int label_width(int scale, const char *text)
 {
-    int width = plain_label_width(scale, text);
+    int width = label_face_width(ui_font_preference, scale, text);
     int localized = locale_layout(text, NULL, NULL);
     if (localized < 0) return width;
     return (int)(localized * locale_scale(scale) * locale_squeeze(scale, width, localized) / 16 + .5f);
@@ -812,7 +860,7 @@ void label(int x, int y, int scale, Color color, const char *text)
         return;
     }
     locale_draw_layout(x, y, scale, color,
-                       locale_squeeze(scale, plain_label_width(scale, text), width), glyphs, count);
+                       locale_squeeze(scale, label_face_width(ui_font_preference, scale, text), width), glyphs, count);
 }
 
 void label_face(UiFontFace face, int x, int y, int scale, Color color, const char *text)
@@ -820,15 +868,27 @@ void label_face(UiFontFace face, int x, int y, int scale, Color color, const cha
     unsigned face_index = face == UI_FONT_DYSLEXIC;
     unsigned size_index = font_size_index(scale);
     ensure_frame();
-    if (!atlas[face_index]) return;
+    bool native = !on_bottom && top_font[face_index].texture;
+    const FontAtlas *atlas = native ? &top_font[face_index] : &bottom_font[face_index];
+    if (!atlas->texture) return;
     UiFont font = ui_fonts[face_index][size_index];
     uint32_t tint = gpu_color(color);
-    use(atlas[face_index], MODE_BLEND, !on_bottom);
+    use(atlas->texture, MODE_BLEND, !native && !on_bottom);
+    const float dx = (float)WIDTH / top_columns, dy = (float)HEIGHT / TOP_H;
     for (; *text; ++text) {
         unsigned g = glyph_index((unsigned char)*text);
         const UiGlyph *glyph = &font.glyphs[g];
-        if (glyph->width && glyph->height)
-            draw_mask(x, y + glyph->top, glyph->width, glyph->height, glyph_u[face_index][size_index][g], glyph_v[face_index][size_index][g], tint);
+        GlyphSprite m = atlas->glyph[size_index][g];
+        if (m.w && m.h) {
+            if (native) {
+                float left = roundf((x + offset_x) / dx) * dx - offset_x;
+                float top = roundf((y + glyph->top + offset_y) / dy) * dy - offset_y;
+                sprite(left, top, left + m.w * dx, top + m.h * dy,
+                       m.u, m.v, m.u + m.w, m.v + m.h, tint);
+            } else {
+                draw_mask(x, y + glyph->top, m.w, m.h, m.u, m.v, tint);
+            }
+        }
         x += glyph->advance;
     }
 }

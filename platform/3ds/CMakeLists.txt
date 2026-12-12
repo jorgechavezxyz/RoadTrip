@@ -19,7 +19,7 @@ set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 set(SRC ${ROOT}/src)
 
 add_executable(roadtrip
-    ${SRC}/main.c ${SRC}/launcher.c ${SRC}/achievements.c ${SRC}/celebrate.c ${SRC}/blocks.c
+    ${SRC}/main.c ${SRC}/launcher.c ${SRC}/puzzles.c ${SRC}/puzzle_rules.c ${SRC}/mahjong_view.c ${SRC}/mahjong_modes.c ${SRC}/flow_modes.c ${SRC}/flow_view.c ${SRC}/warehouse_modes.c ${SRC}/warehouse_view.c ${SRC}/achievements.c ${SRC}/celebrate.c ${SRC}/blocks.c
     ${SRC}/runner.c ${SRC}/voidrun_world.c ${SRC}/voidrun_levels.c ${SRC}/slant.c ${SRC}/savestate.c
     ${SRC}/save_panel.c ${SRC}/sol_run.c ${SRC}/ui.c ${SRC}/locale.c ${SRC}/audio.c ${SRC}/audio_data.S ${SRC}/rivals.c
     ${SRC}/coil.c ${SRC}/mote.c ${SRC}/mote_skins.c ${SRC}/tank.c ${SRC}/board.c ${SRC}/board_rules.c ${SRC}/chess_match.c
@@ -30,6 +30,10 @@ target_compile_features(roadtrip PRIVATE c_std_99)
 # include/ holds 3DS versions of the few PSP SDK headers the games include.
 target_include_directories(roadtrip PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include ${SRC})
 target_compile_options(roadtrip PRIVATE -Wall -Wextra)
+option(WIDE_TOP "Use the 800-column top screen on supported hardware" ON)
+if(WIDE_TOP)
+    target_compile_definitions(roadtrip PRIVATE WIDE_TOP)
+endif()
 
 set_source_files_properties(${SRC}/audio_data.S PROPERTIES COMPILE_OPTIONS "-Wa,-I,${SRC}")
 file(GLOB audio_clips CONFIGURE_DEPENDS "${SRC}/audio_data/*.ulaw")
@@ -56,9 +60,13 @@ else()
     set(APP_NAME "Roadtrip")
     set(APP_FILE Roadtrip.3dsx)
 endif()
+if(NOT WIDE_TOP)
+    string(APPEND APP_NAME " 400px")
+    string(REPLACE ".3dsx" "-400.3dsx" APP_FILE "${APP_FILE}")
+endif()
 ctr_generate_smdh(roadtrip.smdh
     NAME "${APP_NAME}"
-    DESCRIPTION "18 games for the road"
+    DESCRIPTION "21 games for the road"
     AUTHOR "Roadtrip"
     ICON ${ROOT}/assets/icon_3ds.png)
 ctr_create_3dsx(roadtrip SMDH roadtrip.smdh OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${APP_FILE})
@@ -70,7 +78,7 @@ ctr_create_3dsx(roadtrip SMDH roadtrip.smdh OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/$
 set(CIA_VERSION "0.10.0" CACHE STRING "Version written into the .cia (major.minor.micro)")
 find_program(MAKEROM makerom HINTS $ENV{HOME}/.local/ctr-tools)
 find_program(BANNERTOOL bannertool HINTS $ENV{HOME}/.local/ctr-tools)
-if(MAKEROM AND BANNERTOOL AND NOT BENCH)
+if(MAKEROM AND BANNERTOOL AND NOT BENCH AND WIDE_TOP)
     string(REPLACE "." ";" cia_parts "${CIA_VERSION}")
     list(GET cia_parts 0 cia_major)
     list(GET cia_parts 1 cia_minor)
@@ -88,6 +96,6 @@ if(MAKEROM AND BANNERTOOL AND NOT BENCH)
         VERBATIM)
     add_custom_target(cia ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/Roadtrip.cia)
     message(STATUS "Roadtrip.cia will be built (makerom and bannertool found)")
-else()
+elseif(NOT BENCH AND WIDE_TOP)
     message(STATUS "Roadtrip.cia skipped: makerom or bannertool not found")
 endif()

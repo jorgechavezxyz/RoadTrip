@@ -12,11 +12,16 @@
 #include "blocks.h"
 #include "runner.h"
 #include "slant.h"
+#include "puzzles.h"
 #ifdef __3DS__
 #include "platform_3ds.h"
 #endif
 #include "board_cover_art.h"
 #include "card_cover_art.h"
+#include "puzzle_cover_art.h"
+
+_Static_assert(PUZZLE_COVER_W == (int)COVER_W && PUZZLE_COVER_H == (int)COVER_H,
+               "Puzzle covers must match the launcher cover dimensions");
 
 static const Color header = RGB(24, 35, 47);
 static const Color line = RGB(72, 98, 123);
@@ -89,32 +94,6 @@ static void draw_backdrop(void)
     }
 }
 
-/* Draw text wrapped to `width`, at most `lines` lines; returns the lines used. */
-static int draw_wrapped(int x, int y, int width, int lines, Color color, const char *text)
-{
-    int localized = locale_wrapped(x, y, width, lines, color, text);
-    if (localized >= 0) return localized;
-    char text_line[96];
-    int used = 0;
-    while (*text && used < lines) {
-        int length = 0, fit = 0;
-        while (text[length] && length < (int)sizeof(text_line) - 1) {
-            text_line[length] = text[length];
-            text_line[length + 1] = 0;
-            if (label_width(1, text_line) > width) break;
-            ++length;
-            if (!text[length] || text[length] == ' ') fit = length;
-        }
-        if (!fit) fit = length ? length : 1;
-        snprintf(text_line, sizeof(text_line), "%.*s", fit, text);
-        label(x, y + used * 12, 1, color, text_line);
-        text += fit;
-        while (*text == ' ') ++text;
-        ++used;
-    }
-    return used;
-}
-
 /* A cover with a focus ring; covers out of focus are dimmed. */
 static void draw_cover(int x, int y, const Color *art, bool active)
 {
@@ -133,8 +112,8 @@ static void draw_cover(int x, int y, const Color *art, bool active)
 
 static void draw_tabs(unsigned tab)
 {
-    static const char *const names[] = {"Web Games", "Board Games", "Card Games"};
-    ui_tabs(37, 116, names, 3, tab);
+    static const char *const names[] = {"Web Games", "Board Games", "Card Games", "Puzzles"};
+    ui_tabs(37, 103, names, LAUNCHER_TAB_COUNT, tab);
 }
 
 /* One line naming the game in focus, with what it is and who plays. */
@@ -145,8 +124,9 @@ static void draw_focus_line(int y, const char *name, const char *blurb, const ch
     x += label_width(1, name) + 8;
     rect(x, y + 4, 2, 2, line);
     x += 8;
-    label(x, y, 1, UI_MUTED, blurb);
-    if (players) label(460 - label_width(1, players), y, 1, sky, players);
+    int right = 460 - (players ? label_width(1, players) : 0);
+    ui_label_fit(x, y, right - x - (players ? 12 : 0), UI_MUTED, blurb);
+    if (players) label(right, y, 1, sky, players);
 }
 
 /* ---- Home tabs ---- */
@@ -185,12 +165,15 @@ static void draw_setting(int x, int y, int w, const char *name, const char *valu
 {
     int pad = (setting_height - 8) / 2;
     ui_card(x, y, w, setting_height, selected);
-    label(x + (selected ? 16 : 12), y + pad, 1, selected ? UI_TEXT : UI_MUTED, name);
-    int center = x + w - 66, width = label_width(1, value);
-    label(center - width / 2, y + pad, 1, selected ? sky : UI_TEXT, value);
+    int text_x = x + (selected ? 16 : 12), icon_w = button_width(BUTTON_DPAD_LEFT);
+    int right = x + w - 8 - icon_w;
+    int left = x + w / 2 - 4;
+    ui_label_fit(text_x, y + pad, left - text_x - 6, selected ? UI_TEXT : UI_MUTED, name);
+    int value_x = left + icon_w + 4, value_w = right - value_x - 4;
+    ui_center_fit(value_x + value_w / 2, y + pad, value_w, selected ? sky : UI_TEXT, value);
     if (selected) {
-        button_icon(center - 60, y + pad - 3, BUTTON_DPAD_LEFT, sky);
-        button_icon(center + 46, y + pad - 3, BUTTON_DPAD_RIGHT, sky);
+        button_icon(left, y + pad - 3, BUTTON_DPAD_LEFT, sky);
+        button_icon(right, y + pad - 3, BUTTON_DPAD_RIGHT, sky);
     }
 }
 
@@ -206,7 +189,7 @@ static void setup_bottom_panel(int top, int bottom)
     rect(x - 2, top + 6, COVER_W + 4, COVER_H + 4, RGB(120, 190, 240));
     blit_cpu_image(x, top + 8, COVER_W, COVER_H, setup_shown.art);
     ui_center(BOTTOM_W / 2, top + 86, 2, UI_TEXT, setup_shown.name);
-    draw_wrapped(24, top + 108, BOTTOM_W - 48, 3, UI_MUTED, setup_shown.blurb);
+    ui_wrap(24, top + 108, BOTTOM_W - 48, 3, UI_MUTED, setup_shown.blurb);
 }
 #endif
 
@@ -222,7 +205,7 @@ static void draw_setup_frame(const Color *art, const char *name, const char *blu
     rect(28, 80, COVER_W + 4, COVER_H + 4, sky);
     blit_cpu_image(30, 82, COVER_W, COVER_H, art);
     label(30, 162, 2, UI_TEXT, name);
-    draw_wrapped(30, 186, 142, 3, UI_MUTED, blurb);
+    ui_wrap(30, 186, 142, 3, UI_MUTED, blurb);
     rect(184, 80, 1, 136, line);
 }
 
@@ -330,17 +313,17 @@ static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, un
     if (!note && game == TITLE_BOARDS && two_players) note = "Pass the " CONSOLE_NAME " between turns";
     if (game == TITLE_CARDS && card == CARD_SOLITAIRE && launcher_ladder) {
         /* how the Ladder plays, in six lines */
-        draw_wrapped(200, top + (int)count * gap + 2, 248, 6, UI_MUTED,
+        ui_wrap(200, top + (int)count * gap + 2, 248, 6, UI_MUTED,
                      "Climb 8 tiers of 3 deals, each with a score target. Cards sent home give pips; "
                      "turning hidden cards, suit streaks and empty columns give heat. " TRIANGLE_NAME ", or "
                      "turning the stock over, cashes in pips x heat: 3 passes a deal. Beat the target, "
                      "then spend marks on trinkets. Miss it and the run ends.");
     } else if (game == TITLE_CARDS && card == CARD_SOLITAIRE && focus == CARD_SETUP_LADDER) {
-        draw_wrapped(200, top + (int)count * gap + 2, 248, 4, UI_MUTED, card_sol_mode_about((SolMode)launcher_sol_mode));
+        ui_wrap(200, top + (int)count * gap + 2, 248, 4, UI_MUTED, card_sol_mode_about((SolMode)launcher_sol_mode));
     } else if (note && game == TITLE_BOARDS && board == BOARD_TITLE_CHESS && count == SETUP_MAX_ROWS) {
-        draw_wrapped(30, 205, 142, 2, UI_MUTED, note);
+        ui_wrap(30, 205, 142, 2, UI_MUTED, note);
     } else if (note) {
-        draw_wrapped(200, top + (int)count * gap + 4, 248, 1, UI_MUTED, note);
+        ui_wrap(200, top + (int)count * gap + 4, 248, 1, UI_MUTED, note);
     }
     setting_height = 24;
     control_guide(246, (const ControlHint[]){
@@ -458,7 +441,7 @@ static void trophy_bottom_panel(int top, int bottom)
     achievement_icon(22, top + 20, open);
     label(46, top + 16, 2, open ? UI_TEXT : UI_MUTED, info->name);
     label(46, top + 38, 1, sky, info->game);
-    draw_wrapped(22, top + 58, BOTTOM_W - 44, 3, open ? UI_TEXT : UI_MUTED, info->detail);
+    ui_wrap(22, top + 58, BOTTOM_W - 44, 3, open ? UI_TEXT : UI_MUTED, info->detail);
     ui_center(BOTTOM_W / 2, top + 100, 1, open ? RGB(240, 192, 100) : RGB(120, 132, 140), open ? "Unlocked" : "Locked");
     char text[40];
     unsigned done = achievements_unlocked_count();
@@ -522,24 +505,28 @@ static int bottom_focus;
 
 static void launcher_bottom_panel(int top, int bottom)
 {
-    static const char *const names[] = {"Web", "Board", "Card"};
-    const int tab_w = 100, tab_h = 22, tab_x = (BOTTOM_W - 3 * tab_w - 8) / 2;
-    for (unsigned i = 0; i < 3; ++i) {
+    static const char *const names[] = {"Web", "Board", "Card", "Puzzles"};
+    const int tab_w = 75, tab_h = 22, tab_x = (BOTTOM_W - LAUNCHER_TAB_COUNT * tab_w - 12) / 2;
+    for (unsigned i = 0; i < LAUNCHER_TAB_COUNT; ++i) {
         int x = tab_x + (int)i * (tab_w + 4);
         bool active = i == bottom_tab;
         rect(x, top + 2, tab_w, tab_h, active ? UI_ACCENT : UI_BORDER);
         rect(x + 1, top + 3, tab_w - 2, tab_h - 2, active ? UI_FOCUS : UI_CARD);
-        ui_center(x + tab_w / 2, top + 9, 1, active ? UI_TEXT : UI_MUTED, names[i]);
+        ui_center_fit(x + tab_w / 2, top + 9, tab_w - 8, active ? UI_TEXT : UI_MUTED, names[i]);
         bottom_touch_zone(x, top + 2, tab_w, tab_h, LAUNCHER_TOUCH_TAB + (int)i);
     }
     int grid_top = top + tab_h + 8, room = bottom - grid_top;
     int cover_h = (room - 6) / 2, cover_w = cover_h * 2;
     if (cover_w > 96) { cover_w = 96; cover_h = 48; }
     int gap = (BOTTOM_W - 3 * cover_w) / 4;
-    for (int i = 0; i < 6; ++i) {
-        const Color *art = bottom_tab == 1 ? board_covers[i] : bottom_tab == 2 ? card_covers[i] :
+    bool puzzles = bottom_tab == LAUNCHER_PUZZLE_TAB;
+    int cover_top = puzzles ? grid_top + (room - cover_h) / 2 : grid_top;
+    int count = puzzles ? PUZZLE_COUNT : 6;
+    for (int i = 0; i < count; ++i) {
+        const Color *art = puzzles ? puzzle_covers[i] :
+                           bottom_tab == 1 ? board_covers[i] : bottom_tab == 2 ? card_covers[i] :
                            i == 3 ? blocks_cover() : i == 4 ? runner_cover() : i == 5 ? slant_cover() : covers[i];
-        int x = gap + (i % 3) * (cover_w + gap), y = grid_top + (i / 3) * (cover_h + 6);
+        int x = gap + (i % 3) * (cover_w + gap), y = cover_top + (i / 3) * (cover_h + 6);
         if (i == bottom_focus) {
             rect(x - 3, y - 3, cover_w + 6, cover_h + 6, RGB(120, 190, 240));
             rect(x - 2, y - 2, cover_w + 4, cover_h + 4, RGB(236, 248, 255));
@@ -557,13 +544,16 @@ void launcher_draw(TitleGame game, BoardTitle board, CardTitle card, unsigned se
                    unsigned card_level, bool low_score)
 {
     bool board_tab = game == TITLE_BOARDS, card_tab = game == TITLE_CARDS;
+    bool puzzle_tab = game >= TITLE_COLOR_PATHS;
+    int puzzle = puzzle_tab ? game - TITLE_COLOR_PATHS : 0;
+    unsigned tab = puzzle_tab ? LAUNCHER_PUZZLE_TAB : card_tab ? 2 : board_tab ? 1 : 0;
     draw_backdrop();
     rect(0, 0, WIDTH, 30, header);
     rect(0, 30, WIDTH, 1, line);
     label(16, 6, 2, UI_TEXT, "Roadtrip");
     draw_status();
     draw_header_buttons(option != TITLE_OPTIONS_CLOSED);
-    draw_tabs(card_tab ? 2 : board_tab ? 1 : 0);
+    draw_tabs(tab);
     if (trophy_cursor >= 0) {
         draw_trophies((unsigned)trophy_cursor);
         return;
@@ -583,28 +573,24 @@ void launcher_draw(TitleGame game, BoardTitle board, CardTitle card, unsigned se
     }
 #ifdef __3DS__
     if (quit == QUIT_CLOSED && !save_panel_is_open()) {
-        bottom_tab = card_tab ? 2 : board_tab ? 1 : 0;
-        bottom_focus = card_tab ? (int)card : board_tab ? (int)board :
+        bottom_tab = tab;
+        bottom_focus = puzzle_tab ? puzzle : card_tab ? (int)card : board_tab ? (int)board :
                        game == TITLE_BLOCKS ? 3 : game == TITLE_RUNNER ? 4 : game == TITLE_SLANT ? 5 : (int)game;
         bottom_screen_panel(launcher_bottom_panel);
     }
 #endif
-    if (board_tab || card_tab) {
-        if (card_tab) draw_card_collection(card);
-        else draw_board_collection(board);
-        control_guide(246, (const ControlHint[]){
-            {BUTTON_DPAD, "Browse"}, {BUTTON_CONFIRM, "Select"},
-            {BUTTON_TRIANGLE, "Settings"}, {BUTTON_SQUARE, "Trophies"}, {BUTTON_SELECT, "Saves"},
-            {BUTTON_BACK, "Quit"}
-        }, 6);
-    } else {
-        draw_arenas(game, difficulty);
-        control_guide(246, (const ControlHint[]){
-            {BUTTON_DPAD, "Browse"}, {BUTTON_CONFIRM, "Select"},
-            {BUTTON_TRIANGLE, "Settings"}, {BUTTON_SQUARE, "Trophies"}, {BUTTON_SELECT, "Saves"},
-            {BUTTON_BACK, "Quit"}
-        }, 6);
-    }
+    if (puzzle_tab) {
+        for (int i = 0; i < PUZZLE_COUNT; ++i)
+            draw_cover(20 + i * 150, 96, puzzle_covers[i], i == puzzle);
+        draw_focus_line(202, puzzle_games[puzzle].name, puzzle_games[puzzle].description, NULL);
+    } else if (card_tab) draw_card_collection(card);
+    else if (board_tab) draw_board_collection(board);
+    else draw_arenas(game, difficulty);
+    control_guide(246, (const ControlHint[]){
+        {BUTTON_DPAD, "Browse"}, {BUTTON_CONFIRM, "Select"},
+        {BUTTON_TRIANGLE, "Settings"}, {BUTTON_SQUARE, "Trophies"}, {BUTTON_SELECT, "Saves"},
+        {BUTTON_BACK, "Quit"}
+    }, 6);
     if (quit != QUIT_CLOSED) draw_quit_confirmation(quit == QUIT_FOCUS_BACK);
 }
 

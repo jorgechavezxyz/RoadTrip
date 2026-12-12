@@ -149,6 +149,12 @@
     "qz00zq (se vende por qz01zq)",
     "qz00zq (يبيع لـ qz01zq)"
   ],
+  "%s #%u": [
+    "qz00zq qz01zq 号",
+    "qz00zq नं. qz01zq",
+    "qz00zq n.º qz01zq",
+    "qz00zq رقم qz01zq"
+  ],
   "%s %s, %u moves   Won %u of %u": [
     "qz00zq qz01zq、qz02zq 移动 赢了 qz04zq 的 qz03zq",
     "qz00zq qz01zq, qz02zq चालें qz04zq का जीता qz03zq",
@@ -226,6 +232,18 @@
     "हाथ में qz00zq कार्ड",
     "qz00zq tarjetas en mano",
     "بطاقات qz00zq في متناول اليد"
+  ],
+  "%u coins": [
+    "qz00zq 枚金币",
+    "qz00zq सिक्के",
+    "qz00zq monedas",
+    "qz00zq عملة"
+  ],
+  "%u crates": [
+    "qz00zq 个箱子",
+    "qz00zq बक्से",
+    "qz00zq cajas",
+    "qz00zq صناديق"
   ],
   "%u left": [
     "qz00zq 左",
@@ -358,6 +376,12 @@
     "qz00zq/52 होम qz01zq qz02zq चलता है",
     "qz00zq/52 inicio qz01zq mueve qz02zq",
     "qz00zq/52 المنزل qz01zq يتحرك qz02zq"
+  ],
+  "+%u coins": [
+    "+qz00zq 枚金币",
+    "+qz00zq सिक्के",
+    "+qz00zq monedas",
+    "+qz00zq عملة"
   ],
   "+%u heat": [
     "+qz00zq 热度",
@@ -1103,6 +1127,12 @@
     "2, 4, 6, 8, 10, Q local: +8 pips",
     "2، 4، 6، 8، 10، س هوم: +8 نقاط"
   ],
+  "21 games for the road": [
+    "旅途中的 21 款游戏",
+    "सफ़र के लिए 21 खेल",
+    "21 juegos para el camino",
+    "٢١ لعبة للطريق"
+  ],
   "3 slots, shared by every game": [
     "3 个插槽，每个游戏共享",
     "प्रत्येक गेम द्वारा साझा किए गए 3 स्लॉट",
@@ -1139,11 +1169,35 @@
     "Un caparazón rápido y pesado. Buen alcance para un tipo destructor.",
     "قذيفة ثقيلة سريعة. وصول جيد لنوع المدمرة."
   ],
+  "A free tile has no tile above and an open left or right side.": [
+    "可用的牌上方没有盖牌，且左侧或右侧为空。",
+    "खुली टाइल के ऊपर कोई टाइल नहीं होती और उसका बायाँ या दायाँ किनारा खाली होता है।",
+    "Una ficha libre tiene un lado abierto y ninguna ficha encima.",
+    "القطعة الحرة لا تعلوها قطعة ويكون أحد جانبيها مفتوحًا."
+  ],
+  "A hint shows one possible route.": [
+    "提示会显示一条可行路径。",
+    "संकेत एक संभावित रास्ता दिखाता है।",
+    "Una pista muestra una ruta posible.",
+    "يُظهر التلميح مسارًا ممكنًا."
+  ],
   "A narrow, heavy sniper shot. Patient, high damage play.": [
     "狭窄而沉重的狙击枪射击。耐心，高伤害打法。",
     "एक संकीर्ण, भारी स्नाइपर शॉट. धैर्यवान, उच्च क्षति वाला खेल।",
     "Un disparo de francotirador estrecho y pesado. Paciente, juego de alto daño.",
     "طلقة قناص ضيقة وثقيلة. لعب صبور وذو ضرر كبير."
+  ],
+  "A new board follows each clear.": [
+    "每清空一盘就生成新棋盘。",
+    "हर जीत के बाद नई बिसात आती है।",
+    "Cada tablero completado da paso a otro.",
+    "تظهر لوحة جديدة بعد كل حل."
+  ],
+  "A new warehouse based on today's date.": [
+    "根据今天的日期生成新仓库。",
+    "आज की तारीख़ से बना नया गोदाम।",
+    "Un almacén nuevo basado en la fecha de hoy.",
+    "مستودع جديد حسب تاريخ اليوم."
   ],
   "A rammer with a turret that shoots while you charge.": [
     "带有炮塔的撞锤，可以在冲锋时进行射击。",
@@ -1277,6 +1331,12 @@
     "Ajustar",
     "ضبط"
   ],
+  "Adventure": [
+    "冒险",
+    "साहसिक यात्रा",
+    "Aventura",
+    "المغامرة"
+  ],
   "Advisor": [
     "顾问",
     "सलाहकार",
@@ -1378,6 +1438,12 @@
     "आवेदन करें",
     "Aplicar",
     "تطبيق"
+  ],
+  "Apprentice": [
+    "学徒",
+    "शागिर्द",
+    "Aprendiz",
+    "متدرّب"
   ],
   "Apr": [
     "四月",
@@ -1661,6 +1727,12 @@
     "Vence al crupier sin pasar de 21",
     "تغلب على الموزع دون تجاوز 21"
   ],
+  "Beetle": [
+    "甲虫",
+    "भृंग",
+    "Escarabajo",
+    "خنفساء"
+  ],
   "Best": [
     "最高分",
     "सर्वश्रेष्ठ",
@@ -1685,11 +1757,23 @@
     "Mejor qz00zq m",
     "أفضل qz00zq م"
   ],
+  "Best chain: %u": [
+    "最佳连胜：qz00zq",
+    "सबसे लंबी जीत: qz00zq",
+    "Mejor racha: qz00zq",
+    "أفضل سلسلة: qz00zq"
+  ],
   "Best in %s %s: %u": [
     "最佳 qz00zq qz01zq: qz02zq",
     "Qz00zq qz01zq में सर्वश्रेष्ठ: qz02zq",
     "Lo mejor en qz00zq qz01zq: qz02zq",
     "الأفضل في qz00zq qz01zq: qz02zq"
+  ],
+  "Best: %u:%02u": [
+    "最佳：qz00zq:qz01zq",
+    "सर्वश्रेष्ठ: qz00zq:qz01zq",
+    "Mejor: qz00zq:qz01zq",
+    "الأفضل: qz00zq:qz01zq"
   ],
   "Betsy Ross": [
     "贝特西·罗斯",
@@ -1822,6 +1906,12 @@
     "बोर्ड",
     "tablero",
     "مجلس"
+  ],
+  "Board %u": [
+    "棋盘 qz00zq",
+    "बिसात qz00zq",
+    "Tablero qz00zq",
+    "اللوحة qz00zq"
   ],
   "Board Games": [
     "棋类游戏",
@@ -2105,6 +2195,12 @@
     "busto",
     "تمثال نصفي"
   ],
+  "Butterfly": [
+    "蝴蝶",
+    "तितली",
+    "Mariposa",
+    "فراشة"
+  ],
   "Buy": [
     "购买",
     "खरीदें",
@@ -2212,6 +2308,12 @@
     "कैमी",
     "cammy",
     "كامي"
+  ],
+  "Campaign": [
+    "战役",
+    "अभियान",
+    "Campaña",
+    "الحملة"
   ],
   "Can't be read": [
     "无法读取",
@@ -2411,6 +2513,12 @@
     "Ajedrez",
     "الشطرنج"
   ],
+  "Chevron": [
+    "箭纹",
+    "वी आकार",
+    "Galón",
+    "شارة زاوية"
+  ],
   "Chewbacca": [
     "楚巴卡",
     "Chewbacca",
@@ -2453,17 +2561,35 @@
     "Elija un color diferente para Shift",
     "اختر لونًا مختلفًا لـ Shift"
   ],
+  "Choose a grid size and play at your own pace.": [
+    "选择棋盘大小，按自己的节奏游玩。",
+    "बिसात का आकार चुनें और अपनी रफ़्तार से खेलें।",
+    "Elige un tamaño y juega a tu ritmo.",
+    "اختر حجم الشبكة والعب على مهل."
+  ],
   "Choose a language and reading font": [
     "选择语言和阅读字体",
     "भाषा और पढ़ने का फ़ॉन्ट चुनें",
     "Elige un idioma y una fuente de lectura",
     "اختر اللغة وخط القراءة"
   ],
+  "Choose a layout": [
+    "选择布局",
+    "बनावट चुनें",
+    "Elige un diseño",
+    "اختر تخطيطًا"
+  ],
   "Choose a legal destination or cancel": [
     "选择合法目的地或取消",
     "कोई कानूनी गंतव्य चुनें या रद्द करें",
     "Elige un destino legal o cancela",
     "اختر وجهة قانونية أو قم بالإلغاء"
+  ],
+  "Choose a level": [
+    "选择关卡",
+    "स्तर चुनें",
+    "Elige un nivel",
+    "اختر مستوى"
   ],
   "Choose a reading font": [
     "选择阅读字体",
@@ -2476,6 +2602,12 @@
     "स्थान चुनें",
     "Elige lugar",
     "اختر بقعة"
+  ],
+  "Choose your crate count and play at your own pace.": [
+    "选择箱子数量，按自己的节奏游玩。",
+    "बक्सों की संख्या चुनें और अपनी रफ़्तार से खेलें।",
+    "Elige cuántas cajas mover y juega a tu ritmo.",
+    "اختر عدد الصناديق والعب على مهل."
   ],
   "Choose your language": [
     "选择语言",
@@ -2609,11 +2741,29 @@
     "Limpiar una línea",
     "مسح الخط"
   ],
+  "Clear all pairs on a traditional board.": [
+    "在传统布局中消除所有配对。",
+    "पारंपरिक बिसात की सभी जोड़ियाँ हटाएँ।",
+    "Elimina todas las parejas de un tablero clásico.",
+    "أزل كل الأزواج من لوحة تقليدية."
+  ],
+  "Clear boards in a row as the grids get larger.": [
+    "连续解开逐渐变大的棋盘。",
+    "बड़ी होती बिसातों को लगातार हल करें।",
+    "Resuelve tableros seguidos, cada vez más grandes.",
+    "حل لوحات متتالية تكبر تدريجيًا."
+  ],
   "Clear bombs out before their count hits 0": [
     "在炸弹计数为 0 之前将其清除",
     "उनकी गिनती 0 तक पहुंचने से पहले बम साफ़ करें",
     "Elimina las bombas antes de que la cuenta llegue a 0.",
     "قم بإزالة القنابل قبل أن يصل عددها إلى 0"
+  ],
+  "Clear stages to unlock harder boards.": [
+    "通过关卡，解锁更难的棋盘。",
+    "कठिन बिसात खोलने के लिए चरण पूरे करें।",
+    "Completa etapas para desbloquear tableros más difíciles.",
+    "أكمل المراحل لفتح لوحات أصعب."
   ],
   "Clear the First Light region": [
     "清除第一道光区域",
@@ -2626,6 +2776,24 @@
     "स्टारवे अभियान साफ़ करें",
     "Completa la expedición Starway",
     "امسح رحلة Starway"
+  ],
+  "Clear the board before the clock runs out.": [
+    "在时间用完前清空棋盘。",
+    "समय पूरा होने से पहले बिसात साफ़ करें।",
+    "Despeja el tablero antes de que se agote el tiempo.",
+    "أخلِ اللوحة قبل نفاد الوقت."
+  ],
+  "Clear the board by matching exposed tiles.": [
+    "配对可用的麻将牌，清空棋盘。",
+    "खुली टाइलें मिलाकर बिसात खाली करें।",
+    "Despeja el tablero emparejando fichas libres.",
+    "أخلِ اللوحة بمطابقة القطع المكشوفة."
+  ],
+  "Clear the board with a limited number of moves.": [
+    "在限定步数内填满棋盘。",
+    "सीमित चालों में बिसात हल करें।",
+    "Resuelve el tablero con un límite de movimientos.",
+    "حل اللوحة بعدد محدود من الحركات."
   ],
   "Cleared with %lu s to spare": [
     "用 qz00zq s 清除以备用",
@@ -2705,6 +2873,12 @@
     "Coco Bandicoot",
     "كوكو بانديكوت"
   ],
+  "Cold Storage": [
+    "冷库",
+    "शीत भंडार",
+    "Cámara fría",
+    "المخزن البارد"
+  ],
   "Collect 1000 Flux Shards in all": [
     "总共收集 1000 个通量碎片",
     "कुल मिलाकर 1000 फ़्लक्स शार्ड एकत्रित करें",
@@ -2740,6 +2914,12 @@
     "रंग",
     "Color",
     "اللون"
+  ],
+  "Color Paths": [
+    "彩色连线",
+    "रंगीन रास्ते",
+    "Rutas de colores",
+    "مسارات الألوان"
   ],
   "Colours of the 3D board": [
     "3D板的颜色",
@@ -2783,6 +2963,12 @@
     "Confirmar",
     "تأكيد"
   ],
+  "Connect pairs and fill every square.": [
+    "连接所有配对，填满每个方格。",
+    "जोड़ियाँ जोड़ें और हर खाना भरें।",
+    "Une las parejas y llena todas las casillas.",
+    "صِل الأزواج واملأ كل خانة."
+  ],
   "Constellation Chart": [
     "星座图",
     "नक्षत्र चार्ट",
@@ -2813,6 +2999,18 @@
     "Cortana",
     "كورتانا"
   ],
+  "Could not save collection": [
+    "无法保存收藏",
+    "संग्रह सहेजा नहीं गया",
+    "No se pudo guardar la colección",
+    "تعذّر حفظ المجموعة"
+  ],
+  "Could not save progress": [
+    "无法保存进度",
+    "प्रगति सहेजी नहीं गई",
+    "No se pudo guardar el progreso",
+    "تعذّر حفظ التقدّم"
+  ],
   "Could not write to the ": [
     "无法写入",
     "को नहीं लिख सका",
@@ -2825,11 +3023,23 @@
     "Conde von Conde",
     "الكونت فون كونت"
   ],
+  "Courtyard": [
+    "庭院",
+    "आँगन",
+    "Patio",
+    "الفناء"
+  ],
   "Cr": [
     "铬",
     "करोड़",
     "cr",
     "كر"
+  ],
+  "Crab": [
+    "螃蟹",
+    "केकड़ा",
+    "Cangrejo",
+    "سلطعون"
   ],
   "Crash Bandicoot": [
     "古惑狼",
@@ -2837,11 +3047,53 @@
     "bandicoot choque",
     "كراش بانديكوت"
   ],
+  "Crate Shift": [
+    "推箱子",
+    "बक्से सरकाओ",
+    "Empuja cajas",
+    "دفع الصناديق"
+  ],
+  "Crate count": [
+    "箱子数量",
+    "बक्सों की संख्या",
+    "Número de cajas",
+    "عدد الصناديق"
+  ],
+  "Crate stuck": [
+    "箱子卡住",
+    "बक्सा फँसा",
+    "Caja atascada",
+    "صندوق عالق"
+  ],
+  "Crate stuck. Undo the last push.": [
+    "箱子卡住了。请撤销上次推动。",
+    "बक्सा फँसा। पिछला धक्का पूर्ववत करें।",
+    "Caja atascada. Deshaz el último empuje.",
+    "علق صندوق. تراجع عن آخر دفعة."
+  ],
+  "Crates pushed onto these squares cannot reach a goal.": [
+    "推到这些格子的箱子无法到达目标。",
+    "इन खानों पर पहुँचे बक्से लक्ष्य तक नहीं जा सकते।",
+    "Una caja en estas casillas no puede llegar a una meta.",
+    "الصندوق في هذه الخانات لا يمكنه بلوغ هدف."
+  ],
+  "Crates: %u/%u": [
+    "箱子归位：qz00zq/qz01zq",
+    "सही जगह पर बक्से: qz00zq/qz01zq",
+    "Cajas colocadas: qz00zq/qz01zq",
+    "الصناديق في أهدافها: qz00zq/qz01zq"
+  ],
   "Creeper": [
     "苦力怕",
     "लता",
     "Enredadera",
     "الزاحف"
+  ],
+  "Cross": [
+    "十字形",
+    "क्रॉस",
+    "Cruz",
+    "صليب"
   ],
   "Crown": [
     "皇冠",
@@ -2914,6 +3166,24 @@
     "दैनिक डील qz00zq/qz01zq",
     "Oferta diaria qz00zq/qz01zq",
     "الصفقة اليومية qz00zq/qz01zq"
+  ],
+  "Daily Puzzle": [
+    "每日谜题",
+    "दैनिक पहेली",
+    "Puzle diario",
+    "لغز اليوم"
+  ],
+  "Daily best: %u:%02u": [
+    "每日最佳：qz00zq:qz01zq",
+    "दैनिक सर्वोत्तम: qz00zq:qz01zq",
+    "Mejor diario: qz00zq:qz01zq",
+    "أفضل يومي: qz00zq:qz01zq"
+  ],
+  "Daily clear": [
+    "完成每日谜题",
+    "दैनिक जीत",
+    "Victoria diaria",
+    "حل يومي"
   ],
   "Daisy": [
     "雏菊",
@@ -3005,6 +3275,12 @@
     "diciembre",
     "ديسمبر"
   ],
+  "Deep Sea": [
+    "深海",
+    "गहरा समुद्र",
+    "Mar profundo",
+    "أعماق البحر"
+  ],
   "Defused +%u": [
     "解除+qz00zq",
     "निष्क्रिय +qz00zq",
@@ -3022,6 +3298,12 @@
     "Qz00zq सहेजें हटाएँ?",
     "¿Eliminar el guardado qz00zq?",
     "هل تريد حذف حفظ qz00zq؟"
+  ],
+  "Deliver every crate before your shift ends.": [
+    "在下班前送达所有箱子。",
+    "पारी ख़त्म होने से पहले सभी बक्से पहुँचाएँ।",
+    "Entrega todas las cajas antes de que termine el turno.",
+    "سلّم كل الصناديق قبل انتهاء الوردية."
   ],
   "Denmark": [
     "丹麦",
@@ -3058,6 +3340,12 @@
     "डेवलपर ओवरले",
     "Superposición de desarrollador",
     "تراكب المطور"
+  ],
+  "Diamond": [
+    "菱形",
+    "हीरा",
+    "Rombo",
+    "معيّن"
   ],
   "Diamonds": [
     "钻石",
@@ -3215,6 +3503,12 @@
     "soltar qz00zq",
     "إسقاط qz00zq"
   ],
+  "Dusk": [
+    "暮色",
+    "साँझ",
+    "Ocaso",
+    "الغسق"
+  ],
   "EIGHT DIRECTIONS": [
     "八个方向",
     "आठ दिशाएँ",
@@ -3232,6 +3526,12 @@
     "पूर्व संध्या",
     "Eva",
     "عشية"
+  ],
+  "Earn stars across 30 stages.": [
+    "在 30 个关卡中赢得星星。",
+    "30 चरणों में सितारे कमाएँ।",
+    "Consigue estrellas en 30 etapas.",
+    "اجمع النجوم عبر ٣٠ مرحلة."
   ],
   "Earth": [
     "地球",
@@ -3353,11 +3653,35 @@
     "Enderman",
     "اندرمان"
   ],
+  "Endless": [
+    "无尽",
+    "अंतहीन",
+    "Infinito",
+    "بلا نهاية"
+  ],
   "English": [
     "英语",
     "अंग्रेज़ी",
     "Inglés",
     "الإنجليزية"
+  ],
+  "Equip": [
+    "装备",
+    "लगाएँ",
+    "Equipar",
+    "تجهيز"
+  ],
+  "Equip / Buy": [
+    "装备 / 购买",
+    "लगाएँ / खरीदें",
+    "Equipar / comprar",
+    "تجهيز / شراء"
+  ],
+  "Equipped": [
+    "已装备",
+    "लागू है",
+    "Equipado",
+    "مجهّز"
   ],
   "Estonia": [
     "爱沙尼亚",
@@ -3617,6 +3941,12 @@
     "Fiebre terminada",
     "انتهت الحمى"
   ],
+  "Fewest pushes: %u": [
+    "最少推动：qz00zq",
+    "सबसे कम धक्के: qz00zq",
+    "Mínimo de empujes: qz00zq",
+    "أقل دفعات: qz00zq"
+  ],
   "Fighter": [
     "战斗机",
     "लड़ाकू",
@@ -3628,6 +3958,12 @@
     "पंक्तियों और स्तंभों को साफ़ करने के लिए उन्हें भरें।",
     "Llene filas y columnas para borrarlas.",
     "املأ الصفوف والأعمدة لمسحها."
+  ],
+  "Fill the grid before time runs out.": [
+    "在时间用完前填满棋盘。",
+    "समय ख़त्म होने से पहले बिसात भरें।",
+    "Llena la cuadrícula antes de que se agote el tiempo.",
+    "املأ الشبكة قبل نفاد الوقت."
   ],
   "Final claim. Accept or challenge.": [
     "最终索赔。接受或挑战。",
@@ -3694,6 +4030,12 @@
     "पहला विस्फोट",
     "Primera explosión",
     "الانفجار الأول"
+  ],
+  "First clear": [
+    "首次通关",
+    "पहली जीत",
+    "Primera victoria",
+    "أول حل"
   ],
   "First steps": [
     "第一步",
@@ -3791,6 +4133,18 @@
     "fuente",
     "الخط"
   ],
+  "Fortress": [
+    "堡垒",
+    "किला",
+    "Fortaleza",
+    "قلعة"
+  ],
+  "Foundry": [
+    "铸造厂",
+    "ढलाईघर",
+    "Fundición",
+    "المسبك"
+  ],
   "Four cards drawn": [
     "抽出四张牌",
     "चार कार्ड निकाले गए",
@@ -3815,6 +4169,12 @@
     "Cuatro pequeños barriles en un chorro apretado. Alto daño de cerca.",
     "أربعة براميل صغيرة في مجرى ضيق. ضرر كبير عن قرب."
   ],
+  "Fox": [
+    "狐狸",
+    "लोमड़ी",
+    "Zorro",
+    "ثعلب"
+  ],
   "Fox McCloud": [
     "福克斯·麦克劳德",
     "फॉक्स मैकक्लाउड",
@@ -3833,11 +4193,23 @@
     "Francia",
     "فرنسا"
   ],
+  "Free Play": [
+    "自由游玩",
+    "मुक्त खेल",
+    "Juego libre",
+    "لعب حر"
+  ],
   "Frieza": [
     "弗利萨",
     "फ्रेज़ा",
     "Freezer",
     "فريزا"
+  ],
+  "Frog": [
+    "青蛙",
+    "मेंढक",
+    "Rana",
+    "ضفدع"
   ],
   "Frostbitten": [
     "冻伤",
@@ -3929,6 +4301,12 @@
     "Gambito",
     "مناورة"
   ],
+  "Game modes": [
+    "游戏模式",
+    "खेल के मोड",
+    "Modos de juego",
+    "أنماط اللعب"
+  ],
   "Game options are on each game's setup screen.": [
     "游戏选项位于每个游戏的设置屏幕上。",
     "गेम के विकल्प प्रत्येक गेम की सेटअप स्क्रीन पर हैं।",
@@ -4012,6 +4390,12 @@
     "भूतिया बच्चा",
     "Niño fantasmal",
     "طفل شبحي"
+  ],
+  "Glacier tiles": [
+    "冰川牌面",
+    "हिमानी टाइलें",
+    "Fichas glaciar",
+    "قطع جليدية"
   ],
   "Glider": [
     "滑翔机",
@@ -4103,6 +4487,12 @@
     "Grafito",
     "الجرافيت"
   ],
+  "Gravity": [
+    "重力",
+    "गुरुत्व",
+    "Gravedad",
+    "الجاذبية"
+  ],
   "Gravity bender": [
     "重力弯曲机",
     "गुरुत्वाकर्षण मोड़नेवाला",
@@ -4138,6 +4528,18 @@
     "हरा लालटेन",
     "Linterna Verde",
     "الفانوس الأخضر"
+  ],
+  "Grid size": [
+    "棋盘大小",
+    "बिसात का आकार",
+    "Tamaño de cuadrícula",
+    "حجم الشبكة"
+  ],
+  "Grid: %u%%": [
+    "已填：qz00zq٪",
+    "भरी बिसात: qz00zq٪",
+    "Cuadrícula: qz00zq %",
+    "الشبكة: qz00zq٪"
   ],
   "Grimm": [
     "格林",
@@ -4325,11 +4727,23 @@
     "herobrina",
     "هيروبرين"
   ],
+  "Hexagon": [
+    "六边形",
+    "षट्भुज",
+    "Hexágono",
+    "سداسي"
+  ],
   "Hiccup": [
     "打嗝",
     "हिचकी",
     "hipo",
     "زوبعة"
+  ],
+  "Hide dead squares": [
+    "隐藏死格",
+    "बंद खाने छिपाएँ",
+    "Ocultar casillas sin salida",
+    "أخفِ الخانات المسدودة"
   ],
   "High card": [
     "高卡",
@@ -4409,6 +4823,12 @@
     "Consejo: dale la vuelta al caldo",
     "تلميح: قم بتسليم المخزون"
   ],
+  "Hints: %u": [
+    "提示：qz00zq",
+    "संकेत: qz00zq",
+    "Pistas: qz00zq",
+    "التلميحات: qz00zq"
+  ],
   "Historical": [
     "历史",
     "ऐतिहासिक",
@@ -4462,6 +4882,12 @@
     "घोड़ा",
     "caballo",
     "حصان"
+  ],
+  "Hourglass": [
+    "沙漏",
+    "रेत घड़ी",
+    "Reloj de arena",
+    "ساعة رملية"
   ],
   "How a match is won": [
     "一场比赛如何获胜",
@@ -4631,6 +5057,12 @@
     "Italia",
     "إيطاليا"
   ],
+  "Ivory tiles": [
+    "象牙色牌面",
+    "हाथीदाँती टाइलें",
+    "Fichas marfil",
+    "قطع عاجية"
+  ],
   "J, Q, K home: +15 pips": [
     "J、Q、K 主队：+15 点",
     "जे, क्यू, के होम: +15 पिप्स",
@@ -4648,6 +5080,18 @@
     "जेड",
     "jade",
     "اليشم"
+  ],
+  "Jade Master": [
+    "翡翠大师",
+    "जेड उस्ताद",
+    "Maestro de jade",
+    "خبير اليشم"
+  ],
+  "Jade table": [
+    "翡翠牌桌",
+    "जेड मेज़",
+    "Mesa de jade",
+    "طاولة اليشم"
   ],
   "Jak": [
     "杰克",
@@ -4708,6 +5152,12 @@
     "जॉनी केज",
     "Johnny Jaula",
     "جوني كيج"
+  ],
+  "Join pairs and fill the grid.": [
+    "连接每一对，填满棋盘。",
+    "जोड़ियाँ जोड़कर पूरी बिसात भरें।",
+    "Une las parejas y llena la cuadrícula.",
+    "صِل كل زوج واملأ الشبكة."
   ],
   "Joker": [
     "小丑",
@@ -5111,6 +5561,42 @@
     "León Kennedy",
     "ليون كينيدي"
   ],
+  "Letter A": [
+    "字母 A",
+    "अक्षर A",
+    "Letra A",
+    "حرف A"
+  ],
+  "Letter H": [
+    "字母 H",
+    "अक्षर H",
+    "Letra H",
+    "حرف H"
+  ],
+  "Letter M": [
+    "字母 M",
+    "अक्षर M",
+    "Letra M",
+    "حرف M"
+  ],
+  "Letter O": [
+    "字母 O",
+    "अक्षर O",
+    "Letra O",
+    "حرف O"
+  ],
+  "Letter T": [
+    "字母 T",
+    "अक्षर T",
+    "Letra T",
+    "حرف T"
+  ],
+  "Letter X": [
+    "字母 X",
+    "अक्षर X",
+    "Letra X",
+    "حرف X"
+  ],
   "Level %u": [
     "等级 qz00zq",
     "स्तर qz00zq",
@@ -5141,8 +5627,14 @@
     "¡Nivel limpio!",
     "المستوى واضح!"
   ],
+  "Level restarted": [
+    "关卡已重开",
+    "स्तर फिर से शुरू हुआ",
+    "Nivel reiniciado",
+    "أُعيد بدء المستوى"
+  ],
   "Levels": [
-    "级别",
+    "关卡",
     "स्तर",
     "Niveles",
     "المستويات"
@@ -5363,6 +5855,18 @@
     "Imán",
     "مغناطيس"
   ],
+  "Mahjong Match": [
+    "麻将配对",
+    "माहजोंग मिलान",
+    "Parejas de mahjong",
+    "مطابقة الماهجونغ"
+  ],
+  "Make every push count. Undo will not restore the budget.": [
+    "珍惜每次推动。撤销不会返还次数。",
+    "हर धक्का गिनता है। पूर्ववत करने से सीमा वापस नहीं मिलती।",
+    "Cada empuje cuenta. Deshacer no recupera el cupo.",
+    "كل دفعة محسوبة. التراجع لا يعيد الدفعات المتاحة."
+  ],
   "Makes minions that fight for you. Let them lead the attack.": [
     "让仆从为你而战。让他们带头进攻。",
     "ऐसे सेवक बनाता है जो आपके लिए लड़ते हैं। उन्हें हमले का नेतृत्व करने दीजिए.",
@@ -5471,6 +5975,18 @@
     "Maestro Shifu",
     "استاذ شيفو"
   ],
+  "Mastered: %u / %u": [
+    "已精通：qz00zq / qz01zq",
+    "तीन सितारे: qz00zq / qz01zq",
+    "Dominados: qz00zq / qz01zq",
+    "لوحات متقنة: qz00zq / qz01zq"
+  ],
+  "Match": [
+    "配对",
+    "मिलाएँ",
+    "Emparejar",
+    "طابق"
+  ],
   "Match complete": [
     "比赛完成",
     "मैच पूरा हुआ",
@@ -5488,6 +6004,12 @@
     "अपना हाथ खाली करने के लिए रंग, संख्या या प्रतीक का मिलान करें",
     "Une el color, número o símbolo para vaciar tu mano",
     "قم بمطابقة اللون أو الرقم أو الرمز لتفريغ يدك"
+  ],
+  "Match two identical tiles.": [
+    "配对两张相同的牌。",
+    "दो एक जैसी टाइलें मिलाएँ।",
+    "Empareja dos fichas iguales.",
+    "طابق قطعتين متماثلتين."
   ],
   "Matching color found": [
     "找到匹配的颜色",
@@ -5512,6 +6034,18 @@
     "मेगा ट्रैपर",
     "Megatrampero",
     "ميجا ترابر"
+  ],
+  "Memorize the tiles before they turn over.": [
+    "在牌翻面前记住图案。",
+    "पलटने से पहले टाइलें याद कर लें।",
+    "Memoriza las fichas antes de que se den la vuelta.",
+    "احفظ القطع قبل أن تنقلب."
+  ],
+  "Memory": [
+    "记忆",
+    "याददाश्त",
+    "Memoria",
+    "الذاكرة"
   ],
   "Menu": [
     "菜单",
@@ -5573,11 +6107,23 @@
     "medianoche",
     "منتصف الليل"
   ],
+  "Midnight table": [
+    "午夜牌桌",
+    "आधी रात की मेज़",
+    "Mesa medianoche",
+    "طاولة منتصف الليل"
+  ],
   "Mike Wazowski": [
     "迈克·沃佐夫斯基",
     "माइक वाज़ोस्की",
     "Mike Wazowski",
     "مايك وازوفسكي"
+  ],
+  "Mini Mahjong": [
+    "迷你麻将",
+    "मिनी माहजोंग",
+    "Minimahjong",
+    "ماهونغ مصغّر"
   ],
   "Miss Piggy": [
     "猪小姐",
@@ -5639,6 +6185,12 @@
     "Revisar jugadas",
     "مراجعة النقلات"
   ],
+  "Move to draw its path.": [
+    "移动即可画出路径。",
+    "रास्ता बनाने के लिए आगे बढ़ें।",
+    "Muévete para dibujar el camino.",
+    "تحرّك لرسم المسار."
+  ],
   "Movement speed": [
     "移动速度",
     "आंदोलन की गति",
@@ -5650,6 +6202,18 @@
     "चालें",
     "Jugadas",
     "النقلات"
+  ],
+  "Moves left: %u": [
+    "剩余步数：qz00zq",
+    "बाकी चालें: qz00zq",
+    "Movimientos restantes: qz00zq",
+    "الحركات المتبقية: qz00zq"
+  ],
+  "Moves: %u": [
+    "步数：qz00zq",
+    "चालें: qz00zq",
+    "Movimientos: qz00zq",
+    "الحركات: qz00zq"
   ],
   "Moving 3+ cards to turn a card: +2 heat": [
     "移动 3 张以上的牌来转动一张牌：+2 热度",
@@ -5686,6 +6250,12 @@
     "संगीत",
     "Música",
     "الموسيقى"
+  ],
+  "Music unlocks at 5 and 15 clears.": [
+    "通关 5 次和 15 次可解锁音乐。",
+    "5 और 15 जीत पर संगीत खुलता है।",
+    "Desbloquea música con 5 y 15 victorias.",
+    "تُفتح الموسيقى بعد ٥ و١٥ حلًا."
   ],
   "Must capture": [
     "必须捕捉",
@@ -5747,6 +6317,12 @@
     "nigromante",
     "مستحضر الأرواح"
   ],
+  "Neon": [
+    "霓虹",
+    "नियॉन",
+    "Neón",
+    "نيون"
+  ],
   "Never stops bouncing": [
     "永远不会停止弹跳",
     "कभी उछलना बंद नहीं करता",
@@ -5771,11 +6347,23 @@
     "Nuevo partido",
     "مباراة جديدة"
   ],
+  "New puzzle": [
+    "新谜题",
+    "नई पहेली",
+    "Nuevo puzle",
+    "لغز جديد"
+  ],
   "New run": [
     "新运行",
     "नया रन",
     "Nueva carrera",
     "تشغيل جديد"
+  ],
+  "Next board": [
+    "下一盘",
+    "अगली बिसात",
+    "Siguiente tablero",
+    "اللوحة التالية"
   ],
   "Next deal": [
     "下一笔交易",
@@ -5825,11 +6413,23 @@
     "Búho nocturno",
     "بومة الليل"
   ],
+  "Night Shift": [
+    "夜班",
+    "रात की पारी",
+    "Turno nocturno",
+    "الوردية الليلية"
+  ],
   "Nightwing": [
     "夜翼",
     "नाइटविंग",
     "ala nocturna",
     "جناح الليل"
+  ],
+  "No clears yet": [
+    "尚未通关",
+    "अभी कोई जीत नहीं",
+    "Aún sin victorias",
+    "لا حلول بعد"
   ],
   "No guns. Put points in health and body damage, then ram.": [
     "没有枪。把点放在健康和身体伤害上，然后冲撞。",
@@ -6095,6 +6695,18 @@
     "imperio otomano",
     "الإمبراطورية العثمانية"
   ],
+  "Out of moves": [
+    "步数用尽",
+    "चालें ख़त्म",
+    "Sin movimientos",
+    "نفدت الحركات"
+  ],
+  "Out of pushes": [
+    "推动次数用尽",
+    "धक्के ख़त्म",
+    "Sin empujes",
+    "نفدت الدفعات"
+  ],
   "Overlord": [
     "霸王",
     "अधिपति",
@@ -6112,6 +6724,12 @@
     "ओवरट्रैपर",
     "sobretrampero",
     "الصائد الزائد"
+  ],
+  "Owl": [
+    "猫头鹰",
+    "उल्लू",
+    "Búho",
+    "بومة"
   ],
   "PEACH GLOW": [
     "桃色光泽",
@@ -6161,11 +6779,29 @@
     "POLVO DE PRISMA",
     "غبار المنشور"
   ],
+  "Page %u / %u": [
+    "第 qz00zq / qz01zq 页",
+    "पृष्ठ qz00zq / qz01zq",
+    "Página qz00zq / qz01zq",
+    "صفحة qz00zq / qz01zq"
+  ],
+  "Pairs left: %u": [
+    "剩余配对：qz00zq",
+    "बाकी जोड़ियाँ: qz00zq",
+    "Parejas restantes: qz00zq",
+    "الأزواج المتبقية: qz00zq"
+  ],
   "Paper Crown": [
     "纸皇冠",
     "कागज का ताज",
     "Corona de papel",
     "تاج الورق"
+  ],
+  "Paper Lanterns": [
+    "纸灯笼",
+    "कागज़ की लालटेनें",
+    "Faroles de papel",
+    "فوانيس ورقية"
   ],
   "Papyrus": [
     "纸莎草纸",
@@ -6214,6 +6850,12 @@
     "बायीं ओर से गुजरता है",
     "Pases a la izquierda",
     "يمر إلى اليسار"
+  ],
+  "Paths: %u/%u": [
+    "路径：qz00zq/qz01zq",
+    "रास्ते: qz00zq/qz01zq",
+    "Rutas: qz00zq/qz01zq",
+    "المسارات: qz00zq/qz01zq"
   ],
   "Patience": [
     "耐心",
@@ -6280,6 +6922,12 @@
     "पेंटा शॉट",
     "Penta tiro",
     "طلقة بنتا"
+  ],
+  "Perfect board": [
+    "完美通关",
+    "बेहतरीन जीत",
+    "Tablero perfecto",
+    "لوحة مثالية"
   ],
   "Perpetual check": [
     "永久支票",
@@ -6389,6 +7037,12 @@
     "Juega los 18 juegos",
     "العب جميع الألعاب الـ 18"
   ],
+  "Play all 21 games": [
+    "玩遍全部 21 款游戏",
+    "सभी 21 खेल खेलें",
+    "Juega a los 21 juegos",
+    "العب الألعاب الـ٢١ كلها"
+  ],
   "Play black": [
     "玩黑",
     "काला खेलें",
@@ -6418,6 +7072,18 @@
     "निकाले गए कार्ड को चलायें या रख लें",
     "Juega la carta robada o guárdala.",
     "العب بالبطاقة المسحوبة أو احتفظ بها"
+  ],
+  "Play the original rooms or try a random delivery.": [
+    "游玩原始仓库，或尝试随机搬运。",
+    "मूल कमरों में खेलें या यादृच्छिक डिलीवरी आज़माएँ।",
+    "Juega las salas originales o prueba una entrega al azar.",
+    "العب الغرف الأصلية أو جرّب تسليمًا عشوائيًا."
+  ],
+  "Play the three original boards or generate one.": [
+    "游玩三个原始棋盘，或生成新棋盘。",
+    "तीन मूल बिसातों में खेलें या नई बनाएँ।",
+    "Juega los tres tableros originales o genera otro.",
+    "العب اللوحات الأصلية الثلاث أو ولّد لوحة جديدة."
   ],
   "Play white": [
     "玩白",
@@ -6491,6 +7157,12 @@
     "Jugadores",
     "اللاعبين"
   ],
+  "Plum table": [
+    "梅紫牌桌",
+    "जामुनी मेज़",
+    "Mesa ciruela",
+    "طاولة برقوقية"
+  ],
   "Po": [
     "宝",
     "पो",
@@ -6550,6 +7222,12 @@
     "सत्ता का भूखा",
     "Hambre de poder",
     "جائع للسلطة"
+  ],
+  "Precision": [
+    "精准挑战",
+    "सटीकता",
+    "Precisión",
+    "الدقة"
   ],
   "Predator": [
     "掠夺者",
@@ -6671,11 +7349,59 @@
     "alumno",
     "تلميذ"
   ],
+  "Push Trial": [
+    "限次推箱",
+    "धक्का चुनौती",
+    "Reto de empujes",
+    "تحدي الدفعات"
+  ],
+  "Push crates onto the marked squares.": [
+    "把箱子推到标记的方格上。",
+    "बक्सों को निशान वाले खानों पर धकेलें।",
+    "Empuja las cajas a las casillas marcadas.",
+    "ادفع الصناديق إلى الخانات المحددة."
+  ],
+  "Push crates onto their marked squares.": [
+    "把箱子推到标记的方格上。",
+    "बक्सों को निशान वाले खानों पर धकेलें।",
+    "Empuja las cajas a las casillas marcadas.",
+    "ادفع الصناديق إلى الخانات المحددة."
+  ],
+  "Pushes left: %u": [
+    "剩余推动：qz00zq",
+    "बाकी धक्के: qz00zq",
+    "Empujes restantes: qz00zq",
+    "الدفعات المتبقية: qz00zq"
+  ],
+  "Pushes: %u": [
+    "推动次数：qz00zq",
+    "धक्के: qz00zq",
+    "Empujes: qz00zq",
+    "الدفعات: qz00zq"
+  ],
   "Puss in Boots": [
     "穿靴子的猫",
     "जूते में खरहा",
     "El gato con botas",
     "كس في الأحذية"
+  ],
+  "Puzzle solved!": [
+    "解谜成功！",
+    "पहेली हल हो गई!",
+    "¡Puzle resuelto!",
+    "تم حل اللغز!"
+  ],
+  "Puzzles": [
+    "益智游戏",
+    "पहेलियाँ",
+    "Puzles",
+    "الألغاز"
+  ],
+  "Pyramid": [
+    "金字塔",
+    "पिरामिड",
+    "Pirámide",
+    "هرم"
   ],
   "Qing Dynasty": [
     "清朝",
@@ -6803,6 +7529,36 @@
     "Raiden MGS",
     "رايدن ام جي اس"
   ],
+  "Rain on Jade": [
+    "雨落翡翠",
+    "जेड पर बारिश",
+    "Lluvia sobre jade",
+    "مطر على اليشم"
+  ],
+  "Random count": [
+    "随机数量",
+    "यादृच्छिक संख्या",
+    "Cantidad aleatoria",
+    "عدد عشوائي"
+  ],
+  "Random layout": [
+    "随机布局",
+    "यादृच्छिक बनावट",
+    "Diseño aleatorio",
+    "تخطيط عشوائي"
+  ],
+  "Random level": [
+    "随机关卡",
+    "यादृच्छिक स्तर",
+    "Nivel aleatorio",
+    "مستوى عشوائي"
+  ],
+  "Random size": [
+    "随机大小",
+    "यादृच्छिक आकार",
+    "Tamaño aleatorio",
+    "حجم عشوائي"
+  ],
   "Ranger": [
     "游侠",
     "रेंजर",
@@ -6892,6 +7648,18 @@
     "पीछे की बंदूकें आपको आगे की ओर धकेलती हैं। तेजी से पीछा करना या बच निकलना।",
     "Los cañones traseros te empujan hacia adelante. Rápido para perseguir o escapar.",
     "البنادق الخلفية تدفعك إلى الأمام. سريع للمطاردة أو الهروب."
+  ],
+  "Records": [
+    "纪录",
+    "रिकॉर्ड",
+    "Récords",
+    "الأرقام القياسية"
+  ],
+  "Records & themes": [
+    "纪录与主题",
+    "रिकॉर्ड और थीम",
+    "Récords y temas",
+    "الأرقام والسمات"
   ],
   "Recover sooner and heal faster": [
     "恢复得更快，愈合得更快",
@@ -7079,6 +7847,12 @@
     "Corredor de llanta",
     "ريم عداء"
   ],
+  "Ring": [
+    "圆环",
+    "वलय",
+    "Anillo",
+    "حلقة"
+  ],
   "Ro": [
     "罗",
     "रो",
@@ -7150,6 +7924,12 @@
     "गुलाब",
     "rosa",
     "روز"
+  ],
+  "Rose tiles": [
+    "玫瑰牌面",
+    "गुलाबी टाइलें",
+    "Fichas rosa",
+    "قطع وردية"
   ],
   "Round complete": [
     "回合完成",
@@ -7541,6 +8321,12 @@
     "Consigue 5000 en Clásico",
     "سجل 5000 في الكلاسيكو"
   ],
+  "Score: %u": [
+    "分数：qz00zq",
+    "स्कोर: qz00zq",
+    "Puntos: qz00zq",
+    "النقاط: qz00zq"
+  ],
   "Scoring": [
     "评分",
     "स्कोरिंग",
@@ -7583,11 +8369,23 @@
     "Segundos añadidos tras cada jugada",
     "الثواني المضافة بعد كل نقلة"
   ],
+  "See your progress and change colors.": [
+    "查看进度并更换配色。",
+    "प्रगति देखें और रंग बदलें।",
+    "Consulta tu progreso y cambia los colores.",
+    "اطّلع على تقدّمك وغيّر الألوان."
+  ],
   "Select": [
     "选择",
     "चयन करें",
     "Seleccionar",
     "اختر"
+  ],
+  "Select a numbered end.": [
+    "选择一个带数字的端点。",
+    "अंक वाला सिरा चुनें।",
+    "Elige un extremo numerado.",
+    "اختر طرفًا مرقّمًا."
   ],
   "Select again for a new deal": [
     "再次选择新优惠",
@@ -7679,6 +8477,12 @@
     "turno",
     "التحول"
   ],
+  "Shift Rush": [
+    "限时搬运",
+    "समयबद्ध पारी",
+    "Turno exprés",
+    "وردية سريعة"
+  ],
   "Shikamaru": [
     "鹿丸",
     "शिकमारु",
@@ -7745,11 +8549,29 @@
     "Caballero de la pala",
     "فارس مجرفة"
   ],
+  "Show dead squares": [
+    "显示死格",
+    "बंद खाने दिखाएँ",
+    "Mostrar casillas sin salida",
+    "أظهر الخانات المسدودة"
+  ],
   "Shrek": [
     "怪物史莱克",
     "श्रेक",
     "shrek",
     "شريك"
+  ],
+  "Shuffle": [
+    "洗牌",
+    "फेरबदल",
+    "Mezclar",
+    "خلط"
+  ],
+  "Shuffles: %u": [
+    "洗牌：qz00zq",
+    "फेरबदल: qz00zq",
+    "Mezclas: qz00zq",
+    "الخلط: qz00zq"
   ],
   "Shy Guy": [
     "害羞的家伙",
@@ -7834,6 +8656,12 @@
     "मजबूत प्रतिक्षेप के साथ धीमे, विशाल गोले। हर हिट मायने रखती है.",
     "Proyectiles lentos y enormes con fuerte retroceso. Cada golpe cuenta.",
     "قذائف بطيئة وضخمة ذات ارتداد قوي. كل ضربة مهمة."
+  ],
+  "Small boards for a quick puzzle.": [
+    "小棋盘，快速解谜。",
+    "झटपट खेलने के लिए छोटी बिसात।",
+    "Tableros pequeños para partidas rápidas.",
+    "لوحات صغيرة لجولات سريعة."
   ],
   "Smaller pieces, and every hand has a fit": [
     "更小的部件，适合每只手",
@@ -8081,6 +8909,12 @@
     "El casco con púas causa el mayor daño por embestida. Embestir todo.",
     "يتسبب الهيكل المسنن في أكبر قدر من الضرر للكبش. رام كل شيء."
   ],
+  "Spire": [
+    "尖塔",
+    "शिखर",
+    "Aguja",
+    "برج مدبّب"
+  ],
   "Split": [
     "分裂",
     "बँटें",
@@ -8129,6 +8963,12 @@
     "squirtle",
     "سكويرتل"
   ],
+  "Stage %u / %u": [
+    "第 qz00zq / qz01zq 关",
+    "चरण qz00zq / qz01zq",
+    "Etapa qz00zq / qz01zq",
+    "المرحلة qz00zq / qz01zq"
+  ],
   "Stalemate": [
     "僵局",
     "गतिरोध",
@@ -8170,6 +9010,18 @@
     "तारा अग्नि",
     "fuego estelar",
     "ستارفاير"
+  ],
+  "Stars: %u / %u": [
+    "星数：qz00zq / qz01zq",
+    "सितारे: qz00zq / qz01zq",
+    "Estrellas: qz00zq / qz01zq",
+    "النجوم: qz00zq / qz01zq"
+  ],
+  "Stars: %u / 3": [
+    "星数：qz00zq / 3",
+    "सितारे: qz00zq / 3",
+    "Estrellas: qz00zq / 3",
+    "النجوم: qz00zq / ٣"
   ],
   "Starting color": [
     "起始颜色",
@@ -8453,6 +9305,12 @@
     "saca una serpiente",
     "أخرج ثعبانًا"
   ],
+  "Take your time with unlimited hints and undo.": [
+    "不限时，可无限提示和撤销。",
+    "बिना समय सीमा के असीमित संकेत और पूर्ववत।",
+    "Juega sin prisa con pistas y deshacer ilimitados.",
+    "خذ وقتك مع تلميحات وتراجع بلا حدود."
+  ],
   "Tangerine": [
     "橘子",
     "कीनू",
@@ -8483,6 +9341,24 @@
     "Actualizaciones de tanques",
     "ترقيات الخزان"
   ],
+  "Tap or trace a path.": [
+    "轻触或滑动画线。",
+    "रास्ता बनाने के लिए टैप करें या खींचें।",
+    "Toca o traza una ruta.",
+    "المس الخانات أو ارسم المسار."
+  ],
+  "Tap to walk or push.": [
+    "轻触地面移动，轻触相邻箱子推动。",
+    "चलने या धकेलने के लिए छुएँ।",
+    "Toca para caminar o empujar.",
+    "المس للمشي أو الدفع."
+  ],
+  "Tap two matching tiles.": [
+    "轻触两张相同的牌。",
+    "दो एक जैसी टाइलों को छुएँ।",
+    "Toca dos fichas iguales.",
+    "المس قطعتين متماثلتين."
+  ],
   "Target": [
     "目标",
     "लक्ष्य",
@@ -8494,6 +9370,12 @@
     "टेलर स्विफ्ट",
     "Taylor Swift",
     "تايلور سويفت"
+  ],
+  "Ten clears": [
+    "十次通关",
+    "दस जीतें",
+    "Diez victorias",
+    "عشرة حلول"
   ],
   "Territory": [
     "领土",
@@ -8609,6 +9491,12 @@
     "El veloz zorro marrón salta sobre el perro perezoso.",
     "يقفز الثعلب البني السريع فوق الكلب الكسول."
   ],
+  "The same board for everyone today.": [
+    "今天所有玩家使用同一个棋盘。",
+    "आज सबके लिए एक ही बिसात।",
+    "El mismo tablero de hoy para todos.",
+    "لوحة اليوم نفسها للجميع."
+  ],
   "The standard rules": [
     "标准规则",
     "मानक नियम",
@@ -8633,6 +9521,12 @@
     "El apisonador más duro. Máxima salud y daño corporal.",
     "اصعب مطرقة. الحد الأقصى من الضرر للصحة والجسم."
   ],
+  "Themes unlock at 3 and 10 clears.": [
+    "通关 3 次和 10 次可解锁主题。",
+    "3 और 10 जीत पर थीम खुलती हैं।",
+    "Desbloquea temas con 3 y 10 victorias.",
+    "تُفتح السمات بعد ٣ و١٠ حلول."
+  ],
   "This save is damaged": [
     "此保存已损坏",
     "यह सेव क्षतिग्रस्त है",
@@ -8650,6 +9544,12 @@
     "थोर",
     "Thor",
     "ثور"
+  ],
+  "Three hints, one shuffle and two undos.": [
+    "三次提示、一次洗牌、两次撤销。",
+    "तीन संकेत, एक फेरबदल और दो बार पूर्ववत।",
+    "Tres pistas, una mezcla y dos deshacer.",
+    "ثلاثة تلميحات وخلط واحد ومرتا تراجع."
   ],
   "Three minutes on the clock. 10 points a card home, 5 a card turned up, and a bonus for time left.": [
     "时钟上还剩三分钟。每张牌回家 10 分，每张牌 5 分，剩余时间还有奖励。",
@@ -8729,6 +9629,24 @@
     "tifa",
     "تيفا"
   ],
+  "Tile Keeper": [
+    "牌面守护者",
+    "टाइल रक्षक",
+    "Guardián de fichas",
+    "حارس القطع"
+  ],
+  "Tile sets, tables and music.": [
+    "牌面、牌桌和音乐。",
+    "टाइल सेट, मेज़ें और संगीत।",
+    "Fichas, mesas y música.",
+    "مجموعات القطع والطاولات والموسيقى."
+  ],
+  "Tiles fall towards the bottom after each match.": [
+    "每次配对后，剩余牌会向下落。",
+    "हर जोड़ी के बाद टाइलें नीचे गिरती हैं।",
+    "Las fichas caen tras cada emparejamiento.",
+    "تسقط القطع إلى أسفل بعد كل مطابقة."
+  ],
   "Time": [
     "时间",
     "समय",
@@ -8758,6 +9676,12 @@
     "समय qz00zq:qz01zq टैंक qz02zq शीर्ष रैंक qz03zq",
     "Tiempo qz00zq:qz01zq Tanques qz02zq Rango superior qz03zq",
     "الوقت qz00zq:qz01zq الدبابات qz02zq أعلى رتبة qz03zq"
+  ],
+  "Time Attack": [
+    "限时挑战",
+    "समय चुनौती",
+    "Contrarreloj",
+    "تحدي الوقت"
   ],
   "Time expired": [
     "超时",
@@ -8819,6 +9743,12 @@
     "lo mejor de hoy",
     "الأفضل اليوم"
   ],
+  "Today's grid uses your console's date.": [
+    "今日棋盘由主机日期决定。",
+    "आज की बिसात कंसोल की तारीख से बनती है।",
+    "La cuadrícula de hoy se basa en la fecha de la consola.",
+    "تتحدد شبكة اليوم بتاريخ جهازك."
+  ],
   "Tokin": [
     "托金",
     "टोकिन",
@@ -8830,6 +9760,12 @@
     "टोनी हॉक",
     "tony halcón",
     "توني هوك"
+  ],
+  "Tools": [
+    "工具",
+    "उपकरण",
+    "Herramientas",
+    "الأدوات"
   ],
   "Toothless": [
     "无牙仔",
@@ -8993,6 +9929,12 @@
     "Dar vuelta las cartas no produce calor.",
     "تحول البطاقات لا يعطي أي حرارة"
   ],
+  "Turtle": [
+    "海龟",
+    "कछुआ",
+    "Tortuga",
+    "سلحفاة"
+  ],
   "Twin": [
     "双床间",
     "जुड़वां",
@@ -9071,11 +10013,23 @@
     "Deshacer",
     "تراجع"
   ],
+  "Undo last push": [
+    "撤销上次推动",
+    "पिछला धक्का पूर्ववत",
+    "Deshacer último empuje",
+    "تراجع عن آخر دفعة"
+  ],
   "Undone": [
     "未完成",
     "पूर्ववत",
     "Deshecho",
     "تم التراجع عنه"
+  ],
+  "Undos: %u": [
+    "撤销：qz00zq",
+    "पूर्ववत: qz00zq",
+    "Deshacer: qz00zq",
+    "التراجع: qz00zq"
   ],
   "United Kingdom": [
     "英国",
@@ -9094,6 +10048,12 @@
     "20 उपलब्धियाँ अनलॉक करें",
     "Desbloquea 20 logros",
     "فتح 20 الإنجازات"
+  ],
+  "Unlock 24 rooms and earn stars along the way.": [
+    "解锁 24 个仓库并赢得星星。",
+    "24 कमरे खोलें और सितारे कमाएँ।",
+    "Desbloquea 24 salas y gana estrellas.",
+    "افتح ٢٤ غرفة واكسب النجوم."
   ],
   "Unlock all fifteen runners": [
     "解锁全部十五名跑步者",
@@ -9467,6 +10427,12 @@
     "Puedes cambiar esto en Configuración.",
     "يمكنك تغيير هذا في الإعدادات."
   ],
+  "You can push one crate at a time.": [
+    "每次只能推一个箱子。",
+    "एक बार में एक ही बक्सा धकेल सकते हैं।",
+    "Solo puedes empujar una caja a la vez.",
+    "يمكنك دفع صندوق واحد في كل مرة."
+  ],
   "You destroyed %s": [
     "你毁了qz00zq",
     "आपने qz00zq को नष्ट कर दिया",
@@ -9544,6 +10510,12 @@
     "ज़ेल्डा",
     "zelda",
     "زيلدا"
+  ],
+  "Zen": [
+    "禅意",
+    "ज़ेन",
+    "Zen",
+    "زن"
   ],
   "Zoro": [
     "索隆",

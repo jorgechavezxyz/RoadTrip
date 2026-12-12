@@ -16,13 +16,15 @@
 #include <math.h>
 #include <string.h>
 
-enum { MAX_HINTS = 8, HINT_TEXT = 32 };
+enum { MAX_HINTS = 8, HINT_TEXT = 96 };
 typedef struct { Button button; char action[HINT_TEXT]; } Hint;
 typedef struct { int x, y, w, h; unsigned bits; } TouchButton;
 
 static const Game *game;
 static Hint hints[MAX_HINTS];
 static unsigned hint_count;
+static bool compact_hints;
+static const char *caption;
 static BottomPanel panel;
 static TouchButton touch[MAX_HINTS * 4];
 static unsigned touch_count;
@@ -40,6 +42,16 @@ void bottom_touch_zone(int x, int y, int w, int h, int id)
 }
 
 int bottom_touch_tap(void) { return tapped_zone; }
+
+bool bottom_touch_position(int *x, int *y)
+{
+    if (!(hidKeysHeld() & KEY_TOUCH)) return false;
+    touchPosition at;
+    hidTouchRead(&at);
+    *x = at.px;
+    *y = at.py;
+    return true;
+}
 
 /* the touch stick: the area marked this frame, and the drag in progress */
 enum { STICK_REACH = 28 };
@@ -83,12 +95,21 @@ void bottom_screen_panel(BottomPanel next) { panel = next; }
 void bottom_screen_hints(const ControlHint *list, unsigned count)
 {
     hint_count = 0;
+    compact_hints = false;
     for (unsigned i = 0; i < count && hint_count < MAX_HINTS; ++i) {
         hints[hint_count].button = list[i].button;
         snprintf(hints[hint_count].action, HINT_TEXT, "%s", list[i].action);
         ++hint_count;
     }
 }
+
+void bottom_screen_compact_hints(const ControlHint *list, unsigned count)
+{
+    bottom_screen_hints(list, count);
+    compact_hints = true;
+}
+
+void bottom_screen_caption(const char *text) { caption = text; }
 
 static unsigned button_bits(Button button)
 {
@@ -207,7 +228,6 @@ static void draw_header(void)
     rect(0, 0, BOTTOM_W, 22, RGB(13, 17, 22));
     rect(0, 22, BOTTOM_W, 1, UI_BORDER);
     rect(0, 0, 3, 22, UI_ACCENT);
-    label(10, 7, 1, UI_ACCENT, display_name());
     char text[32] = "";
     ScePspDateTime now;
     if (sceRtcGetCurrentClockLocalTime(&now) >= 0)
@@ -223,6 +243,7 @@ static void draw_header(void)
         int fill = battery * 14 / 100;
         if (fill > 0) rect(x + 2, 9, fill, 5, battery <= 5 ? RGB(240, 96, 96) : UI_ACCENT);
     }
+    ui_label_fit(10, 7, x - 18, caption ? UI_TEXT : UI_ACCENT, caption ? caption : display_name());
 }
 
 static void draw_default_panel(int top, int bottom)
@@ -234,7 +255,7 @@ static void draw_default_panel(int top, int bottom)
         wrap(20, y, BOTTOM_W - 40, (bottom - y) / 12, UI_MUTED, launcher_blurb(game));
     } else {
         ui_center(BOTTOM_W / 2, y + 4, 3, UI_TEXT, "Roadtrip");
-        ui_center(BOTTOM_W / 2, y + 40, 1, UI_MUTED, "18 games for the road");
+        ui_center(BOTTOM_W / 2, y + 40, 1, UI_MUTED, "21 games for the road");
         ui_center(BOTTOM_W / 2, bottom - 18, 1, UI_MUTED, "Touch a button below, or use the controls.");
     }
 }
@@ -264,7 +285,13 @@ static void raised_button(int x, int y, int w, int h, bool pressed)
     if (!pressed) rect(x + 3, y + 1, w - 6, 1, RGB(92, 104, 122)); /* a catch of light on the top edge */
 }
 
-static int hint_rows(unsigned count) { return (int)((count + HINTS_PER_ROW - 1) / HINTS_PER_ROW); }
+static unsigned hint_columns(void) { return compact_hints ? 4 : HINTS_PER_ROW; }
+
+static int hint_rows(unsigned count)
+{
+    unsigned columns = hint_columns();
+    return (int)((count + columns - 1) / columns);
+}
 
 /* A small arrow centred on (cx, cy), pointing along a D-pad bit. */
 static void arrow(int cx, int cy, unsigned direction, Color color)
@@ -304,34 +331,43 @@ static int draw_hints(void)
     touch_count = 0;
     unsigned count = hint_count;
     if (!count) return BOTTOM_H;
-    enum { GAP = HINT_GAP, BUTTON_H = HINT_BUTTON_H, PER_ROW = HINTS_PER_ROW };
+    enum { GAP = HINT_GAP, BUTTON_H = HINT_BUTTON_H };
+    unsigned per_row = hint_columns();
     unsigned rows = (unsigned)hint_rows(count);
     int top = BOTTOM_H - (int)rows * (BUTTON_H + GAP) - GAP;
     rect(0, top - 1, BOTTOM_W, 1, UI_BORDER);
     for (unsigned i = 0; i < count; ++i) {
-        unsigned row = i / PER_ROW, in_row = row + 1 < rows ? PER_ROW : count - row * PER_ROW;
+        unsigned row = i / per_row, in_row = row + 1 < rows ? per_row : count - row * per_row;
         int w = (BOTTOM_W - GAP * ((int)in_row + 1)) / (int)in_row;
-        int x = GAP + (int)(i % PER_ROW) * (w + GAP), y = top + GAP + (int)row * (BUTTON_H + GAP);
+        int x = GAP + (int)(i % per_row) * (w + GAP), y = top + GAP + (int)row * (BUTTON_H + GAP);
         unsigned keys[4], key_count = hint_arrows(hints[i].button, keys);
         if (key_count) {
-            /* arrow keys, then the label in what room is left */
             const char *text = hints[i].action;
             int key_w = key_count == 4 ? (w < 120 && *text ? 16 : 22) : 26;
             int keys_w = (int)key_count * (key_w + 2) - 2;
             int room = w - keys_w - 10;
-            int text_w = label_width(1, text);
-            if (text_w > room) text_w = room;
+            int localized = locale_layout(text, NULL, NULL);
+            int text_w = localized >= 0 ? (localized + 15) / 16 : label_width(1, text);
+            bool stacked = text_w > room;
+            if (stacked) {
+                key_w = (w - 8) / (int)key_count - 2;
+                if (key_w > 30) key_w = 30;
+                keys_w = (int)key_count * (key_w + 2) - 2;
+            }
+            int key_h = stacked ? 17 : BUTTON_H;
             int label_gap = text_w > 0 ? 6 : 0;
-            if (text_w < 0) text_w = 0;
-            int left = x + (w - keys_w - label_gap - text_w) / 2;
+            int left = x + (w - keys_w - (stacked ? 0 : label_gap + text_w)) / 2;
             for (unsigned k = 0; k < key_count; ++k) {
                 int kx = left + (int)k * (key_w + 2);
                 bool lit = ((touched_bits | pressed_bits) & keys[k]) != 0;
-                add_touch(kx, y, key_w, BUTTON_H, keys[k]);
-                raised_button(kx, y, key_w, BUTTON_H, lit);
-                arrow(kx + key_w / 2, y + (lit ? 2 : 0) + (BUTTON_H - 2) / 2, keys[k], lit ? UI_ACCENT : UI_TEXT);
+                add_touch(kx, y, key_w, key_h, keys[k]);
+                raised_button(kx, y, key_w, key_h, lit);
+                arrow(kx + key_w / 2, y + (lit ? 2 : 0) + (key_h - 2) / 2, keys[k], lit ? UI_ACCENT : UI_TEXT);
             }
-            ui_label_fit(left + keys_w + label_gap, y + (BUTTON_H - 2 - 8) / 2, text_w, UI_MUTED, text);
+            if (stacked)
+                ui_center_fit(x + w / 2, y + 19, w - 8, UI_TEXT, text);
+            else
+                ui_label_fit(left + keys_w + label_gap, y + (BUTTON_H - 2 - 8) / 2, text_w, UI_MUTED, text);
             continue;
         }
         unsigned bits = button_bits(hints[i].button);
@@ -348,6 +384,11 @@ static int draw_hints(void)
         }
         int icon_w = button_width(hints[i].button);
         const char *text = hints[i].action;
+        if (compact_hints) {
+            button_icon(x + (w - icon_w) / 2, y + 1, hints[i].button, UI_TEXT);
+            ui_center_fit(x + w / 2, y + 16, w - 8, UI_TEXT, text);
+            continue;
+        }
         int room = w - icon_w - 13;
         int text_w = label_width(1, text);
         if (text_w > room) text_w = room;
@@ -392,6 +433,8 @@ void bottom_screen_draw(void)
     bottom_end();
     /* the screen in front sets these again for the next frame */
     hint_count = 0;
+    compact_hints = false;
+    caption = NULL;
     panel = NULL;
     menu_last = menu_now;
     menu_now = false;

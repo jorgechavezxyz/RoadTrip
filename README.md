@@ -2,8 +2,8 @@
 
 # Roadtrip
 
-**18 offline games for the PSP and the Nintendo 3DS.**
-Web-style arenas, six board games and six card games, all in one homebrew launcher, no internet needed.
+**21 offline games for the PSP and the Nintendo 3DS.**
+Web-style arenas, board games, card games and three puzzle games share one offline homebrew launcher.
 
 [![Download](https://img.shields.io/github/v/release/jorgechavezxyz/RoadTrip?label=download&style=for-the-badge&color=2f6f8f)](https://github.com/jorgechavezxyz/RoadTrip/releases/latest)
 ![PSP](https://img.shields.io/badge/PSP-homebrew-1b2838?style=for-the-badge)
@@ -23,16 +23,16 @@ Web-style arenas, six board games and six card games, all in one homebrew launch
 
 ## The games
 
-| Web games | Board games | Card games |
-| --- | --- | --- |
-| slither: grow your snake and cut off rivals | Chess | Solitaire, with Draw Three, Daily Deal, Blitz and a roguelike Ladder |
-| agar: eat smaller cells, split, avoid giants | Checkers | 21 |
-| diep: level a tank up through a full class tree | Xiangqi | Go Fish |
-| Blockburst: place pieces and clear lines | Go | Poker |
-| Voidrun: a gravity-shifting tunnel platformer | Shogi | UNO |
-| Slant: a ball racing down a neon city track | Reversi | Cheat |
+| Web games | Board games | Card games | Puzzles |
+| --- | --- | --- | --- |
+| Slither | Chess | Solitaire, including the roguelike Ladder | Color Paths |
+| Agar | Checkers | 21 | Mahjong Match |
+| Diep | Xiangqi | Go Fish | Crate Shift |
+| Blockburst | Go | Poker | |
+| Voidrun | Shogi | UNO | |
+| Slant | Reversi | Cheat | |
 
-Every game has bots with adjustable difficulty, 40 achievements across the collection, three save-state slots, music and sound effects, and win and loss cards.
+The collection shares 40 achievements and three save slots. Competitive games offer adjustable bots.
 
 ## Screenshots
 
@@ -154,6 +154,38 @@ In Chess setup, choose **Untimed** or **1–60 minutes per side** using the avai
 
 After a move, press **L** to look back. Use **Left** and **Right** to step through positions, or press **R** to jump back to the live board. Review works after the match ends. It preserves the actual moves, clock and turn, and keeps up to the latest 513 positions. Saves made before move review was added can still load and recover the last move when available.
 
+### Puzzles
+
+Open the **Puzzles** tab with **L/R**. The puzzle games include built-in boards and solvable generated boards.
+
+- **Color Paths.** Select a numbered endpoint and steer with the D-pad. Match each pair without crossing another path, and fill every square. You can reselect a path to change it.
+- **Mahjong Match.** Select two identical tiles to remove them. A tile is free when it has no tile above it and at least one open side to its left or right. Clear every tile to win.
+- **Crate Shift.** Move with the D-pad and push crates onto all marked targets. Push one crate at a time and use undo if a crate gets stuck.
+
+The on-screen prompts show how to undo, retry, return to the level picker, and pause to save. On the 3DS touch screen, trace or tap Color Paths, tap pairs in Mahjong Match, or tap the floor and adjacent crates to move in Crate Shift. Undo, retry and the level picker are also available by touch.
+
+#### Color Paths
+
+Connect matching endpoints across the raised 3D board. Completed paths light up with moving pulses and sparks. Press **R** to switch between the perspective and flat boards. On 3DS the touch board stays flat and offers its own view switch.
+
+Classic keeps the original three puzzles and a random option. **Campaign** unlocks 30 stages and tracks up to three stars per stage. **Zen** lets you choose a 5×5, 6×6 or 7×7 grid at your own pace. **Time Attack** adds a countdown, **Precision** limits moves, **Endless** serves larger grids as your streak grows, and **Daily Puzzle** uses the console date. Open **Tools** with **L** to reveal one possible route or retry the same board. **Records & themes** tracks campaign stars, the best Endless streak, and the daily time. New palettes unlock after three and ten distinct clears.
+
+#### Mahjong Match
+
+The default 3D table shows tile stacks, a staggered deal, and a flip-and-spark animation for matches. Press **R** to switch between the perspective table and the flat board. On 3DS you can also switch views and match tiles on the flat touch board.
+
+Play Classic, Zen, Time Attack, Endless, Challenge, Memory, Gravity, Mini Mahjong, Adventure, or Daily Puzzle. The layout library shows previews for 60 presets, including Turtle, Pyramid, Diamond, Butterfly, Cross, Fortress, and new animals, letters and geometric shapes. Use **L/R** or the touch page buttons to browse. Adventure has 48 sequential stages, and Daily Puzzle uses the console's date to seed its board. Challenge gives you three hints, one shuffle and two undos. Open **Tools** with **L** or tap it on 3DS.
+
+Clears earn coins for tile sets and table backgrounds. The layout library and Adventure track up to three stars per board. The **Collection** contains unlockable titles and music, and its **Records** page shows best times, scores, and achievements. The collection is stored separately from the shared save slots.
+
+#### Crate Shift
+
+Guide a forklift through a 3D warehouse. Crates slide as you push them, sparks mark a delivery, and **R** switches to a flat view. On 3DS, tap a floor square to walk there or tap an adjacent crate to push. The lower screen stays flat for precise input.
+
+Play the three original rooms in **Classic**, earn stars across **24 Campaign stages**, choose your crate count in **Free Play**, or take on the **Daily Puzzle**. **Push Trial** gives you a budget based on a known solution. **Shift Rush** gives you a countdown. Clear rooms to unlock warehouse themes and track your fewest pushes.
+
+Crates turn red when the rules can prove they are stuck. In **Tools**, **Show dead squares** marks floor squares that can never lead a crate to a goal. **Undo last push** is also available through **Select** during play. It rewinds the last push and any walking that followed it.
+
 ### Slant
 
 Steer a ball down an endless track through a wireframe city, all in neon green, black and red. The ball is a black globe whose green grid lines roll with it; the platforms and towers are solid black with glowing green grids. The ball rolls by itself and keeps speeding up; steering left and right with the D-pad or the analog nub is the only control, and the nub steers harder the further you push it. Steering has momentum, so the ball slides a little.
@@ -208,11 +240,13 @@ $DEVKITPRO/portlibs/3ds/bin/arm-none-eabi-cmake -S platform/3ds -B build-3ds
 make -C build-3ds
 ```
 
-The build produces `build-3ds/Roadtrip.3dsx`. If [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/diasurgical/bannertool) are on the PATH (or in `~/.local/ctr-tools`), it also produces `build-3ds/Roadtrip.cia`, using `platform/3ds/roadtrip.rsf` and the banner and chime from `tools/make_banner_3ds.py`. Set the version with `-DCIA_VERSION=0.10.0`. The QR code in `docs/qr_cia.png` was made with [segno](https://pypi.org/project/segno/): `python3 -c "import segno; segno.make('https://github.com/jorgechavezxyz/RoadTrip/releases/latest/download/Roadtrip.cia', error='m').save('docs/qr_cia.png', scale=8, border=3)"`. The 3DS version shares every game's source with the PSP one. `platform/3ds/` holds the citro3d drawing back end, input, the lower screen, and small stand-ins for the PSP headers the games include. The top screen renders directly at 400×240. Shared layouts use a 480×288 coordinate space on 3DS to match the native aspect ratio. The 320×240 lower screen is drawn separately by `platform/3ds/bottom_3ds.c`.
+The build produces `build-3ds/Roadtrip.3dsx`. If [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/diasurgical/bannertool) are on the PATH (or in `~/.local/ctr-tools`), it also produces `build-3ds/Roadtrip.cia`, using `platform/3ds/roadtrip.rsf` and the banner and chime from `tools/make_banner_3ds.py`. Set the version with `-DCIA_VERSION=0.10.0`. The QR code in `docs/qr_cia.png` was made with [segno](https://pypi.org/project/segno/): `python3 -c "import segno; segno.make('https://github.com/jorgechavezxyz/RoadTrip/releases/latest/download/Roadtrip.cia', error='m').save('docs/qr_cia.png', scale=8, border=3)"`. The 3DS version shares every game's source with the PSP one. `platform/3ds/` holds the citro3d drawing back end, input, the lower screen, and small stand-ins for the PSP headers the games include. The top screen renders directly at 800×240 on supported hardware. The original 2DS uses 400×240. Shared layouts use a 480×288 coordinate space to preserve the same on-screen proportions in both modes. The 320×240 lower screen is drawn separately by `platform/3ds/bottom_3ds.c`.
+
+Hold **L + R** while starting Roadtrip to use 400×240 for that session. For Azahar, configure a separate build with `-DWIDE_TOP=OFF` and launch `Roadtrip-400.3dsx`. Azahar currently [crops wide framebuffers](https://github.com/azahar-emu/azahar/issues/2082).
 
 ### Benchmark
 
-`tools/bench_build.sh [3ds|psp|all] [seconds]` builds **Roadtrip bench**, which plays all 18 games by itself, each in its heaviest situation (bots on both sides in the board games, stress mode in the arenas), for 20 seconds a game by default. It writes `bench.txt` (a summary per game: frames per second, worst frame, slow frames, logic and drawing time) and `bench_seconds.csv` (one row per game per second) to `sdmc:/3ds/Roadtrip-bench/` on 3DS, or next to its EBOOT on PSP. Start+Select stops early and keeps what was measured.
+`tools/bench_build.sh [3ds|psp|all] [seconds]` builds **Roadtrip bench**, which plays all 21 games by itself, each in its heaviest situation (bots on both sides in the board games, stress mode in the arenas), for 20 seconds a game by default. It writes `bench.txt` (a summary per game: frames per second, worst frame, slow frames, logic and drawing time) and `bench_seconds.csv` (one row per game per second) to `sdmc:/3ds/Roadtrip-bench/` on 3DS, or next to its EBOOT on PSP. Start+Select stops early and keeps what was measured.
 
 ### Adding a game
 

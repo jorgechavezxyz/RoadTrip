@@ -43,6 +43,17 @@ void platform_init(void)
     osSetSpeedupEnable(true);
     gfxInitDefault();
     gfxSet3D(false);
+#ifdef WIDE_TOP
+    /* Hold both shoulders while launching for a standard-width session. */
+    hidScanInput();
+    const u32 shoulder_keys = KEY_L | KEY_R;
+    if ((hidKeysHeld() & shoulder_keys) != shoulder_keys && R_SUCCEEDED(cfguInit())) {
+        u8 model;
+        if (R_SUCCEEDED(CFGU_GetSystemModel(&model)) && model <= CFG_MODEL_N2DSXL && model != CFG_MODEL_2DS)
+            gfxSetWide(true);
+        cfguExit();
+    }
+#endif
     ptmu_ready = R_SUCCEEDED(ptmuInit());
     mkdir("sdmc:/3ds", 0777);
     mkdir(SAVE_FOLDER, 0777);

@@ -10,6 +10,7 @@
 #include "cards.h"
 #include "celebrate.h"
 #include "runner.h"
+#include "puzzles.h"
 #include "slant.h"
 #include <math.h>
 #include <pspctrl.h>
@@ -26,7 +27,7 @@
 #define BENCH_SECONDS 20
 #endif
 
-typedef enum { RUN_ARENA, RUN_RUNNER, RUN_BLOCKS, RUN_BOARD, RUN_CARD } RunKind;
+typedef enum { RUN_ARENA, RUN_RUNNER, RUN_BLOCKS, RUN_BOARD, RUN_CARD, RUN_PUZZLE } RunKind;
 
 typedef struct {
     const char *name, *stress;
@@ -54,6 +55,9 @@ static const Entry entries[] = {
     {"Poker", "4 bots, random plays", &card_game, RUN_CARD, CARD_POKER},
     {"UNO", "3 bots, random plays", &card_game, RUN_CARD, CARD_COLOR},
     {"Cheat", "4 bots, random plays", &card_game, RUN_CARD, CARD_CHEAT},
+    {"Color Paths", "7 by 7 grid, random moves", &puzzle_games[PUZZLE_FLOW], RUN_PUZZLE, 0},
+    {"Mahjong Match", "3D table, random moves", &puzzle_games[PUZZLE_MAHJONG], RUN_PUZZLE, 0},
+    {"Crate Shift", "three crates, random moves", &puzzle_games[PUZZLE_WAREHOUSE], RUN_PUZZLE, 0},
 };
 enum { ENTRIES = sizeof(entries) / sizeof(entries[0]) };
 
@@ -103,6 +107,9 @@ static const Game *launch(unsigned index)
         card_select_game(title, 1, title == CARD_SOLITAIRE ? 0 : title == CARD_COLOR ? 3 : 4, 10, false);
     }
     e->game->start(0x5eed0000u + index, DIFFICULTY_HARD);
+    if (e->game == &puzzle_games[PUZZLE_WAREHOUSE]) puzzle_bench_warehouse();
+    if (e->game == &puzzle_games[PUZZLE_FLOW]) puzzle_bench_flow();
+    if (e->game == &puzzle_games[PUZZLE_MAHJONG]) puzzle_bench_mahjong();
     entry = index;
     entry_frames = play_frames = 0;
     entry_started = now();
@@ -246,6 +253,13 @@ static Input play_input(const Entry *e, unsigned t)
         /* the bots play; turn the camera now and then */
         if (t % 240 == 120) in.pressed |= PSP_CTRL_LTRIGGER;
         break;
+    case RUN_PUZZLE:
+        if (t % 8 == 0) {
+            static const unsigned keys[] = {PSP_CTRL_LEFT, PSP_CTRL_RIGHT, PSP_CTRL_UP, PSP_CTRL_DOWN,
+                                            PSP_CTRL_CROSS, PSP_CTRL_SQUARE};
+            in.pressed |= keys[random_bits() % (sizeof(keys) / sizeof(keys[0]))];
+        }
+        break;
     case RUN_CARD:
         if (t % 8 == 0) {
             static const unsigned keys[] = {PSP_CTRL_LEFT, PSP_CTRL_RIGHT, PSP_CTRL_UP, PSP_CTRL_DOWN,
@@ -326,7 +340,9 @@ const Game *bench_frame(Input *input, const Game *current)
     bool ended = current->run_ended && current->run_ended();
     if (setup || paused || ended) {
         /* through menus with A (play, respawn, play again), Start to resume */
-        if (entry_frames % 20 == 0) in.pressed = paused && !ended ? PSP_CTRL_START : PSP_CTRL_CROSS;
+        if (setup && e->kind == RUN_PUZZLE && (entry_frames == 2 || entry_frames == 4))
+            in.pressed = PSP_CTRL_DOWN;
+        else if (entry_frames % 20 == 0) in.pressed = paused && !ended ? PSP_CTRL_START : PSP_CTRL_CROSS;
         in.held = in.pressed;
     } else {
         in = play_input(e, play_frames++);
@@ -406,16 +422,18 @@ void bench_draw_results(void)
     char text[96];
     snprintf(text, sizeof(text), "Benchmark: %s, %u s a game", device_name(), BENCH_SECONDS);
     label(8, 4, 1, UI_TEXT, text);
-    static const int cols[] = {8, 96, 150, 200, 252, 300, 362, 424};
+    enum { TABLE_TOP = 34, TABLE_BOTTOM = HEIGHT - (HINT_STRIP_SHOWN ? 18 : 2) };
+    const int row_h = (TABLE_BOTTOM - TABLE_TOP) / ENTRIES;
+    static const int cols[] = {8, 96, 150, 200, 252, 300, 362};
     static const char *const heads[] = {"Game", "FPS", "p99 ms", "Worst", "Slow %", "Step ms", "Draw ms", ""};
     for (int c = 0; c < 7; ++c) label(cols[c], 20, 1, UI_MUTED, heads[c]);
     for (unsigned i = 0; i < ENTRIES; ++i) {
         const Score *r = &results[i];
-        int y = 34 + (int)i * 12;
-        if (i % 2) half_tint_rect(4, y - 2, WIDTH - 8, 12, RGB(40, 52, 60));
-        label(cols[0], y, 1, UI_TEXT, entries[i].name);
+        int y = TABLE_TOP + (int)i * row_h;
+        if (i % 2) half_tint_rect(4, y - 1, WIDTH - 8, row_h, RGB(40, 52, 60));
+        ui_label_fit(cols[0], y, cols[1] - cols[0] - 5, UI_TEXT, entries[i].name);
         if (!r->frames) {
-            label(cols[1], y, 1, UI_MUTED, "not measured");
+            ui_label_fit(cols[1], y, cols[2] - cols[1] - 5, UI_MUTED, "not measured");
             continue;
         }
         double fps = r->frames * 1e6 / (double)r->measured_us;

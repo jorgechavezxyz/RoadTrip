@@ -211,6 +211,8 @@ int label_width(int scale, const char *text);
 int button_icon(int x, int y, Button button, Color color);
 void prompt(int x, int y, Button button, Color color, const char *action);
 int button_width(Button button);
+int ui_wrap(int x, int y, int width, int lines, Color color, const char *text);
+void ui_center_fit(int x, int y, int width, Color color, const char *text);
 void ui_label_fit(int x, int y, int width, Color color, const char *text);
 void control_guide(int y, const ControlHint *hints, unsigned count);
 void gameplay_guide(int y, const ControlHint *hints, unsigned count);

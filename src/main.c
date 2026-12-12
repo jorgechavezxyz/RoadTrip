@@ -10,6 +10,7 @@
 #include "board_bot.h"
 #include "save_panel.h"
 #include "bench.h"
+#include "puzzles.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -29,7 +30,9 @@ PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER);
 static const Game *const games[TITLE_GAME_COUNT] = {
     [TITLE_SLITHER] = &coil_game, [TITLE_AGAR] = &mote_game,
     [TITLE_DIEP] = &tank_game, [TITLE_BOARDS] = &board_game, [TITLE_CARDS] = &card_game,
-    [TITLE_BLOCKS] = &blocks_game, [TITLE_RUNNER] = &runner_game, [TITLE_SLANT] = &slant_game
+    [TITLE_BLOCKS] = &blocks_game, [TITLE_RUNNER] = &runner_game, [TITLE_SLANT] = &slant_game,
+    [TITLE_COLOR_PATHS] = &puzzle_games[PUZZLE_FLOW], [TITLE_MAHJONG] = &puzzle_games[PUZZLE_MAHJONG],
+    [TITLE_CRATE_SHIFT] = &puzzle_games[PUZZLE_WAREHOUSE]
 };
 static const unsigned dpad = PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_LEFT | PSP_CTRL_RIGHT;
 
@@ -327,6 +330,7 @@ typedef struct {
     uint8_t language;
     uint8_t language_padding[3];
     ChessControl chess_control;
+    uint8_t puzzle;
 } Settings;
 const char *const board_theme_names[THEME_COUNT] = {"Walnut", "Marble", "Tournament", "Midnight"};
 
@@ -467,6 +471,7 @@ int main(void)
     CardTitle card = CARD_SOLITAIRE;
     unsigned card_bots[CARD_TITLE_COUNT] = {0, 0, 2, 2, 2, 2};
     unsigned tab = 0, trophy_cursor = 0;
+    int puzzle = PUZZLE_FLOW;
     int header_focus = -1;     /* -1 the games, 0 the settings cog, 1 the trophy button */
     bool trophies_open = false;
     achievements_load();
@@ -492,7 +497,8 @@ int main(void)
         if (!settings.music == audio_music_enabled()) audio_toggle_music();
         if (!settings.effects == audio_effects_enabled()) audio_toggle_effects();
         if (settings.difficulty < DIFFICULTY_COUNT) difficulty = settings.difficulty;
-        if (settings.tab <= 2) tab = settings.tab;
+        if (settings.tab < LAUNCHER_TAB_COUNT) tab = settings.tab;
+        if (settings.puzzle < PUZZLE_COUNT) puzzle = settings.puzzle;
         if (settings.arena <= TITLE_DIEP || settings.arena == TITLE_BLOCKS || settings.arena == TITLE_RUNNER || settings.arena == TITLE_SLANT) arena = settings.arena;
         if (settings.board < BOARD_TITLE_COUNT) board = settings.board;
         if (settings.card < CARD_TITLE_COUNT) card = settings.card;
@@ -527,7 +533,7 @@ int main(void)
         settings.board_theme = arcade_options.board_theme; settings.theme_present = 1; \
         settings.sol_ladder = (uint8_t)sol_mode; settings.ladder_present = 1; \
         settings.font = (uint8_t)ui_font_preference; settings.language = (uint8_t)ui_language; \
-        settings.chess_control = chess_control; \
+        settings.chess_control = chess_control; settings.puzzle = (uint8_t)puzzle; \
         for (int i = 0; i < BOARD_TITLE_COUNT; ++i) settings.board_levels[i] = board_levels[i]; \
         for (int i = 0; i < CARD_TITLE_COUNT; ++i) settings.card_bots[i] = card_bots[i]; \
         save_settings(&settings); \
@@ -623,7 +629,8 @@ int main(void)
                     current = loaded;
                     launched = true;
                     menu_focus = MENU_PRIMARY;
-                    if (index <= TITLE_DIEP || index >= TITLE_BLOCKS) { tab = 0; arena = (TitleGame)index; }
+                    if (index >= TITLE_COLOR_PATHS) { tab = LAUNCHER_PUZZLE_TAB; puzzle = (int)index - TITLE_COLOR_PATHS; }
+                    else if (index <= TITLE_DIEP || index >= TITLE_BLOCKS) { tab = 0; arena = (TitleGame)index; }
                     else if (index == TITLE_BOARDS) {
                         tab = 1;
                         BoardTitle loaded_board = board_current_title();
@@ -844,33 +851,39 @@ int main(void)
                 TitleGame previous_arena = arena;
                 BoardTitle previous_board = board;
                 CardTitle previous_card = card;
+                int previous_puzzle = puzzle;
 #ifdef __3DS__
                 /* the lower screen: a tab, or a cover (which opens it) */
                 int tapped = save_panel_is_open() ? -1 : bottom_touch_tap();
-                if (tapped >= LAUNCHER_TOUCH_TAB && tapped < LAUNCHER_TOUCH_TAB + 3) {
+                if (tapped >= LAUNCHER_TOUCH_TAB && tapped < LAUNCHER_TOUCH_TAB + LAUNCHER_TAB_COUNT) {
                     tab = (unsigned)(tapped - LAUNCHER_TOUCH_TAB);
                     header_focus = -1;
-                } else if (tapped >= 0 && tapped < 6) {
+                } else if (tapped >= 0 && tapped < (tab == LAUNCHER_PUZZLE_TAB ? PUZZLE_COUNT : 6)) {
                     static const TitleGame order[] = {TITLE_SLITHER, TITLE_AGAR, TITLE_DIEP,
                                                       TITLE_BLOCKS, TITLE_RUNNER, TITLE_SLANT};
                     if (tab == 0) arena = order[tapped];
                     else if (tab == 1) board = (BoardTitle)tapped;
-                    else card = (CardTitle)tapped;
+                    else if (tab == 2) card = (CardTitle)tapped;
+                    else puzzle = tapped;
                     header_focus = -1;
                     input.pressed |= PSP_CTRL_CROSS;
                 }
 #endif
                 if (input.pressed & PSP_CTRL_LTRIGGER) { if (tab) --tab; }
-                else if (input.pressed & PSP_CTRL_RTRIGGER) { if (tab < 2) ++tab; }
+                else if (input.pressed & PSP_CTRL_RTRIGGER) { if (tab + 1 < LAUNCHER_TAB_COUNT) ++tab; }
                 else if (header_focus >= 0) {
                     /* the corner buttons: left and right between them, down back to the games */
                     if (direction == PSP_CTRL_LEFT && header_focus == 1) { header_focus = 0; audio_play(SFX_MENU); }
                     else if (direction == PSP_CTRL_RIGHT && header_focus == 0) { header_focus = 1; audio_play(SFX_MENU); }
                     else if (direction == PSP_CTRL_DOWN) { header_focus = -1; audio_play(SFX_MENU); }
                 }
-                else if (direction == PSP_CTRL_UP && (tab == 0 ? arena <= TITLE_DIEP : tab == 1 ? board < 3 : card < 3)) {
+                else if (direction == PSP_CTRL_UP && (tab == 0 ? arena <= TITLE_DIEP : tab == 1 ? board < 3 : tab == 2 ? card < 3 : true)) {
                     header_focus = 0;
                     audio_play(SFX_MENU);
+                }
+                else if (tab == LAUNCHER_PUZZLE_TAB) {
+                    if (direction == PSP_CTRL_LEFT && puzzle > 0) --puzzle;
+                    else if (direction == PSP_CTRL_RIGHT && puzzle + 1 < PUZZLE_COUNT) ++puzzle;
                 }
                 else if (tab == 2) card = move_card_focus(card, direction);
                 else if (tab == 1) board = move_board_focus(board, direction);
@@ -887,7 +900,8 @@ int main(void)
                     else if (direction == PSP_CTRL_RIGHT && gc < 2) ++gc;
                     arena = grid[gr][gc];
                 }
-                if (tab != previous_tab || arena != previous_arena || board != previous_board || card != previous_card)
+                if (tab != previous_tab || arena != previous_arena || board != previous_board ||
+                    card != previous_card || puzzle != previous_puzzle)
                     audio_play(SFX_MENU);
                 if ((input.pressed & PSP_CTRL_CROSS) && header_focus >= 0) {
                     if (header_focus == 0) options = TITLE_MUSIC;
@@ -901,7 +915,10 @@ int main(void)
                     trophy_cursor = 0;
                     audio_play(SFX_MENU);
                 } else if (input.pressed & PSP_CTRL_CROSS) {
-                    if (tab) {
+                    if (tab == LAUNCHER_PUZZLE_TAB) {
+                        launch = &puzzle_games[puzzle];
+                        achievement_game_played(ACH_PUZZLE_SLOT + (unsigned)puzzle);
+                    } else if (tab) {
                         launcher_sol_mode = (uint8_t)sol_mode;
                         launcher_chess_control = chess_control;
                         setup = tab == 2 && card == CARD_SOLITAIRE ? CARD_SETUP_LADDER : BOARD_SETUP_MODE;
@@ -968,7 +985,9 @@ int main(void)
         else {
             launcher_set_header(options == TITLE_OPTIONS_CLOSED && !trophies_open ? header_focus : -1,
                                 trophies_open ? (int)trophy_cursor : -1);
-            launcher_draw(tab == 2 ? TITLE_CARDS : tab == 1 ? TITLE_BOARDS : arena, board, card, setup_level,
+            TitleGame title = tab == LAUNCHER_PUZZLE_TAB ? (TitleGame)(TITLE_COLOR_PATHS + puzzle) :
+                              tab == 2 ? TITLE_CARDS : tab == 1 ? TITLE_BOARDS : arena;
+            launcher_draw(title, board, card, setup_level,
                            difficulty, options, quit, setup, setup_two_players, setup_color_level, setup_low_score);
         }
         save_panel_draw();

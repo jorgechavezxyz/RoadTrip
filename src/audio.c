@@ -113,7 +113,8 @@ static const Sound sounds[SFX_COUNT] = {
     [SFX_CHECK]     = {410,525, 225,2600, BELL,   2},
     [SFX_LOSS]      = {302,126, 400,3000, PLUCK,  1},
     [SFX_DRAW]      = {440,392, 265,2250, SINE,   1},
-    [SFX_NEAR_MISS] = {1150,330, 170,2400, NOISE,  2}  /* a falling whoosh */
+    [SFX_NEAR_MISS] = {1150,330, 170,2400, NOISE,  2}, /* a falling whoosh */
+    [SFX_PATH_LINK] = {440, 880, 210,2700, BELL, 2}
 };
 
 typedef struct {
@@ -167,7 +168,17 @@ static const Song songs[MUSIC_COUNT] = {
         {12,REST,REST,15,REST,12,REST,REST,11,REST,REST,12,REST,15,17,REST}, PLUCK,true,true,2},
     /* driving synthwave arpeggios for Slant: Am, F, C, G */
     [MUSIC_SLANT]    = {112,{45,45,41,41,48,48,43,43},0x03,
-        {12,15,19,24,19,15,12,19,12,15,19,22,24,22,19,15}, PLUCK,true,true,2}
+        {12,15,19,24,19,15,12,19,12,15,19,22,24,22,19,15}, PLUCK,true,true,2},
+    [MUSIC_MAHJONG] = {284,{50,45,47,43,50,48,43,45},0x24,
+        {19,REST,24,REST,21,19,REST,16,REST,19,REST,14,16,REST,19,REST}, KOTO,false,false,3},
+    [MUSIC_MAHJONG_RAIN] = {312,{47,43,45,42,47,43,40,42},0x49,
+        {26,REST,REST,21,REST,24,REST,REST,19,REST,22,REST,REST,19,REST,REST}, BELL,false,false,6},
+    [MUSIC_MAHJONG_LANTERNS] = {226,{48,52,53,55,48,57,53,55},0x22,
+        {16,REST,19,24,REST,21,19,REST,14,16,REST,19,REST,24,21,REST}, EPIANO,false,true,3},
+    [MUSIC_PATHS]  = {182,{45,48,41,43,45,48,50,43},0x51,
+        {19,REST,24,REST,21,REST,19,17,REST,19,24,REST,26,24,19,REST}, EPIANO,false,true,3},
+    [MUSIC_CRATES] = {172,{41,41,46,48,41,44,46,48},0x33,
+        {12,REST,19,REST,15,REST,19,22,REST,19,17,REST,15,REST,12,REST}, PLUCK,true,true,2}
 };
 
 typedef struct {
