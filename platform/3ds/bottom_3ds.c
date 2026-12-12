@@ -2,6 +2,7 @@
  * running game may fill; and the controls of the current screen as buttons
  * that can be touched (a touch holds that button, like pressing it). */
 #include "platform_3ds.h"
+#include "locale.h"
 #include "blocks.h"
 #include "launcher.h"
 #include "runner.h"
@@ -161,6 +162,8 @@ void bottom_box(int x, int y, int w, int h)
 /* Up to `lines` lines of text wrapped to `width`; returns the lines used. */
 static int wrap(int x, int y, int width, int lines, Color color, const char *text)
 {
+    int localized = locale_wrapped(x, y, width, lines, color, text);
+    if (localized >= 0) return localized;
     int used = 0;
     char line[96];
     while (*text && used < lines) {
@@ -197,19 +200,6 @@ static const char *display_name(void)
     if (game == &board_game) return board_title_name(board_current_title());
     if (game == &card_game) return card_title_name(card_current_title());
     return game->name;
-}
-
-/* Copy text, shortened with ".." to fit width pixels. */
-static void fit(char *out, size_t size, const char *text, int width)
-{
-    snprintf(out, size, "%s", text);
-    size_t length = strlen(out);
-    while (length > 2 && label_width(1, out) > width) {
-        --length;
-        out[length - 2] = '.';
-        out[length - 1] = '.';
-        out[length] = 0;
-    }
 }
 
 static void draw_header(void)
@@ -325,13 +315,15 @@ static int draw_hints(void)
         unsigned keys[4], key_count = hint_arrows(hints[i].button, keys);
         if (key_count) {
             /* arrow keys, then the label in what room is left */
-            int key_w = key_count == 4 ? 22 : 26, keys_w = (int)key_count * (key_w + 2) - 2;
-            char text[HINT_TEXT];
+            const char *text = hints[i].action;
+            int key_w = key_count == 4 ? (w < 120 && *text ? 16 : 22) : 26;
+            int keys_w = (int)key_count * (key_w + 2) - 2;
             int room = w - keys_w - 10;
-            if (room >= 24) fit(text, sizeof(text), hints[i].action, room);
-            else text[0] = 0;
-            int text_w = text[0] ? label_width(1, text) + 6 : 0;
-            int left = x + (w - keys_w - text_w) / 2;
+            int text_w = label_width(1, text);
+            if (text_w > room) text_w = room;
+            int label_gap = text_w > 0 ? 6 : 0;
+            if (text_w < 0) text_w = 0;
+            int left = x + (w - keys_w - label_gap - text_w) / 2;
             for (unsigned k = 0; k < key_count; ++k) {
                 int kx = left + (int)k * (key_w + 2);
                 bool lit = ((touched_bits | pressed_bits) & keys[k]) != 0;
@@ -339,7 +331,7 @@ static int draw_hints(void)
                 raised_button(kx, y, key_w, BUTTON_H, lit);
                 arrow(kx + key_w / 2, y + (lit ? 2 : 0) + (BUTTON_H - 2) / 2, keys[k], lit ? UI_ACCENT : UI_TEXT);
             }
-            if (text[0]) label(left + keys_w + 6, y + (BUTTON_H - 2 - 8) / 2, 1, UI_MUTED, text);
+            ui_label_fit(left + keys_w + label_gap, y + (BUTTON_H - 2 - 8) / 2, text_w, UI_MUTED, text);
             continue;
         }
         unsigned bits = button_bits(hints[i].button);
@@ -355,14 +347,15 @@ static int draw_hints(void)
             rect(x + 1, y + 2, w - 2, 1, RGB(9, 11, 14));
         }
         int icon_w = button_width(hints[i].button);
-        char text[HINT_TEXT];
-        fit(text, sizeof(text), hints[i].action, w - icon_w - 13);
+        const char *text = hints[i].action;
+        int room = w - icon_w - 13;
         int text_w = label_width(1, text);
+        if (text_w > room) text_w = room;
         int left = x + (w - icon_w - 5 - text_w) / 2;
         if (left < x + 4) left = x + 4;
         int icon_y = y + (BUTTON_H - 2 - 14) / 2;
         button_icon(left, icon_y, hints[i].button, UI_TEXT);
-        label(left + icon_w + 5, icon_y + 3, 1, bits ? UI_TEXT : UI_MUTED, text);
+        ui_label_fit(left + icon_w + 5, icon_y + 3, text_w, bits ? UI_TEXT : UI_MUTED, text);
     }
     return top;
 }

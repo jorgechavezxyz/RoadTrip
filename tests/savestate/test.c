@@ -117,11 +117,38 @@ int main(void)
     CHECK(save_slot_read(2, &other) && other_b == 42 && other_a[9] == 1.25);
     CHECK(!save_slot_read(2, &hooks)); /* another game's layout */
 
+    /* A new tail can be added after both original region lists. */
+    int tail = 99;
+    const SaveRegion appended[] = {SAVE_REGION(tail)};
+    SaveHooks extended = other;
+    extended.appended = appended;
+    extended.appended_count = 1;
+    save_slot_check(&slots[2], &extended);
+    CHECK(slots[2].status == SLOT_OK);
+    CHECK(save_slot_read(2, &extended) && tail == 0 && other_b == 42);
+    tail = 73;
+    CHECK(save_slot_write(2, 3, &extended));
+    tail = other_b = 0;
+    CHECK(save_slot_read(2, &extended) && tail == 73 && other_b == 42);
+
     /* overwrite a slot with another game */
     fill(3);
     CHECK(save_slot_write(2, 5, &hooks));
     save_slots_scan(slots);
     CHECK(slots[2].game == 5 && slots[2].stamp > slots[0].stamp);
+
+    /* Losing power between the two PSP renames leaves the prior save. */
+    CHECK(rename("state3.sav", "state3.bak") == 0);
+    save_slots_scan(slots);
+    CHECK(slots[2].status == SLOT_OK && slots[2].game == 5);
+    fill(4);
+    CHECK(save_slot_read(2, &hooks) && score == 300);
+    CHECK(save_slot_write(2, 5, &hooks));
+    CHECK(rename("state3.sav", "state3.bak") == 0);
+    save_slot_delete(2);
+    save_slots_scan(slots);
+    CHECK(slots[2].status == SLOT_EMPTY);
+    CHECK(save_slot_write(2, 5, &hooks));
 
     /* a flipped byte in the payload fails the checksum; state untouched */
     corrupt("state3.sav", 200);

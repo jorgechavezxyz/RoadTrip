@@ -1,0 +1,9914 @@
+{
+  "  Bust": [
+    "胸围",
+    "बस्ट",
+    "busto",
+    "تمثال نصفي"
+  ],
+  "  Win": [
+    "赢",
+    "जीतो",
+    "ganar",
+    "فوز"
+  ],
+  " again": [
+    "再次",
+    "पुनः",
+    "otra vez",
+    "مرة أخرى"
+  ],
+  " again spends the pass": [
+    "再次花费通行证",
+    "फिर से पास खर्च करता है",
+    "otra vez pasa el pase",
+    "مرة أخرى يقضي التمريرة"
+  ],
+  " before you continue": [
+    "在你继续之前",
+    "इससे पहले कि आप जारी रखें",
+    "antes de continuar",
+    "قبل المتابعة"
+  ],
+  " between turns": [
+    "转弯之间",
+    "घुमावों के बीच",
+    "entre turnos",
+    "بين المنعطفات"
+  ],
+  " cashes in": [
+    "兑现",
+    "में नकद",
+    "cobra en",
+    "يصرف في"
+  ],
+  " ends it": [
+    "结束它",
+    "इसे समाप्त करता है",
+    "lo termina",
+    "ينهيها"
+  ],
+  " in the air dashes; again to stop": [
+    "在空中划破；再次停止",
+    "हवा के थपेड़ों में; फिर से रुकने के लिए",
+    "en el aire guiones; otra vez para parar",
+    "في شرطات الهواء. مرة أخرى للتوقف"
+  ],
+  " in the air flips gravity; hold to float": [
+    "在空中翻转重力；按住浮动",
+    "हवा में गुरुत्वाकर्षण प्रवाहित होता है; तैरने के लिए पकड़ें",
+    "en el aire gira la gravedad; mantener para flotar",
+    "وفي الهواء تقلب الجاذبية؛ عقد لتطفو"
+  ],
+  " or turning the stock cashes in": [
+    "或将股票套现",
+    "या स्टॉक को नकद में बदलना",
+    "o convertir las acciones en efectivo",
+    "أو تحويل أموال الأسهم"
+  ],
+  " to Player 1": [
+    "给玩家1",
+    "खिलाड़ी 1 के लिए",
+    "al jugador 1",
+    "للاعب 1"
+  ],
+  " to Player 2": [
+    "给玩家2",
+    "खिलाड़ी 2 को",
+    "al jugador 2",
+    "للاعب 2"
+  ],
+  " to fall slower": [
+    "下降得慢一些",
+    "धीमी गति से गिरना",
+    "caer más lento",
+    "لتسقط بشكل أبطأ"
+  ],
+  " to go higher": [
+    "走得更高",
+    "और ऊपर जाना",
+    "ir más alto",
+    "للذهاب أعلى"
+  ],
+  " undoes, R gives a hint.": [
+    "撤消，R 给出提示。",
+    "पूर्ववत करता है, आर एक संकेत देता है।",
+    "deshace, R da una pista.",
+    "التراجع، R يعطي تلميحا."
+  ],
+  " undoes, Select deals again": [
+    "撤消，再次选择交易",
+    "पूर्ववत करता है, फिर से सौदे चुनें",
+    "deshace, selecciona ofertas nuevamente",
+    "التراجع، حدد الصفقات مرة أخرى"
+  ],
+  " when you are done": [
+    "当你完成时",
+    "जब आपका काम पूरा हो जाए",
+    "cuando hayas terminado",
+    "عند الانتهاء"
+  ],
+  "%d of %d": [
+    "qz00zq 的 qz01zq",
+    "qz00zq का qz01zq",
+    "qz00zq de qz01zq",
+    "qz00zq من qz01zq"
+  ],
+  "%d sides  %d m": [
+    "qz00zq 边 qz01zq m",
+    "qz00zq भुजाएँ qz01zq मी",
+    "qz00zq lados qz01zq m",
+    "جوانب qz00zq qz01zq م"
+  ],
+  "%d to %d": [
+    "qz00zq 至 qz01zq",
+    "qz00zq से qz01zq",
+    "qz00zq a qz01zq",
+    "من qz00zq إلى qz01zq"
+  ],
+  "%d.%d to %d.%d": [
+    "qz00zq.qz01zq 至 qz02zq.qz03zq",
+    "qz00zq.qz01zq से qz02zq.qz03zq",
+    "qz00zq.qz01zq a qz02zq.qz03zq",
+    "من qz00zq.qz01zq إلى qz02zq.qz03zq"
+  ],
+  "%s\nFlux Shards %u": [
+    "qz00zq\n通量碎片 qz01zq",
+    "qz00zq\nफ्लक्स शार्ड्स qz01zq",
+    "qz00zq\nFragmentos de flujo qz01zq",
+    "qz00zq\nشظايا التدفق qz01zq"
+  ],
+  "%s   |   %d / 3 selected": [
+    "qz00zq |   qz01zq / 3 已选择",
+    "qz00zq |   qz01zq / 3 चयनित",
+    "qz00zq |   qz01zq / 3 seleccionados",
+    "qz00zq |   qz01zq / 3 محدد"
+  ],
+  "%s  (sells for %u)": [
+    "qz00zq（以 qz01zq 出售）",
+    "qz00zq (qz01zq के लिए बेचता है)",
+    "qz00zq (se vende por qz01zq)",
+    "qz00zq (يبيع لـ qz01zq)"
+  ],
+  "%s %s, %u moves   Won %u of %u": [
+    "qz00zq qz01zq、qz02zq 移动 赢了 qz04zq 的 qz03zq",
+    "qz00zq qz01zq, qz02zq चालें qz04zq का जीता qz03zq",
+    "qz00zq qz01zq, qz02zq se mueve Ganó qz03zq de qz04zq",
+    "qz00zq qz01zq، حركات qz02zq فاز بها qz03zq من qz04zq"
+  ],
+  "%s DX": [
+    "qz00zq DX",
+    "qz00zq DX",
+    "qz00zqDX",
+    "qz00zq دي اكس"
+  ],
+  "%s and %u moves": [
+    "qz00zq 和 qz01zq 移动",
+    "qz00zq और qz01zq चलता है",
+    "Movimientos qz00zq y qz01zq",
+    "يتحرك qz00zq و qz01zq"
+  ],
+  "%s ate %s": [
+    "qz00zq 吃了 qz01zq",
+    "qz00zq ने qz01zq खा लिया",
+    "qz00zq comió qz01zq",
+    "qz00zq أكل qz01zq"
+  ],
+  "%s destroyed %s": [
+    "qz00zq 摧毁了 qz01zq",
+    "qz00zq ने qz01zq को नष्ट कर दिया",
+    "qz00zq destruido qz01zq",
+    "تم تدمير qz00zq qz01zq"
+  ],
+  "%s of %s": [
+    "qz00zq 的 qz01zq",
+    "qz00zq का qz01zq",
+    "qz00zq de qz01zq",
+    "qz00zq من qz01zq"
+  ],
+  "%s polish": [
+    "qz00zq 波兰语",
+    "qz00zq पॉलिश",
+    "qz00zq polaco",
+    "البولندية qz00zq"
+  ],
+  "%s score no pips": [
+    "qz00zq 得分 无点数",
+    "qz00zq स्कोर कोई पिप्स नहीं",
+    "qz00zq no obtiene puntos",
+    "qz00zq يسجل أي نقطة"
+  ],
+  "%s took out %s": [
+    "qz00zq 拿出了 qz01zq",
+    "qz00zq ने qz01zq निकाला",
+    "qz00zq sacó qz01zq",
+    "أخرج qz00zq qz01zq"
+  ],
+  "%s's turn": [
+    "轮到qz00zq了",
+    "qz00zq की बारी",
+    "el turno de qz00zq",
+    "دور qz00zq"
+  ],
+  "%u cards": [
+    "qz00zq卡",
+    "qz00zq कार्ड",
+    "tarjetas qz00zq",
+    "بطاقات qz00zq"
+  ],
+  "%u cards  %u sets": [
+    "qz00zq 卡 qz01zq 套",
+    "qz00zq कार्ड qz01zq सेट",
+    "tarjetas qz00zq conjuntos qz01zq",
+    "مجموعات بطاقات qz00zq qz01zq"
+  ],
+  "%u cards in hand": [
+    "qz00zq 手中牌",
+    "हाथ में qz00zq कार्ड",
+    "qz00zq tarjetas en mano",
+    "بطاقات qz00zq في متناول اليد"
+  ],
+  "%u left": [
+    "qz00zq 左",
+    "qz00zq बायाँ",
+    "qz00zq izquierda",
+    "اليسار qz00zq"
+  ],
+  "%u left%s": [
+    "qz00zq 左qz01zq",
+    "qz00zq बायांqz01zq",
+    "qz00zq izquierdaqz01zq",
+    "qz00zq اليسارqz01zq"
+  ],
+  "%u m   Best %u m": [
+    "qz00zq m 最佳 qz01zq m",
+    "qz00zq m सर्वश्रेष्ठ qz01zq m",
+    "qz00zq m Mejor qz01zq m",
+    "qz00zq m أفضل qz01zq m"
+  ],
+  "%u m   Best %u m\nFlux Shards %u": [
+    "qz00zq m 最佳 qz01zq m\n通量碎片 qz02zq",
+    "qz00zq m सर्वश्रेष्ठ qz01zq m\nफ्लक्स शार्ड्स qz02zq",
+    "qz00zq m Mejor qz01zq m\nFragmentos de flujo qz02zq",
+    "qz00zq m أفضل qz01zq m\nFlux Shards qz02zq"
+  ],
+  "%u min": [
+    "qz00zq 分钟",
+    "qz00zq मिनट",
+    "qz00zq min",
+    "qz00zq د"
+  ],
+  "%u moves": [
+    "qz00zq 移动",
+    "qz00zq चलता है",
+    "movimientos qz00zq",
+    "التحركات qz00zq"
+  ],
+  "%u moves  %s": [
+    "qz00zq 移动 qz01zq",
+    "qz00zq qz01zq चलता है",
+    "qz00zq mueve qz01zq",
+    "يتحرك qz00zq qz01zq"
+  ],
+  "%u of %u": [
+    "qz00zq 的 qz01zq",
+    "qz00zq का qz01zq",
+    "qz00zq de qz01zq",
+    "qz00zq من qz01zq"
+  ],
+  "%u of %u slots": [
+    "qz00zq 共 qz01zq 插槽",
+    "qz01zq स्लॉट्स का qz00zq",
+    "qz00zq de ranuras qz01zq",
+    "qz00zq من فتحات qz01zq"
+  ],
+  "%u of %u unlocked": [
+    "qz01zq 的 qz00zq 已解锁",
+    "qz01zq का qz00zq अनलॉक किया गया",
+    "qz00zq de qz01zq desbloqueado",
+    "تم فتح qz00zq من qz01zq"
+  ],
+  "%u played": [
+    "qz00zq 玩过",
+    "qz00zq खेला",
+    "qz00zq jugado",
+    "لعبت qz00zq"
+  ],
+  "%u players  %u cards in hand": [
+    "qz00zq 玩家 qz01zq 手中牌",
+    "qz00zq खिलाड़ी हाथ में qz01zq कार्ड",
+    "qz00zq jugadores qz01zq cartas en mano",
+    "لاعبو qz00zq، بطاقات qz01zq في متناول اليد"
+  ],
+  "%u players  Score %u": [
+    "qz00zq 玩家评分 qz01zq",
+    "qz00zq खिलाड़ी स्कोर qz01zq",
+    "qz00zq jugadores Puntuación qz01zq",
+    "لاعبو qz00zq يسجلون qz01zq"
+  ],
+  "%u points": [
+    "qz00zq 积分",
+    "qz00zq अंक",
+    "puntos qz00zq",
+    "نقاط qz00zq"
+  ],
+  "%u points   %u cards home": [
+    "qz00zq积分 qz01zq卡首页",
+    "qz00zq अंक qz01zq कार्ड होम",
+    "qz00zq puntos qz01zq tarjetas inicio",
+    "نقاط qz00zq qz01zq بطاقات المنزل"
+  ],
+  "%u points%s": [
+    "qz00zq 积分qz01zq",
+    "qz00zq अंकqz01zq",
+    "qz00zq puntosqz01zq",
+    "نقاط qz00zqqz01zq"
+  ],
+  "%u pts": [
+    "qz00zq 分",
+    "qz00zq अंक",
+    "qz00zq puntos",
+    "نقاط qz00zq"
+  ],
+  "%u sets": [
+    "qz00zq套",
+    "qz00zq सेट",
+    "conjuntos qz00zq",
+    "مجموعات qz00zq"
+  ],
+  "%u sets%s": [
+    "qz00zq 设置qz01zq",
+    "qz00zq setqz01zq",
+    "qz00zq conjuntosqz01zq",
+    "مجموعات qz00zqqz01zq"
+  ],
+  "%u skins": [
+    "qz00zq 皮肤",
+    "qz00zq खाल",
+    "qz00zq pieles",
+    "جلود qz00zq"
+  ],
+  "%u skins   page %u of %u": [
+    "qz00zq 皮肤页面 qz01zq 的 qz02zq",
+    "qz00zq खाल पृष्ठ qz01zq qz02zq का",
+    "qz00zq página de máscaras qz01zq de qz02zq",
+    "صفحة جلود qz00zq qz01zq من qz02zq"
+  ],
+  "%u/52 home  %u moves  %s": [
+    "qz00zq/52 家 qz01zq 搬家 qz02zq",
+    "qz00zq/52 होम qz01zq qz02zq चलता है",
+    "qz00zq/52 inicio qz01zq mueve qz02zq",
+    "qz00zq/52 المنزل qz01zq يتحرك qz02zq"
+  ],
+  "+%u heat": [
+    "+qz00zq 热度",
+    "+qz00zq ताप",
+    "+qz00zq calor",
+    "+qz00zq الحرارة"
+  ],
+  "+%u pips": [
+    "+qz00zq 点",
+    "+qz00zq पिप्स",
+    "+qz00zq pips",
+    "+qz00zq نقطة"
+  ],
+  "+%u pips  +%u heat": [
+    "+qz00zq 点 +qz01zq 热度",
+    "+qz00zq पिप्स +qz01zq ताप",
+    "+qz00zq pips +qz01zq calor",
+    "+qz00zq نقطة +qz01zq الحرارة"
+  ],
+  "+%u sec": [
+    "+qz00zq 秒",
+    "+qz00zq सेकंड",
+    "+qz00zq s",
+    "+qz00zq ث"
+  ],
+  "+2 marks for each deal cleared": [
+    "每完成一笔交易 +2 分",
+    "प्रत्येक सौदे के लिए +2 अंक स्वीकृत",
+    "+2 puntos por cada trato completado",
+    "+2 علامات لكل صفقة تم مسحها"
+  ],
+  ", or ": [
+    ", 或",
+    ", या",
+    ", o",
+    "أو"
+  ],
+  "-Wunused-const-variable": [
+    "-Wunused-const-变量",
+    "-वुनयूज्ड-कॉन्स्ट-वेरिएबल",
+    "-Wunused-const-variable",
+    "-Wunused-const-variable"
+  ],
+  "-Wunused-variable": [
+    "-Wunused-变量",
+    "-वुनयूज्ड-वेरिएबल",
+    "-Wunused-variable",
+    "-Wunused-متغير"
+  ],
+  "..........ooo...": [
+    "…………哦……",
+    "..........ओह...",
+    "..........ooo...",
+    "..........اوه..."
+  ],
+  ".........oAAAo..": [
+    "……啊啊啊……",
+    ".........ओएएओ..",
+    ".........oAAAo..",
+    ".........يااااو.."
+  ],
+  ".........oAwAo..": [
+    "……呜呜呜..",
+    ".........ओआवाओ..",
+    ".........oAwAo..",
+    ".........اوواو.."
+  ],
+  ".......AA.......": [
+    "......AA......",
+    ".......एए.......",
+    "......AA.......",
+    ".......أأ......."
+  ],
+  ".......oAo.oo...": [
+    "......oAo.o...",
+    ".......ओअओ.ऊ...",
+    ".......oAo.oo...",
+    ".......oAo.oo..."
+  ],
+  ".......oo.......": [
+    "......哦......",
+    ".......ओह.......",
+    "....... oh.......",
+    ".......آو......."
+  ],
+  ".......ww.......": [
+    "......WW......",
+    ".......वाह.......",
+    ".......ww.......",
+    ".......www......."
+  ],
+  "......oAAo......": [
+    "……啊啊啊……",
+    "......ओएएओ......",
+    "......oAAo......",
+    "......يااااو......"
+  ],
+  "......oHHo......": [
+    "……呵呵……",
+    "......ओहहो......",
+    "......oHHo......",
+    "......اه هو......"
+  ],
+  "......oooo......": [
+    "......呜呜......",
+    "......ऊऊऊ......",
+    "......oooooo......",
+    "......اوه......"
+  ],
+  "......owwo......": [
+    "……呜呜……",
+    "......ओउवो......",
+    "......oww......",
+    "......آوو......"
+  ],
+  ".....oAAAAo.....": [
+    "......o啊啊啊......",
+    "....ओएएएएओ...",
+    ".....oAAAAo.....",
+    ".....اوااا....."
+  ],
+  ".....oAAAo......": [
+    "......oAAAo......",
+    "......ओएएओ......",
+    ".....oAAAao......",
+    ".....يااااااو......"
+  ],
+  ".....oHHHHo.....": [
+    "……呵呵呵呵……",
+    "..ओह्ह्ह्हहो..",
+    ".....oHHHHo.....",
+    ".....هههههه....."
+  ],
+  ".....oHHhho.....": [
+    "……呵呵……",
+    "..ओह्ह्हो..",
+    ".....oHHhho.....",
+    ".....اههههه....."
+  ],
+  ".....oHhhho.....": [
+    "……呵呵……",
+    "..ओह्ह्हो..",
+    ".....oHhhho.....",
+    ".....اههههه....."
+  ],
+  ".....oho.oho....": [
+    "......哦哦哦......",
+    "..ओहो.ओहो....",
+    ".....oho.oho....",
+    ".....اوه.اوهو...."
+  ],
+  ".....oo...oo....": [
+    "……呜……呜……",
+    "..ऊँ...ऊँ....",
+    ".....oo...oo....",
+    ".....أوه...أوه...."
+  ],
+  ".....oooooo.....": [
+    "......呜呜......",
+    "..ओउउउउउउउउउउउउउउउउउउउउउउउउउउउउउउउउ...",
+    "......oooooo.....",
+    ".....اووووو....."
+  ],
+  ".....ooooooo....": [
+    "……呜呜……",
+    "..ऊऊऊऊऊ....",
+    ".....oooooo....",
+    ".....اووووو...."
+  ],
+  ".....oooooooo...": [
+    "……呜呜……",
+    "....ऊऊऊऊऊ...",
+    ".....oooooooo...",
+    ".....اوووووو..."
+  ],
+  ".....osssso.....": [
+    "......osssso......",
+    "..ओस्स्सो....",
+    ".....osssso.....",
+    ".....اوسسو ....."
+  ],
+  "....o.oooo.o....": [
+    "……噢噢噢……",
+    "....ओ.ओ.ओ..ओ....",
+    "....o.oooo.o....",
+    "....o.oooo.o...."
+  ],
+  "....oA.A.Ao.....": [
+    "……啊啊啊啊……",
+    "....ओ.ए.ए.ए.ओ....",
+    "....oA.A.Ao.....",
+    "....oA.A.Ao ....."
+  ],
+  "....oAAAAAAo....": [
+    "....o啊啊啊啊...",
+    "....ओएएएएएएओ....",
+    "....oAAAAAAo....",
+    "....يااااااااو...."
+  ],
+  "....oAwAwAwo....": [
+    "……呜呜呜……",
+    "....ओआवाआवो....",
+    "....oAwAwAwo....",
+    "....اوواواوو...."
+  ],
+  "....oHHHHhho....": [
+    "……啊啊啊啊……",
+    "....ओह्ह्ह्हह्हो....",
+    "....oHHHHhho....",
+    ".... ههههههههههههههههههههههههههههههههههههههههه"
+  ],
+  "....oHHhhhho....": [
+    "……啊啊啊……",
+    "....ओह्ह्ह्हहो....",
+    "....oHHhhhho....",
+    "....اهههههههههههههههههههههههههههههههههه"
+  ],
+  "....oHhhhhso....": [
+    "……啊啊啊所以……",
+    "....ओह्ह्ह्हसो....",
+    "....oHhhhhso....",
+    "....اهههههههههههههههههههههههههههههههههههههههه"
+  ],
+  "....oho..oho....": [
+    "……哦哦……哦哦……",
+    "....ओहो..ओहो....",
+    "....oho..oho....",
+    ".... أوه.. أوه...."
+  ],
+  "....oo....oo....": [
+    "……呜……呜……",
+    "....उ....उ....",
+    "....oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo",
+    "....أوه...أوه...."
+  ],
+  "....ooHHHHoo....": [
+    "……呜呜呜……",
+    "....ओह्ह्ह्हहू....",
+    "....ooHHHHhoo....",
+    "....اهههههههههههههههههههههههههههه"
+  ],
+  "....oooo....": [
+    "……呜呜……",
+    "....उउउ....",
+    "....oooo....",
+    "....اوه...."
+  ],
+  "....oooooo.o....": [
+    "……呜呜呜……",
+    "....ओओओओओ.ओ....",
+    "....oooooo.o....",
+    "....oooooo.o...."
+  ],
+  "....oooooooAAo..": [
+    "....呜呜呜..",
+    "....ओओओओओओएएओ..",
+    "....ooooooAAo..",
+    "....اوووووووووو.."
+  ],
+  "....oooooooo....": [
+    "……呜呜……",
+    "....ऊऊऊऊऊ....",
+    "....oooooooo....",
+    "....اوووووووووو...."
+  ],
+  "....ooooooooo...": [
+    "……呜呜……",
+    "....ऊऊऊऊऊ...",
+    "....oooooooo...",
+    "....اوووووووو..."
+  ],
+  "....oshhhhhso...": [
+    "……哦哦哦……",
+    "....ओशहहसो...",
+    "....oshhhhhso...",
+    "....اهههههههههههههههههههههههههههههههههههههههههههههههه"
+  ],
+  "....oshhhhso....": [
+    "....哦哦所以....",
+    "....ओशहसो....",
+    "....oshhhhso....",
+    "....اوشههسو...."
+  ],
+  "....osssssso....": [
+    "....osssssso....",
+    "....ओsssssso....",
+    "....osssssso....",
+    "....وسسسسسو...."
+  ],
+  "....ossssssso...": [
+    "....ossssssso...",
+    "....ओस्स्स्स्सो...",
+    "....ossssssso...",
+    "....وسسسسسو..."
+  ],
+  "....oweehweo....": [
+    "……呜呜呜……",
+    "....ओवेहवेओ....",
+    "....oweehweo....",
+    "....اوويهو...."
+  ],
+  "...oAAAAAAAAo...": [
+    "...o啊啊啊啊啊...",
+    "...ओएएएएएएओ...",
+    "...oAAAAAAAAo...",
+    "...يااااااااو..."
+  ],
+  "...oAAo..oAAo...": [
+    "...oAAo..oAAo...",
+    "...oAAo..oAAo...",
+    "...oAAo..oAAo...",
+    "...اواااااو..اواااااو..."
+  ],
+  "...oAhhmmmhAso..": [
+    "...o啊啊啊所以..",
+    "...ओअहम्म्म्हआसो..",
+    "...oAhhmmmhAso..",
+    "...اهمممم آسو.."
+  ],
+  "...oAhmmmhhAo...": [
+    "...啊啊啊啊...",
+    "...ओअहम्म्हाओ...",
+    "...oAhmmmmhhAo...",
+    "...اااااااه..."
+  ],
+  "...oAo....oAo...": [
+    "...奥奥...奥奥...",
+    "...ओआओ....ओएओ...",
+    "...oAo....oAo...",
+    "...اواو....اواو..."
+  ],
+  "...oHHHHhhhho...": [
+    "……啊啊啊啊……",
+    "...ओह्ह्ह्हह्हहो...",
+    "...oHHHHhhhho...",
+    "...ههههههههههههههههههههههههههههههههه"
+  ],
+  "...oHHHhhhhho...": [
+    "……啊啊啊啊……",
+    "...ओह्ह्ह्हह्हहो...",
+    "...oHHHhhhhho...",
+    "...هههههههههههههههههههههههههههههه"
+  ],
+  "...oHHHhhhoo....": [
+    "……哦哈哈哈哈……",
+    "...ओह्ह्ह्हहू....",
+    "...oHHHhhhoo....",
+    "…ههههههههههههههههههههههههههههههههههههه"
+  ],
+  "...oHHhHHhHHo...": [
+    "……啊啊啊啊啊……",
+    "...ओहहहहहहो...",
+    "...oHHhHHhHHo...",
+    "...ههههههههههههههههههههههههههههههههههه"
+  ],
+  "...oHHhhhhhho...": [
+    "……啊啊啊……",
+    "...ओह्ह्ह्हह्हो...",
+    "...oHHhhhhhho...",
+    "...ههههههههههههههههههههههههههههههه"
+  ],
+  "...oHeehheeso...": [
+    "……呵呵呵呵……",
+    "...ओहीहीसो...",
+    "...oJejejejeje...",
+    "...اهههيسو..."
+  ],
+  "...oHhhhhhhho...": [
+    "……啊啊啊……",
+    "...ओह्ह्ह्हह्हहो...",
+    "...ohhhhhhhho...",
+    "...ههههههههههههههههههههههههههههه"
+  ],
+  "...oHhweeehho...": [
+    "...哦呼呼...",
+    "...ओहह्वीहो...",
+    "...oHhweeehho...",
+    "...اهوييههو..."
+  ],
+  "...oheehheeso...": [
+    "……哦嘿嘿嘿……",
+    "...ओहीहीसो...",
+    "...oheehheeso...",
+    "...اهههيسو..."
+  ],
+  "...ohheeeeehso..": [
+    "...哦呵呵所以..",
+    "...ओहहीहसो..",
+    "...ohheeeeehso..",
+    "...أوهيييييييييييييييييييييييييييييييييييييييييييييييييييييييين"
+  ],
+  "...ohhheeehhso..": [
+    "...哦哦哦所以..",
+    "...ओह्ह्ह्ह्ह्ह्सो..",
+    "...ohhheeehhso..",
+    "…اههههههههه.."
+  ],
+  "...ohhhhhhhso...": [
+    "……啊啊啊这样啊……",
+    "...ओह्ह्ह्ह्ह्सो...",
+    "...ohhhhhhh entonces...",
+    "...اههههههههههههههههههههههههههههههههههههههههههههه"
+  ],
+  "...ohhmmmhhso...": [
+    "...哦哦哦所以...",
+    "...ओहह्म्म्म्ह्सो...",
+    "...ohhmmmhhso...",
+    "...اهممممهسو..."
+  ],
+  "...ohhmmmmhho...": [
+    "...哦嗯嗯...",
+    "...ओह्ह्ह्हम्म्ह्हो...",
+    "...ohhmmmmhho...",
+    "...اهممممهو..."
+  ],
+  "...ohhmmmmhhso..": [
+    "...哦嗯嗯嗯所以..",
+    "...ओह्म्म्म्म्म्ह्सो..",
+    "...ohhmmmmhhso..",
+    "...اهممممهسو.."
+  ],
+  "...oho....oho...": [
+    "……哦哦……哦哦……",
+    "...ओहो...ओहो...",
+    "...oho...oho...",
+    "...أوه....أوه..."
+  ],
+  "...oo......oo...": [
+    "……呜……呜……",
+    "...उ...उ...",
+    "... oh... oh...",
+    "...أوه...أوه..."
+  ],
+  "...oo.oooo.oo...": [
+    "……呜呜呜……",
+    "...ऊ.ऊ.ऊ.ऊ...",
+    "...oo.oooo.oo...",
+    "...oo.oooo.oo..."
+  ],
+  "...ooHHHHhhoo...": [
+    "……呜呜呜……",
+    "...ओहहहहहू...",
+    "...ooHHHHhoo...",
+    "...اههههههههههههههههههههههههههههههه"
+  ],
+  "...oshhhhhhso...": [
+    "...哦哦哦所以...",
+    "...ओशह्ह्ह्हसो...",
+    "...oshhhhhhso...",
+    "...أوشههههههههههههههههههههههههههه"
+  ],
+  "...oshhhhhhsso..": [
+    "...哦哦哦哦..",
+    "...ओशह्ह्ह्ह्स्सो..",
+    "...oshhhhhhsso..",
+    "...اهههههههههههههههههههههههههههههههه"
+  ],
+  "...osshhhhhsso..": [
+    "...哦嘘嘘嘘嘘..",
+    "...ओशशशसो..",
+    "...osshhhhhsso..",
+    "...أشششششششششششششششششششششششششه"
+  ],
+  "...osshsshssso..": [
+    "...osshsshssso..",
+    "...ओशशशसो..",
+    "...osshsshsso..",
+    "...اششششسسو.."
+  ],
+  "...osssssssso...": [
+    "...osssssssso...",
+    "...ओस्स्स्स्स्सो...",
+    "...oossssssso...",
+    "...سسسسسسو..."
+  ],
+  "...oweehweeo....": [
+    "……呜呜呜……",
+    "...ओवेह्वीओ....",
+    "...oweehweeo....",
+    "...اويهويو...."
+  ],
+  "...owo....owo...": [
+    "……呜呜……呜呜……",
+    "...ओउ...ओउ...",
+    "...ooh...ooh...",
+    "...أوو...أوو..."
+  ],
+  "...owwwwwwwwo...": [
+    "...呜呜呜...",
+    "...उउउउउउउउ...",
+    "...owwwwwwwwww...",
+    "...اووووووووووو..."
+  ],
+  "..oAAAAAAAAAAo..": [
+    "..o啊啊啊啊啊啊..",
+    "..ओआआआआआओ..",
+    "..oAAAAAAAAAAo..",
+    "..ياااااااااااا.."
+  ],
+  "..oAAAAwwAAAAo..": [
+    "..o啊啊啊啊啊啊啊..",
+    "..ओआआआउउउआओ..",
+    "..oAAAAwwAAAAo..",
+    "..ااااااااو.."
+  ],
+  "..oAAoAAAAoAAo..": [
+    "..oAAoAAAAoAAo..",
+    "..ओएएओएएओएएओ..",
+    "..oAAoAAAAoAAo..",
+    "..يااااااااو.."
+  ],
+  "..oAHo....oHAo..": [
+    "..噢噢..噢噢..",
+    "..ओअहो...ओहाओ..",
+    "..oAHo....oHAo..",
+    "..أواه....أوهاو.."
+  ],
+  "..oAhhhmmhhhAso.": [
+    "..o啊啊啊啊啊啊啊。",
+    "..ओअहहम्म्ह्हअस्सो.",
+    "..oAhhhmmhhhAso.",
+    "..اههههههههههههههههههههههههههههههه"
+  ],
+  "..oAhhmmmmhhsAo.": [
+    "..o啊啊啊啊啊。",
+    "..ओअहम्म्म्म्म्ह्सआओ.",
+    "..oAhhmmmmhhsAo.",
+    "..oAhmmmmhhsAo."
+  ],
+  "..oAho....ohAo..": [
+    "..噢噢..噢噢..",
+    "..ओअहो...ओहो..",
+    "..oAho....ohAo..",
+    "..أوه....أوه أوه.."
+  ],
+  "..oAwwAAAAwwAo..": [
+    "..o哇啊啊啊啊啊..",
+    "..ओउउउउउउउआओ..",
+    "..oAwwAAAAwwAo..",
+    "..اوواااااااو.."
+  ],
+  "..oHHHhhhhhhho..": [
+    "..呵呵呵呵..",
+    "..ओह्ह्ह्हह्हहो..",
+    "..oHHHhhhhhhho..",
+    ".. هههههههههههههههه.."
+  ],
+  "..oHHhhHhhHhhso.": [
+    "..哦哦哦哦哦哦。",
+    "..ओहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहह।",
+    "..oHHhhHhhHhhso.",
+    ".. هههههههههههههههههههههههههههههههههههه"
+  ],
+  "..oHHhhhhhhhso..": [
+    "..呵呵呵呵呵呵所以..",
+    "..ओहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहहत्",
+    "..oHHhhhhhhhso..",
+    ".. هههههههههههههههههههههه"
+  ],
+  "..oHHwehhhwehso.": [
+    "..oHHwehhhwehso。",
+    "..ओहहवेहवेहसो।",
+    "..oHHwehhhwehso.",
+    "..اههههههسو."
+  ],
+  "..oHeeehhheeeso.": [
+    "..o嘿嘿嘿嘿。",
+    "..ओहीहीहीसो.",
+    "..oHeeehhheeeso.",
+    "..هيهيهييييييييييييييييييييييييييييييز"
+  ],
+  "..oHheehhheehso.": [
+    "..呵呵呵呵所以。",
+    "..ओहहीहहीहसो।",
+    "..oHheehhheehso.",
+    "..ههههههههههههههههههههههههههههههههههه"
+  ],
+  "..oHhhhhhhhhso..": [
+    "..呵呵呵呵所以..",
+    "..ओह्ह्ह्हह्ह्ह्हसो..",
+    "..oHhhhhhhhhso..",
+    ".. هههههههههههههههههههههههه"
+  ],
+  "..oHmmmmhweeso..": [
+    "..o嗯嗯嗯所以..",
+    "..ओह्म्म्म्हवीसो..",
+    "..oHmmmmhweeso..",
+    "..اهممممهويسو.."
+  ],
+  "..oHweehhweeso..": [
+    "..oHweehhweeso..",
+    "..ओह्ह्ह्ह्वीसो..",
+    "..oHweehhweeso..",
+    "..اهويهويسو.."
+  ],
+  "..ohheehhheehso.": [
+    "..哦呵呵呵呵所以。",
+    "..ओहहीहहीहसो.",
+    "..ohheehhheehso.",
+    ".. أوهههههسو."
+  ],
+  "..ohheehhheeso..": [
+    "..哦嘿嘿嘿嘿..",
+    "..ओहहीहहीसो..",
+    "..ohheehhheeso..",
+    "..اهههههههه.."
+  ],
+  "..ohhhhhhhhhhso.": [
+    "..哦哦哦哦。",
+    "..ओह्ह्ह्हह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह्ह् कैसे।",
+    "..ohhhhhhhhhhso.",
+    ".. هههههههههههههههههههههههههههههههههههههههه"
+  ],
+  "..ohhhhhhhhhso..": [
+    "..呵呵呵呵所以..",
+    "..ओह्ह्ह्हह्ह्ह्हसो..",
+    "..ohhhhhhhhhso..",
+    ".. هههههههههههههههههههههههههههههههههه"
+  ],
+  "..ohhhhmmhhhhso.": [
+    "..哦哦哦哦哦。",
+    "..ओह्ह्ह्हम्म्ह्ह्ह्हसो।",
+    "..ohhhhmmhhhhso.",
+    "..اههههههههههههههههههههههههههههههههههههه"
+  ],
+  "..ohhhmmmmhhhso.": [
+    "..哦哦哦哦哦。",
+    "..ओह्ह्ह्हम्म्म्म्ह्हसो।",
+    "..ohhhmmmmhhhso.",
+    "..اههههههههههههههههههههههههههههه"
+  ],
+  "..ohhhmmmmhhso..": [
+    "..哦哦哦哦所以..",
+    "..ओह्ह्ह्हम्म्म्महसो..",
+    "..ohhhmmmmhhso..",
+    ".. هههههههههههههههههههههههههههه"
+  ],
+  "..ohmhmhmhmhmso.": [
+    "..欧姆嗯嗯嗯所以。",
+    "..ओहहहहहहहह।",
+    "..ohmhmhmhmhmso.",
+    "..همهمهمهمهمسو."
+  ],
+  "..ohmmmhhheehso.": [
+    "..ohmmmhhheehso。",
+    "..ओहम्म्ह्हहीहसो।",
+    "..ohmmmhhheehso.",
+    "..ohmmhhheehso."
+  ],
+  "..ohshhshhshhso.": [
+    "..哦嘘嘘嘘所以。",
+    "..ओहशशशशसो।",
+    "..ohshhshhshhso.",
+    "..أوهششششهسو."
+  ],
+  "..oo....oo..": [
+    "..噢..噢..",
+    "..उ..उ..",
+    "..oo....oo..",
+    "..أوه...أوه.."
+  ],
+  "..oohhhhhhhhoo..": [
+    "..哦哦哦..",
+    "..ओह्ह्ह्हह्हहू..",
+    "..oohhhhhhhhoo..",
+    ".. ههههههههههههههههههههههههههههههه"
+  ],
+  "..oooooooooooo..": [
+    "..呜呜呜呜..",
+    "..ऊऊऊऊऊऊऊ..",
+    "..oooooooooo..",
+    "..اوووووووووو.."
+  ],
+  "..oshmmmmmmmhso.": [
+    "..oshmmmmmmhso。",
+    "..ओशममममहसो.",
+    "..oshmmmmmmmhso.",
+    "..oshmmmmmmmmhso."
+  ],
+  "..ososososososo.": [
+    "..奥索索索索索。",
+    "..ओसोसोसोसोसोसो.",
+    ".ososososososo.",
+    "..osososososo."
+  ],
+  ".oAohheehheehoA.": [
+    ".o啊呵呵呵呵A。",
+    ".ओओहीहीहीहोआ.",
+    ".oAohheehheehoA.",
+    ".أوهيهيهيههوأ."
+  ],
+  ".oo......oo.": [
+    ".oo......oo。",
+    ".ऊँ......ऊँ.",
+    ".oo...oo.",
+    ".oo......oo."
+  ],
+  "1 player": [
+    "1 名玩家",
+    "1 खिलाड़ी",
+    "1 jugador",
+    "1 لاعب"
+  ],
+  "1-2 players": [
+    "1-2 名玩家",
+    "1-2 खिलाड़ी",
+    "1-2 jugadores",
+    "1-2 لاعبين"
+  ],
+  "1-2 players + bots": [
+    "1-2 名玩家 + 机器人",
+    "1-2 खिलाड़ी + बॉट",
+    "1-2 jugadores + robots",
+    "1-2 لاعبين + الروبوتات"
+  ],
+  "120 quiet plies": [
+    "120层静音",
+    "120 शांत चालें",
+    "120 capas silenciosas",
+    "120 طية هادئة"
+  ],
+  "18 games for the road": [
+    "旅途中的 18 款游戏",
+    "सफ़र के लिए 18 गेम",
+    "18 juegos para el viaje",
+    "18 لعبة للرحلة"
+  ],
+  "2 players": [
+    "2 名玩家",
+    "2 खिलाड़ी",
+    "2 jugadores",
+    "2 لاعبين"
+  ],
+  "2 players  Move %u": [
+    "2 名玩家 移动 qz00zq",
+    "2 खिलाड़ी qz00zq मूव करें",
+    "2 jugadores Mover qz00zq",
+    "2 لاعبين يتحركون qz00zq"
+  ],
+  "2, 4, 6, 8, 10, Q home: +8 pips": [
+    "2、4、6、8、10、Q 主队：+8 点",
+    "2, 4, 6, 8, 10, क्यू होम: +8 पिप्स",
+    "2, 4, 6, 8, 10, Q local: +8 pips",
+    "2، 4، 6، 8، 10، س هوم: +8 نقاط"
+  ],
+  "3 slots, shared by every game": [
+    "3 个插槽，每个游戏共享",
+    "प्रत्येक गेम द्वारा साझा किए गए 3 स्लॉट",
+    "3 espacios, compartidos por cada juego.",
+    "3 فتحات، مشتركة بين كل لعبة"
+  ],
+  "7.5 komi": [
+    "7.5科米",
+    "7.5 कोमी",
+    "7,5 comas",
+    "7.5 كومي"
+  ],
+  ": a new best": [
+    ": 新的最佳",
+    ": एक नया सर्वोत्तम",
+    ": un nuevo mejor",
+    ": أفضل جديد"
+  ],
+  ": restart": [
+    "：重新启动",
+    ": पुनः आरंभ करें",
+    ": reiniciar",
+    ": إعادة التشغيل"
+  ],
+  ": run as %s": [
+    ": 以 qz00zq 运行",
+    ": qz00zq के रूप में चलाएं",
+    ": ejecutar como qz00zq",
+    ": تشغيل كـ qz00zq"
+  ],
+  "A fast heavy shell. Good reach for a destroyer type.": [
+    "快速沉重的外壳。驱逐舰类型的良好射程。",
+    "एक तेज़ भारी गोला. विध्वंसक प्रकार के लिए अच्छी पहुंच।",
+    "Un caparazón rápido y pesado. Buen alcance para un tipo destructor.",
+    "قذيفة ثقيلة سريعة. وصول جيد لنوع المدمرة."
+  ],
+  "A narrow, heavy sniper shot. Patient, high damage play.": [
+    "狭窄而沉重的狙击枪射击。耐心，高伤害打法。",
+    "एक संकीर्ण, भारी स्नाइपर शॉट. धैर्यवान, उच्च क्षति वाला खेल।",
+    "Un disparo de francotirador estrecho y pesado. Paciente, juego de alto daño.",
+    "طلقة قناص ضيقة وثقيلة. لعب صبور وذو ضرر كبير."
+  ],
+  "A rammer with a turret that shoots while you charge.": [
+    "带有炮塔的撞锤，可以在冲锋时进行射击。",
+    "बुर्ज वाला एक रैमर जो आपके चार्ज करते समय गोली मारता है।",
+    "Un apisonador con torreta que dispara mientras cargas.",
+    "أداة الدك مع برج يطلق النار أثناء الشحن."
+  ],
+  "A rapid stream of small shots straight ahead.": [
+    "前方快速射出一连串的小子弹。",
+    "सीधे आगे छोटे-छोटे शॉट्स की तीव्र धारा।",
+    "Un rápido flujo de pequeños disparos en línea recta.",
+    "دفق سريع من اللقطات الصغيرة للأمام مباشرة."
+  ],
+  "A rear gun covers your back while you run or chase.": [
+    "当你奔跑或追逐时，后枪会保护你的背部。",
+    "जब आप दौड़ते हैं या पीछा करते हैं तो पीछे की बंदूक आपकी पीठ को ढक लेती है।",
+    "Un arma trasera te cubre la espalda mientras corres o persigues.",
+    "يغطي المسدس الخلفي ظهرك أثناء الركض أو المطاردة."
+  ],
+  "A roomier board for longer runs": [
+    "更宽敞的板，适合更长距离的跑步",
+    "लंबे समय तक चलने के लिए एक अधिक विशाल बोर्ड",
+    "Una tabla más espaciosa para carreras más largas",
+    "لوحة أكثر اتساعًا للرحلات الطويلة"
+  ],
+  "A save state from the older version can't load": [
+    "无法加载旧版本的保存状态",
+    "पुराने संस्करण से सेव स्थिति लोड नहीं हो सकती",
+    "No se puede cargar un estado guardado de la versión anterior",
+    "لا يمكن تحميل حالة الحفظ من الإصدار الأقدم"
+  ],
+  "A solitaire climb: beat score targets, buy trinkets": [
+    "纸牌攀登：击败分数目标，购买饰品",
+    "एक त्यागी चढ़ाई: स्कोर लक्ष्यों को हराएं, ट्रिंकेट खरीदें",
+    "Una escalada en solitario: supera los objetivos, compra baratijas",
+    "تسلق سوليتير: تغلب على أهداف النتيجة، وشراء الحلي"
+  ],
+  "A variation of %s": [
+    "qz00zq 的变体",
+    "Qz00zq का एक रूपांतर",
+    "Una variación de qz00zq",
+    "اختلاف qz00zq"
+  ],
+  "A wall of bullets in front. Melts anything that comes close.": [
+    "前面是一堵子弹墙。融化任何靠近的东西。",
+    "सामने गोलियों की दीवार. पास आने वाली किसी भी चीज़ को पिघला देता है।",
+    "Un muro de balas al frente. Derrite todo lo que se le acerca.",
+    "أمامك جدار من الرصاص. يذوب أي شيء يقترب."
+  ],
+  "A, 3, 5, 7, 9, J, K home: +8 pips": [
+    "A、3、5、7、9、J、K 主队：+8 点",
+    "ए, 3, 5, 7, 9, जे, के होम: +8 पिप्स",
+    "A, 3, 5, 7, 9, J, K local: +8 pips",
+    "أ، 3، 5، 7، 9، ي، ك: +8 نقاط"
+  ],
+  "ALPINE": [
+    "阿尔派",
+    "अल्पाइन",
+    "ALPINO",
+    "جبال الألب"
+  ],
+  "ARGENTINA": [
+    "阿根廷",
+    "अर्जेंटीना",
+    "ARGENTINA",
+    "الأرجنتين"
+  ],
+  "Aang": [
+    "安昂",
+    "आंग",
+    "Aang",
+    "آنج"
+  ],
+  "Accept": [
+    "接受",
+    "स्वीकार करो",
+    "Aceptar",
+    "قبول"
+  ],
+  "Ace Bell": [
+    "艾斯·贝尔",
+    "ऐस बेल",
+    "Campana as",
+    "ايس بيل"
+  ],
+  "Aces home: +3 heat": [
+    "王牌主场：+3 热度",
+    "एसेस होम: +3 ताप",
+    "Ases en casa: +3 eliminatorias",
+    "ارسالا ساحقا المنزل: +3 الحرارة"
+  ],
+  "Achievement unlocked": [
+    "成就已解锁",
+    "उपलब्धि का खुलासा हुआ",
+    "Logro desbloqueado",
+    "تم فتح الإنجاز"
+  ],
+  "Across the river": [
+    "过河",
+    "नदी के उस पार",
+    "Al otro lado del río",
+    "عبر النهر"
+  ],
+  "Ada Wong": [
+    "黄艾达",
+    "एडा वोंग",
+    "Ada Wong",
+    "أدا وونغ"
+  ],
+  "Add 2 damage per projectile": [
+    "每个射弹增加 2 点伤害",
+    "प्रति प्रक्षेप्य 2 क्षति जोड़ें",
+    "Añade 2 daños por proyectil.",
+    "أضف ضررين لكل قذيفة"
+  ],
+  "Add 8 HP to the hull": [
+    "为船体增加 8 HP",
+    "पतवार में 8 एचपी जोड़ें",
+    "Añade 8 HP al casco.",
+    "أضف 8 حصان إلى البدن"
+  ],
+  "Add point": [
+    "添加点",
+    "बिंदु जोड़ें",
+    "Agregar punto",
+    "أضف نقطة"
+  ],
+  "Adjust": [
+    "调整",
+    "समायोजित करें",
+    "Ajustar",
+    "ضبط"
+  ],
+  "Advisor": [
+    "顾问",
+    "सलाहकार",
+    "Asesor",
+    "مستشار"
+  ],
+  "Aerith": [
+    "艾丽丝",
+    "एरीथ",
+    "aeris",
+    "ايريث"
+  ],
+  "Agar skins": [
+    "琼脂皮",
+    "आगर खाल",
+    "Pieles de agar",
+    "جلود أجار"
+  ],
+  "Ahsoka": [
+    "阿索卡",
+    "अशोक",
+    "Ahsoka",
+    "أهسوكا"
+  ],
+  "Aim": [
+    "瞄准",
+    "निशाना लगाएँ",
+    "Apuntar",
+    "صوّب"
+  ],
+  "Akuma": [
+    "阿库玛",
+    "अकुमा",
+    "akuma",
+    "أكوما"
+  ],
+  "Alex": [
+    "亚历克斯",
+    "एलेक्स",
+    "Álex",
+    "أليكس"
+  ],
+  "Alien": [
+    "外星人",
+    "विदेशी",
+    "extraterrestre",
+    "كائن فضائي"
+  ],
+  "All %u tiers beaten": [
+    "qz00zq所有级别均已被击败",
+    "सभी qz00zq स्तरों को हराया गया",
+    "Todos los niveles de qz00zq superados",
+    "تم التغلب على جميع طبقات qz00zq"
+  ],
+  "All in": [
+    "全部投入",
+    "सभी में",
+    "Todo dentro",
+    "الكل في"
+  ],
+  "Amazing!": [
+    "太棒了！",
+    "अद्भुत!",
+    "¡Increíble!",
+    "مذهل!"
+  ],
+  "Amy Rose": [
+    "艾米·罗斯",
+    "एमी रोज़",
+    "amy rosa",
+    "ايمي روز"
+  ],
+  "Ancient Egypt": [
+    "古埃及",
+    "प्राचीन मिस्र",
+    "Antiguo Egipto",
+    "مصر القديمة"
+  ],
+  "Annihilator": [
+    "歼灭者",
+    "विनाशक",
+    "Aniquilador",
+    "المدمر"
+  ],
+  "Ant-Man": [
+    "蚁人",
+    "चींटी-आदमी",
+    "Hombre Hormiga",
+    "الرجل النملة"
+  ],
+  "Appa": [
+    "阿帕",
+    "अप्पा",
+    "apa",
+    "أبا"
+  ],
+  "Apply": [
+    "申请",
+    "आवेदन करें",
+    "Aplicar",
+    "تطبيق"
+  ],
+  "Apr": [
+    "四月",
+    "अप्रैल",
+    "abril",
+    "أبريل"
+  ],
+  "Aquaman": [
+    "海王",
+    "एक्वामैन",
+    "Aquaman",
+    "أكوامان"
+  ],
+  "Arcade": [
+    "街机",
+    "आर्केड",
+    "Arcada",
+    "أركيد"
+  ],
+  "Arcade tour": [
+    "街机之旅",
+    "आर्केड टूर",
+    "Tour de arcade",
+    "جولة الممرات"
+  ],
+  "Architect": [
+    "建筑师",
+    "वास्तुकार",
+    "Arquitecto",
+    "مهندس معماري"
+  ],
+  "Arena rank": [
+    "竞技场排名",
+    "अखाड़ा रैंक",
+    "Rango de arena",
+    "رتبة الساحة"
+  ],
+  "Ask": [
+    "索要",
+    "माँगें",
+    "Pedir",
+    "اطلب"
+  ],
+  "Ask %s for %s   |   %u sets": [
+    "向 qz00zq 询问 qz01zq |   qz02zq套",
+    "qz01zq के लिए qz00zq से पूछें |   qz02zq सेट",
+    "Pregunte a qz00zq por qz01zq |   conjuntos qz02zq",
+    "اسأل qz00zq عن qz01zq |   مجموعات qz02zq"
+  ],
+  "Ask for ranks and collect sets of four": [
+    "询问排名并收集四组",
+    "रैंक के लिए पूछें और चार के सेट इकट्ठा करें",
+    "Solicite rangos y recopile juegos de cuatro.",
+    "اطلب الرتب واجمع مجموعات من أربعة"
+  ],
+  "Assassin": [
+    "刺客",
+    "हत्यारा",
+    "Asesino",
+    "قاتل"
+  ],
+  "Astro Boy": [
+    "阿童木",
+    "एस्ट्रो बॉय",
+    "chico astro",
+    "استرو بوي"
+  ],
+  "Aug": [
+    "八月",
+    "अगस्त",
+    "agosto",
+    "أغسطس"
+  ],
+  "Australia": [
+    "澳大利亚",
+    "ऑस्ट्रेलिया",
+    "Australia",
+    "أستراليا"
+  ],
+  "Austria-Hungary": [
+    "奥匈帝国",
+    "ऑस्ट्रिया-हंगरी",
+    "Austria-Hungría",
+    "النمسا والمجر"
+  ],
+  "Auto 3": [
+    "汽车3",
+    "ऑटो 3",
+    "Auto 3",
+    "السيارات 3"
+  ],
+  "Auto 5": [
+    "汽车5",
+    "ऑटो 5",
+    "Auto 5",
+    "السيارات 5"
+  ],
+  "Auto Gunner": [
+    "自动炮手",
+    "ऑटो गनर",
+    "artillero automático",
+    "مدفعي السيارات"
+  ],
+  "Auto Smasher": [
+    "自动粉碎机",
+    "ऑटो स्मैशर",
+    "Destructor automático",
+    "السيارات الجذاب"
+  ],
+  "Auto Trapper": [
+    "自动诱捕器",
+    "ऑटो ट्रैपर",
+    "Trampero automático",
+    "الصياد التلقائي"
+  ],
+  "Auto fire": [
+    "自动开火",
+    "ऑटो फायर",
+    "fuego automático",
+    "حريق السيارات"
+  ],
+  "Auto fire on": [
+    "自动开火",
+    "ऑटो फायर चालू",
+    "Fuego automático activado",
+    "إطلاق النار التلقائي"
+  ],
+  "Auto spin": [
+    "自动旋转",
+    "ऑटो स्पिन",
+    "Giro automático",
+    "تدور تلقائي"
+  ],
+  "Auto spin on": [
+    "自动旋转",
+    "ऑटो स्पिन ऑन",
+    "Encendido automático",
+    "تشغيل الدوران التلقائي"
+  ],
+  "Azula": [
+    "阿祖拉",
+    "अज़ुला",
+    "Azula",
+    "أزولا"
+  ],
+  "BB-8": [
+    "BB-8",
+    "बी बी-8",
+    "BB-8",
+    "ب ب-8"
+  ],
+  "BIGGEST SHELL": [
+    "最大的贝壳",
+    "सबसे बड़ा खोल",
+    "CONCHA MÁS GRANDE",
+    "أكبر قذيفة"
+  ],
+  "BLUE HOUR": [
+    "蓝色时刻",
+    "नीला घंटा",
+    "HORA AZUL",
+    "الساعة الزرقاء"
+  ],
+  "BRAZIL": [
+    "巴西",
+    "ब्राज़ील",
+    "BRASIL",
+    "البرازيل"
+  ],
+  "Back": [
+    "返回",
+    "वापस",
+    "Atrás",
+    "العودة"
+  ],
+  "Back to your seat": [
+    "回到座位",
+    "वापस अपनी सीट पर",
+    "De vuelta a tu asiento",
+    "العودة إلى مقعدك"
+  ],
+  "Background music in menus and games": [
+    "菜单和游戏中的背景音乐",
+    "मेनू और गेम में पृष्ठभूमि संगीत",
+    "Música de fondo en menús y juegos.",
+    "موسيقى خلفية في القوائم والألعاب"
+  ],
+  "Bad Bunny": [
+    "坏兔子",
+    "बुरा बन्नी",
+    "mal conejito",
+    "الأرنب السيئ"
+  ],
+  "Balanced all-rounder": [
+    "平衡的全能选手",
+    "संतुलित हरफनमौला",
+    "Todoterreno equilibrado",
+    "متوازنة من جميع النواحي"
+  ],
+  "Bands": [
+    "乐队",
+    "बैंड",
+    "Bandas",
+    "العصابات"
+  ],
+  "Bane": [
+    "祸根",
+    "अभिशाप",
+    "Perdición",
+    "لعنة"
+  ],
+  "Batman": [
+    "蝙蝠侠",
+    "बैटमैन",
+    "batman",
+    "باتمان"
+  ],
+  "Battleship": [
+    "战列舰",
+    "युद्धपोत",
+    "acorazado",
+    "سفينة حربية"
+  ],
+  "Be": [
+    "是",
+    "हो",
+    "ser",
+    "كن"
+  ],
+  "Beast Boy": [
+    "野兽小子",
+    "जानवर लड़का",
+    "Chico Bestia",
+    "الوحش الصبي"
+  ],
+  "Beat the Checkers bot": [
+    "击败跳棋机器人",
+    "चेकर्स बॉट को हराएं",
+    "Derrota al robot de damas",
+    "تغلب على بوت لعبة الداما"
+  ],
+  "Beat the Chess bot": [
+    "击败国际象棋机器人",
+    "शतरंज के बॉट को हराओ",
+    "Derrota al robot de ajedrez",
+    "تغلب على بوت الشطرنج"
+  ],
+  "Beat the Chess bot at level 8+": [
+    "在 8 级以上击败国际象棋机器人",
+    "शतरंज बॉट को 8+ स्तर पर हराएँ",
+    "Derrota al robot de ajedrez en el nivel 8+",
+    "تغلب على روبوت الشطرنج في المستوى 8+"
+  ],
+  "Beat the Go bot": [
+    "打败围棋机器人",
+    "गो बॉट को मारो",
+    "Derrota al robot Go",
+    "تغلب على Go Bot"
+  ],
+  "Beat the Reversi bot": [
+    "击败黑白棋机器人",
+    "रिवर्सी बॉट को मारो",
+    "Derrota al robot Reversi",
+    "تغلب على بوت ريفيرسي"
+  ],
+  "Beat the Shogi bot": [
+    "击败将棋机器人",
+    "शोगी बॉट को मारो",
+    "Derrota al robot Shogi",
+    "تغلب على بوت شوغي"
+  ],
+  "Beat the Xiangqi bot": [
+    "打败象棋机器人",
+    "ज़ियांग्की बॉट को हराओ",
+    "Derrota al robot Xiangqi",
+    "تغلب على روبوت Xiangqi"
+  ],
+  "Beat the dealer without going over 21": [
+    "在不超过 21 点的情况下击败庄家",
+    "21 से अधिक हुए बिना डीलर को हराएं",
+    "Vence al crupier sin pasar de 21",
+    "تغلب على الموزع دون تجاوز 21"
+  ],
+  "Best": [
+    "最高分",
+    "सर्वश्रेष्ठ",
+    "Récord",
+    "أفضل نتيجة"
+  ],
+  "Best %lu points": [
+    "最佳qz00zq积分",
+    "सर्वोत्तम qz00zq अंक",
+    "Mejores puntos qz00zq",
+    "أفضل نقاط qz00zq"
+  ],
+  "Best %u": [
+    "最佳 qz00zq",
+    "सर्वश्रेष्ठ qz00zq",
+    "Mejor qz00zq",
+    "أفضل qz00zq"
+  ],
+  "Best %u m": [
+    "最好qz00zq米",
+    "सर्वोत्तम qz00zq एम",
+    "Mejor qz00zq m",
+    "أفضل qz00zq م"
+  ],
+  "Best in %s %s: %u": [
+    "最佳 qz00zq qz01zq: qz02zq",
+    "Qz00zq qz01zq में सर्वश्रेष्ठ: qz02zq",
+    "Lo mejor en qz00zq qz01zq: qz02zq",
+    "الأفضل في qz00zq qz01zq: qz02zq"
+  ],
+  "Betsy Ross": [
+    "贝特西·罗斯",
+    "बेट्सी रॉस",
+    "Betsy Ross",
+    "بيتسي روس"
+  ],
+  "Beyonce": [
+    "碧昂丝",
+    "बेयॉन्से",
+    "Beyoncé",
+    "بيونسيه"
+  ],
+  "Beyond the Rim": [
+    "超越边缘",
+    "रिम से परे",
+    "Más allá del borde",
+    "ما وراء الحافة"
+  ],
+  "Beyond the Rim  %u m": [
+    "超越边缘 qz00zq m",
+    "रिम से परे qz00zq मी",
+    "Más allá del borde qz00zq m",
+    "ما وراء حافة qz00zq م"
+  ],
+  "Big Bird": [
+    "大鸟",
+    "बड़ा पक्षी",
+    "pájaro grande",
+    "الطائر الكبير"
+  ],
+  "Big catch": [
+    "大收获",
+    "बड़ी पकड़",
+    "gran captura",
+    "صيد كبير"
+  ],
+  "Big the Cat": [
+    "大猫",
+    "बड़ी बिल्ली",
+    "Grande el gato",
+    "القطة الكبيرة"
+  ],
+  "Bigger pieces, and combos break sooner": [
+    "更大的棋子和组合会更快地打破",
+    "बड़े टुकड़े और कॉम्बो जल्दी टूट जाते हैं",
+    "Las piezas más grandes y los combos se rompen antes",
+    "القطع الأكبر والمجموعات تنكسر عاجلاً"
+  ],
+  "Biggest fish": [
+    "最大的鱼",
+    "सबसे बड़ी मछली",
+    "pez mas grande",
+    "أكبر سمكة"
+  ],
+  "Bishop": [
+    "主教",
+    "बिशप",
+    "Obispo",
+    "أسقف"
+  ],
+  "Black": [
+    "黑色",
+    "काला",
+    "negro",
+    "أسود"
+  ],
+  "Black %d.%d": [
+    "黑色qz00zq.qz01zq",
+    "काला qz00zq.qz01zq",
+    "Negro qz00zq.qz01zq",
+    "أسود qz00zq.qz01zq"
+  ],
+  "Black Panther": [
+    "黑豹",
+    "ब्लैक पैंथर",
+    "pantera negra",
+    "النمر الأسود"
+  ],
+  "Black Widow": [
+    "黑寡妇",
+    "काली विधवा",
+    "viuda negra",
+    "الأرملة السوداء"
+  ],
+  "Black cards home: +1 heat": [
+    "黑牌主场：+1 热度",
+    "ब्लैक कार्ड होम: +1 हीट",
+    "Tarjetas negras en casa: +1 calor",
+    "البطاقات السوداء في المنزل: +1 حرارة"
+  ],
+  "Blackjack": [
+    "二十一点",
+    "डांडा",
+    "veintiuna",
+    "لعبة ورق"
+  ],
+  "Blitz": [
+    "闪电战",
+    "बम बरसाना",
+    "bombardeo",
+    "الغارة"
+  ],
+  "Blitz over": [
+    "闪电战结束",
+    "ब्लिट्ज खत्म",
+    "bombardeo sobre",
+    "انتهى الهجوم"
+  ],
+  "Block puzzle": [
+    "方块益智游戏",
+    "ब्लॉक पहेली",
+    "Rompecabezas de bloques",
+    "لغز المكعبات"
+  ],
+  "Blue": [
+    "蓝色",
+    "नीला",
+    "azul",
+    "أزرق"
+  ],
+  "Bluff caught. The last player takes the pile.": [
+    "虚张声势被抓住了。最后一位玩家拿走这堆牌。",
+    "झांसा पकड़ा गया. अंतिम खिलाड़ी ढेर लेता है।",
+    "Bluff atrapado. El último jugador toma la pila.",
+    "تم القبض على بلوف. اللاعب الأخير يأخذ الكومة."
+  ],
+  "Board": [
+    "董事会",
+    "बोर्ड",
+    "tablero",
+    "مجلس"
+  ],
+  "Board Games": [
+    "棋类游戏",
+    "बोर्ड गेम",
+    "Juegos de mesa",
+    "ألعاب الطاولة"
+  ],
+  "Board games": [
+    "棋盘游戏",
+    "बोर्ड खेल",
+    "juegos de mesa",
+    "ألعاب الطاولة"
+  ],
+  "Board theme": [
+    "董事会主题",
+    "बोर्ड थीम",
+    "Tema del tablero",
+    "موضوع المجلس"
+  ],
+  "Boards": [
+    "板",
+    "बोर्ड",
+    "tableros",
+    "المجالس"
+  ],
+  "Bob Ross": [
+    "鲍勃·罗斯",
+    "बॉब रॉस",
+    "bob ross",
+    "بوب روس"
+  ],
+  "Boba Fett": [
+    "波巴·费特",
+    "बोबा फेट",
+    "Boba Fett",
+    "بوبا فيت"
+  ],
+  "Body damage": [
+    "身体损伤",
+    "शारीरिक क्षति",
+    "Daño corporal",
+    "تلف الجسم"
+  ],
+  "Bombs": [
+    "炸弹",
+    "बम",
+    "bombas",
+    "القنابل"
+  ],
+  "Bonuses": [
+    "奖金",
+    "बोनस",
+    "Bonificaciones",
+    "المكافآت"
+  ],
+  "Boom!": [
+    "繁荣！",
+    "बूम!",
+    "¡Auge!",
+    "بوم!"
+  ],
+  "Boost": [
+    "加速",
+    "गति बढ़ाएँ",
+    "Acelerar",
+    "تسارع"
+  ],
+  "Booster": [
+    "助推器",
+    "बूस्टर",
+    "refuerzo",
+    "الداعم"
+  ],
+  "Bot": [
+    "机器人",
+    "बॉट",
+    "robot",
+    "بوت"
+  ],
+  "Bot asks for cards": [
+    "机器人要求提供卡片",
+    "बॉट कार्ड मांगता है",
+    "Bot pide tarjetas",
+    "بوت يطلب البطاقات"
+  ],
+  "Bot difficulty": [
+    "机器人难度",
+    "बॉट कठिनाई",
+    "dificultad del robot",
+    "صعوبة البوت"
+  ],
+  "Bot draws": [
+    "机器人抽奖",
+    "बॉट खींचता है",
+    "sorteos de robots",
+    "يرسم بوت"
+  ],
+  "Bot exchanges cards": [
+    "机器人交换卡片",
+    "बॉट कार्ड का आदान-प्रदान करता है",
+    "Bot intercambia tarjetas",
+    "يقوم الروبوت بتبادل البطاقات"
+  ],
+  "Bot finishes turn": [
+    "机器人完成回合",
+    "बॉट ने बारी पूरी की",
+    "El robot termina su turno.",
+    "بوت ينتهي بدوره"
+  ],
+  "Bot hits": [
+    "机器人命中",
+    "बॉट हिट",
+    "Golpes de bot",
+    "يضرب بوت"
+  ],
+  "Bot in check": [
+    "机器人受到检查",
+    "जांच में बॉट",
+    "Bot bajo control",
+    "بوت في الاختيار"
+  ],
+  "Bot level %u": [
+    "机器人级别 qz00zq",
+    "बॉट स्तर qz00zq",
+    "Nivel de bot qz00zq",
+    "مستوى الروبوت qz00zq"
+  ],
+  "Bot level %u  Move %u": [
+    "机器人级别 qz00zq 移动 qz01zq",
+    "बॉट स्तर qz00zq qz01zq ले जाएँ",
+    "Nivel de bot qz00zq Mover qz01zq",
+    "مستوى الروبوت qz00zq تحرك qz01zq"
+  ],
+  "Bot makes a claim or challenge": [
+    "机器人提出主张或质疑",
+    "बॉट दावा या चुनौती देता है",
+    "Bot hace un reclamo o desafío",
+    "يقدم الروبوت مطالبة أو تحديًا"
+  ],
+  "Bot plays a card": [
+    "机器人打牌",
+    "बॉट एक कार्ड खेलता है",
+    "Bot juega una carta",
+    "بوت يلعب بطاقة"
+  ],
+  "Bot stands": [
+    "机器人支架",
+    "बॉट खड़ा है",
+    "Soportes de robots",
+    "يقف بوت"
+  ],
+  "Bot thinking": [
+    "机器人思维",
+    "बॉट सोच रहा हूँ",
+    "pensamiento robot",
+    "التفكير الآلي"
+  ],
+  "Bot wins": [
+    "机器人获胜",
+    "बॉट जीतता है",
+    "El robot gana",
+    "بوت يفوز"
+  ],
+  "Both passed": [
+    "都通过了",
+    "दोनों पास हो गये",
+    "Ambos pasaron",
+    "كلاهما مر"
+  ],
+  "Bots": [
+    "机器人",
+    "बॉट",
+    "robots",
+    "الروبوتات"
+  ],
+  "Bounces on landing; hold ": [
+    "着陆时弹跳；保持",
+    "उतरने पर उछलता है; पकड़ो",
+    "Rebota al aterrizar; mantener",
+    "يرتد عند الهبوط؛ عقد"
+  ],
+  "Bowser": [
+    "鲍泽",
+    "बोसेर",
+    "Bowser",
+    "العربة"
+  ],
+  "Brazil": [
+    "巴西",
+    "ब्राज़ील",
+    "Brasil",
+    "البرازيل"
+  ],
+  "Break shapes and tanks, then upgrade your class.": [
+    "打破形状和坦克，然后升级你的职业。",
+    "आकृतियाँ और टैंक तोड़ें, फिर अपनी कक्षा उन्नत करें।",
+    "Rompe formas y tanques, luego mejora tu clase.",
+    "كسر الأشكال والدبابات، ثم قم بترقية صفك."
+  ],
+  "Break shapes, upgrade your tank.": [
+    "打破形状，升级你的坦克。",
+    "आकृतियाँ तोड़ें, अपने टैंक को उन्नत करें।",
+    "Rompe formas, mejora tu tanque.",
+    "كسر الأشكال، وترقية خزان الوقود الخاص بك."
+  ],
+  "Bridge": [
+    "桥",
+    "पुल",
+    "puente",
+    "جسر"
+  ],
+  "Bridge builder": [
+    "桥梁建设者",
+    "पुल बनाने वाला",
+    "constructor de puentes",
+    "باني الجسور"
+  ],
+  "Brook": [
+    "布鲁克",
+    "ब्रूक",
+    "arroyo",
+    "بروك"
+  ],
+  "Browse": [
+    "浏览",
+    "ब्राउज़ करें",
+    "Navegar",
+    "تصفح"
+  ],
+  "Builds energy bridges over gaps": [
+    "搭建跨越差距的能源桥梁",
+    "अंतरालों पर ऊर्जा पुल बनाता है",
+    "Construye puentes energéticos sobre las brechas",
+    "يبني جسور الطاقة فوق الفجوات"
+  ],
+  "Builds speed; hold ": [
+    "建立速度；保持",
+    "गति बनाता है; पकड़ो",
+    "Aumenta la velocidad; mantener",
+    "يبني السرعة؛ عقد"
+  ],
+  "Bulbasaur": [
+    "妙蛙种子",
+    "बुलबासौर",
+    "bulbasaur",
+    "بلباسور"
+  ],
+  "Bullet damage": [
+    "子弹伤害",
+    "गोली से क्षति",
+    "Daño de bala",
+    "ضرر الرصاصة"
+  ],
+  "Bullet penetration": [
+    "子弹穿透力",
+    "गोली का प्रवेश",
+    "Penetración de bala",
+    "اختراق الرصاصة"
+  ],
+  "Bullet range": [
+    "子弹射程",
+    "गोली की रेंज",
+    "rango de bala",
+    "نطاق الرصاصة"
+  ],
+  "Bullet speed": [
+    "子弹速度",
+    "गोली की गति",
+    "velocidad de bala",
+    "سرعة الرصاصة"
+  ],
+  "Bulma": [
+    "布尔玛",
+    "बुलमा",
+    "Bulma",
+    "بولما"
+  ],
+  "Bust": [
+    "胸围",
+    "बस्ट",
+    "busto",
+    "تمثال نصفي"
+  ],
+  "Buy": [
+    "购买",
+    "खरीदें",
+    "comprar",
+    "شراء"
+  ],
+  "Buy / select": [
+    "购买/选择",
+    "खरीदें/चयन करें",
+    "Comprar/seleccionar",
+    "شراء / اختيار"
+  ],
+  "Buzz Lightyear": [
+    "巴斯光年",
+    "बज़ लाइटइयर",
+    "Buzz Lightyear",
+    "سنة ضوئية الطنانة"
+  ],
+  "Byzantium": [
+    "拜占庭",
+    "बीजान्टियम",
+    "Bizancio",
+    "بيزنطة"
+  ],
+  "CAMPFIRE": [
+    "营火",
+    "कैम्पफ़ायर",
+    "HOGAR",
+    "نار المخيم"
+  ],
+  "CANADA": [
+    "加拿大",
+    "कनाडा",
+    "CANADÁ",
+    "كندا"
+  ],
+  "CANDY CANE": [
+    "拐杖糖",
+    "कैंडी बेंत",
+    "bastón de caramelo",
+    "قصب الحلوى"
+  ],
+  "CHERRY SODA": [
+    "樱桃汽水",
+    "चेरी सोडा",
+    "REFRESCO DE CEREZA",
+    "صودا الكرز"
+  ],
+  "CITRON": [
+    "香橼",
+    "सिट्रॉन",
+    "CITRON",
+    "السترون"
+  ],
+  "COBALT": [
+    "钴",
+    "कोबाल्ट",
+    "COBALTO",
+    "كوبالت"
+  ],
+  "COLOMBIA": [
+    "哥伦比亚",
+    "कोलंबिया",
+    "Colombia",
+    "كولومبيا"
+  ],
+  "COPPER DUST": [
+    "铜粉",
+    "तांबे की धूल",
+    "POLVO DE COBRE",
+    "غبار النحاس"
+  ],
+  "CRATER": [
+    "火山口",
+    "क्रेटर",
+    "CRÁTER",
+    "كريتر"
+  ],
+  "CRIMSON": [
+    "深红色",
+    "क्रिमसन",
+    "carmesí",
+    "قرمزي"
+  ],
+  "Calcifer": [
+    "卡西弗",
+    "कैल्सिफ़र",
+    "calcifer",
+    "كالسيفير"
+  ],
+  "Call UNO": [
+    "喊 UNO",
+    "UNO बोलें",
+    "Decir UNO",
+    "قل UNO"
+  ],
+  "Call it before time runs out": [
+    "时间用完之前打电话",
+    "समय समाप्त होने से पहले इसे कॉल करें",
+    "Llámalo antes de que acabe el tiempo",
+    "اتصل به قبل نفاد الوقت"
+  ],
+  "Cammy": [
+    "卡米",
+    "कैमी",
+    "cammy",
+    "كامي"
+  ],
+  "Can't be read": [
+    "无法读取",
+    "पढ़ा नहीं जा सकता",
+    "no se puede leer",
+    "لا يمكن قراءتها"
+  ],
+  "Canada": [
+    "加拿大",
+    "कनाडा",
+    "Canadá",
+    "كندا"
+  ],
+  "Cancel": [
+    "取消",
+    "रद्द करें",
+    "Cancelar",
+    "إلغاء"
+  ],
+  "Cannon": [
+    "加农炮",
+    "तोप",
+    "Cañón",
+    "مدفع"
+  ],
+  "Captain America": [
+    "美国队长",
+    "कैप्टन अमेरिका",
+    "Capitán América",
+    "كابتن أمريكا"
+  ],
+  "Card": [
+    "卡",
+    "कार्ड",
+    "Tarjeta",
+    "بطاقة"
+  ],
+  "Card Games": [
+    "纸牌游戏",
+    "ताश के खेल",
+    "Juegos de cartas",
+    "ألعاب الورق"
+  ],
+  "Card games": [
+    "卡牌游戏",
+    "ताश का खेल",
+    "Juegos de cartas",
+    "ألعاب الورق"
+  ],
+  "Card shark": [
+    "牌鲨",
+    "कार्ड शार्क",
+    "Tiburón de cartas",
+    "قرش البطاقة"
+  ],
+  "Card speed": [
+    "卡片速度",
+    "कार्ड की गति",
+    "Velocidad de la tarjeta",
+    "سرعة البطاقة"
+  ],
+  "Cards": [
+    "卡片",
+    "कार्ड",
+    "Tarjetas",
+    "بطاقات"
+  ],
+  "Carries its speed into long, low jumps": [
+    "将速度转化为长距离、低距离的跳跃",
+    "अपनी गति को लंबी, नीची छलांगों में ले जाता है",
+    "Lleva su velocidad a saltos largos y bajos.",
+    "يحمل سرعته في قفزات طويلة ومنخفضة"
+  ],
+  "Cash in": [
+    "结算",
+    "अंक भुनाएँ",
+    "Cobrar",
+    "حصّل النقاط"
+  ],
+  "Cashed in %lu": [
+    "兑现为qz00zq",
+    "qz00zq में भुनाया गया",
+    "Cobrado en qz00zq",
+    "صرفت في qz00zq"
+  ],
+  "Castle your king": [
+    "城堡你的国王",
+    "अपने राजा को महल बनाओ",
+    "Castillo tu rey",
+    "قلعة ملكك"
+  ],
+  "Cat": [
+    "猫",
+    "बिल्ली",
+    "gato",
+    "قطة"
+  ],
+  "Catch": [
+    "抓包",
+    "पकड़ें",
+    "Pillar",
+    "اضبطه"
+  ],
+  "Catwoman": [
+    "猫女",
+    "कैटवूमन",
+    "catwoman",
+    "المرأة القطة"
+  ],
+  "Cell arena": [
+    "细胞竞技场",
+    "कोशिकाओं का अखाड़ा",
+    "Arena de células",
+    "ساحة الخلايا"
+  ],
+  "Challenge": [
+    "挑战",
+    "चुनौती",
+    "Desafío",
+    "التحدي"
+  ],
+  "Challenge lost. Take six cards.": [
+    "挑战失败。拿六张牌。",
+    "चुनौती हारी. छह कार्ड लो.",
+    "Desafío perdido. Toma seis cartas.",
+    "خسر التحدي. خذ ست بطاقات."
+  ],
+  "Challenge won. The other player draws four.": [
+    "挑战获胜。另一位玩家抽了四张。",
+    "चुनौती जीत गई. दूसरा खिलाड़ी चार ड्रा निकालता है।",
+    "Desafío ganado. El otro jugador roba cuatro.",
+    "فاز التحدي. اللاعب الآخر يرسم أربعة."
+  ],
+  "Change": [
+    "改变",
+    "परिवर्तन",
+    "Cambiar",
+    "التغيير"
+  ],
+  "Chariot": [
+    "战车",
+    "रथ",
+    "carro",
+    "عربة"
+  ],
+  "Charmander": [
+    "小火龙",
+    "चार्मेंडर",
+    "Charmander",
+    "شارماندر"
+  ],
+  "Chart": [
+    "图表",
+    "चार्ट",
+    "Gráfico",
+    "الرسم البياني"
+  ],
+  "Cheat": [
+    "吹牛",
+    "ब्लफ़",
+    "Mentiroso",
+    "الكذّاب"
+  ],
+  "Checker": [
+    "检查者",
+    "चेकर",
+    "inspector",
+    "مدقق"
+  ],
+  "Checkers": [
+    "西洋跳棋",
+    "चेकर्स",
+    "Damas",
+    "الداما"
+  ],
+  "Checkmate": [
+    "将死",
+    "शह और मात",
+    "Jaque mate",
+    "كش ملك"
+  ],
+  "Chell": [
+    "切尔",
+    "चेल",
+    "chell",
+    "تشيل"
+  ],
+  "Cherry": [
+    "樱桃",
+    "चेरी",
+    "cereza",
+    "الكرز"
+  ],
+  "Chess": [
+    "国际象棋",
+    "शतरंज",
+    "Ajedrez",
+    "الشطرنج"
+  ],
+  "Chewbacca": [
+    "楚巴卡",
+    "Chewbacca",
+    "Chewbacca",
+    "تشوباكا"
+  ],
+  "Chihiro": [
+    "千寻",
+    "चिहिरो",
+    "Chihiro",
+    "شيهيرو"
+  ],
+  "Chinese chess across the river": [
+    "中国象棋过河",
+    "नदी के उस पार चीनी शतरंज",
+    "Ajedrez chino al otro lado del río",
+    "الشطرنج الصيني عبر النهر"
+  ],
+  "Chocobo": [
+    "陆行鸟",
+    "चोकोबो",
+    "Chocobo",
+    "تشوكوبو"
+  ],
+  "Choose": [
+    "选择",
+    "चुनें",
+    "Elegir",
+    "اختر"
+  ],
+  "Choose a destination": [
+    "选择目的地",
+    "एक गंतव्य चुनें",
+    "Elige un destino",
+    "اختر وجهة"
+  ],
+  "Choose a different color for Shift": [
+    "为 Shift 选择不同的颜色",
+    "शिफ्ट के लिए एक अलग रंग चुनें",
+    "Elija un color diferente para Shift",
+    "اختر لونًا مختلفًا لـ Shift"
+  ],
+  "Choose a language and reading font": [
+    "选择语言和阅读字体",
+    "भाषा और पढ़ने का फ़ॉन्ट चुनें",
+    "Elige un idioma y una fuente de lectura",
+    "اختر اللغة وخط القراءة"
+  ],
+  "Choose a legal destination or cancel": [
+    "选择合法目的地或取消",
+    "कोई कानूनी गंतव्य चुनें या रद्द करें",
+    "Elige un destino legal o cancela",
+    "اختر وجهة قانونية أو قم بالإلغاء"
+  ],
+  "Choose a reading font": [
+    "选择阅读字体",
+    "पढ़ने का फ़ॉन्ट चुनें",
+    "Elige una fuente de lectura",
+    "اختر خط القراءة"
+  ],
+  "Choose spot": [
+    "选择地点",
+    "स्थान चुनें",
+    "Elige lugar",
+    "اختر بقعة"
+  ],
+  "Choose your language": [
+    "选择语言",
+    "भाषा चुनें",
+    "Elige tu idioma",
+    "اختر لغتك"
+  ],
+  "Chopper": [
+    "斩波器",
+    "हेलिकॉप्टर",
+    "helicóptero",
+    "المروحية"
+  ],
+  "Chun-Li": [
+    "春丽",
+    "चुन-ली",
+    "Chun-Li",
+    "تشون لي"
+  ],
+  "Claim": [
+    "索赔",
+    "दावा",
+    "Reclamar",
+    "المطالبة"
+  ],
+  "Claim %s   |   %d / 4 marked": [
+    "声明 qz00zq |   qz01zq/4 已标记",
+    "दावा qz00zq |   qz01zq / 4 अंकित",
+    "Reclamación qz00zq |   qz01zq/4 marcado",
+    "المطالبة qz00zq |   qz01zq / 4 ملحوظ"
+  ],
+  "Claim a rank, bluff, and call out liars": [
+    "声称排名、虚张声势并指出说谎者",
+    "पद का दावा करें, झांसा दें और झूठ बोलने वालों को बुलाएं",
+    "Reclama un rango, farolea y denuncia a los mentirosos",
+    "المطالبة بالرتبة، والخداع، واستدعاء الكاذبين"
+  ],
+  "Claire Redfield": [
+    "克莱尔·雷德菲尔德",
+    "क्लेयर रेडफील्ड",
+    "Claire Redfield",
+    "كلير ريدفيلد"
+  ],
+  "Clank": [
+    "叮叮当当",
+    "क्लैंक",
+    "Sonido metálico",
+    "قعقعة"
+  ],
+  "Classic": [
+    "经典",
+    "क्लासिक",
+    "Clásico",
+    "كلاسيكي"
+  ],
+  "Clean sweep!": [
+    "清扫干净！",
+    "साफ़ सफाई!",
+    "¡Barrido limpio!",
+    "اكتساح نظيفة!"
+  ],
+  "Clear 3 lines with one piece": [
+    "一件清除 3 条线",
+    "एक टुकड़े से 3 लाइनें साफ़ करें",
+    "Borrar 3 líneas con una sola pieza.",
+    "مسح 3 خطوط بقطعة واحدة"
+  ],
+  "Clear Broken Halo": [
+    "清除破碎光环",
+    "साफ़ टूटा हुआ हेलो",
+    "Borrar halo roto",
+    "مسح الهالة المكسورة"
+  ],
+  "Clear Cargo Reach": [
+    "清晰的货物到达范围",
+    "स्पष्ट कार्गो पहुंच",
+    "Alcance de carga claro",
+    "مسح وصول البضائع"
+  ],
+  "Clear Frostline": [
+    "清除霜线",
+    "स्पष्ट शीतरेखा",
+    "Borrar línea de escarcha",
+    "مسح خط الصقيع"
+  ],
+  "Clear Helix Crossing": [
+    "清晰的螺旋交叉",
+    "क्लियर हेलिक्स क्रॉसिंग",
+    "Claro cruce de hélice",
+    "مسح معبر هيليكس"
+  ],
+  "Clear Ignition": [
+    "清晰的点火",
+    "साफ़ इग्निशन",
+    "Encendido claro",
+    "اشتعال واضح"
+  ],
+  "Clear Ignition, the first level": [
+    "清晰点火，第一级",
+    "साफ़ इग्निशन, पहला स्तर",
+    "Clear Ignition, el primer nivel",
+    "واضح الاشتعال، المستوى الأول"
+  ],
+  "Clear Shatterbelt": [
+    "清除碎裂带",
+    "साफ़ शैटरबेल्ट",
+    "Borrar cinturón destrozado",
+    "مسح حزام التحطم"
+  ],
+  "Clear Slipstream Array": [
+    "清除滑流阵列",
+    "स्लिपस्ट्रीम ऐरे साफ़ करें",
+    "Borrar matriz Slipstream",
+    "مسح صفيف Slipstream"
+  ],
+  "Clear Umbra Passage": [
+    "清除本影通道",
+    "उम्बरा मार्ग साफ़ करें",
+    "Pasaje claro de la Umbra",
+    "مسح ممر أومبرا"
+  ],
+  "Clear a Farpoint level with no Reserve Crew": [
+    "在没有后备人员的情况下完成远点关卡",
+    "बिना किसी रिज़र्व क्रू के फ़ारपॉइंट स्तर साफ़ करें",
+    "Completa un nivel de Farpoint sin tripulación de reserva",
+    "قم بإنهاء مستوى Farpoint بدون طاقم احتياطي"
+  ],
+  "Clear a line": [
+    "清除一条线",
+    "एक पंक्ति साफ़ करें",
+    "Limpiar una línea",
+    "مسح الخط"
+  ],
+  "Clear bombs out before their count hits 0": [
+    "在炸弹计数为 0 之前将其清除",
+    "उनकी गिनती 0 तक पहुंचने से पहले बम साफ़ करें",
+    "Elimina las bombas antes de que la cuenta llegue a 0.",
+    "قم بإزالة القنابل قبل أن يصل عددها إلى 0"
+  ],
+  "Clear the First Light region": [
+    "清除第一道光区域",
+    "प्रथम प्रकाश क्षेत्र साफ़ करें",
+    "Limpiar la región de la Primera Luz",
+    "قم بمسح منطقة الضوء الأول"
+  ],
+  "Clear the Starway Expedition": [
+    "完成星路探险",
+    "स्टारवे अभियान साफ़ करें",
+    "Completa la expedición Starway",
+    "امسح رحلة Starway"
+  ],
+  "Cleared with %lu s to spare": [
+    "用 qz00zq s 清除以备用",
+    "अतिरिक्त qz00zq s के साथ साफ़ किया गया",
+    "Borrado con qz00zq s de sobra",
+    "تم التطهير باستخدام qz00zq s لتجنيبها"
+  ],
+  "Climb 8 tiers of 3 deals, each with a score target. Cards sent home give pips; ": [
+    "攀登 8 层，每层 3 笔交易，每层都有一个分数目标。发回家的牌会带来点数；",
+    "3 सौदों के 8 स्तरों पर चढ़ें, प्रत्येक एक स्कोर लक्ष्य के साथ। घर भेजे गए कार्ड पिप्स देते हैं;",
+    "Sube 8 niveles de 3 ofertas, cada una con un objetivo de puntuación. Las tarjetas enviadas a casa dan puntos;",
+    "تسلق 8 مستويات من 3 صفقات، ولكل منها هدف النتيجة. البطاقات المرسلة إلى المنزل تعطي نقاطًا؛"
+  ],
+  "Clock": [
+    "棋钟",
+    "घड़ी",
+    "Reloj",
+    "الساعة"
+  ],
+  "Close": [
+    "关闭",
+    "बंद करें",
+    "Cerrar",
+    "إغلاق"
+  ],
+  "Close Roadtrip?": [
+    "关闭公路旅行？",
+    "रोडट्रिप बंद करें?",
+    "¿Cerrar el viaje por carretera?",
+    "إغلاق الطريق؟"
+  ],
+  "Close app": [
+    "关闭应用程序",
+    "ऐप बंद करें",
+    "Cerrar aplicación",
+    "إغلاق التطبيق"
+  ],
+  "Cloud Strife": [
+    "云冲突",
+    "बादल संघर्ष",
+    "Lucha en la nube",
+    "سحابة الفتنة"
+  ],
+  "Clover": [
+    "三叶草",
+    "तिपतिया घास",
+    "trébol",
+    "البرسيم"
+  ],
+  "Clubs": [
+    "俱乐部",
+    "क्लब",
+    "Clubes",
+    "الأندية"
+  ],
+  "Co": [
+    "钴",
+    "कंपनी",
+    "co",
+    "شركة"
+  ],
+  "Coal Thread": [
+    "煤丝",
+    "कोयला धागा",
+    "Hilo de carbón",
+    "خيط الفحم"
+  ],
+  "Cobalt": [
+    "钴",
+    "कोबाल्ट",
+    "cobalto",
+    "الكوبالت"
+  ],
+  "Coco Bandicoot": [
+    "可可班迪科特",
+    "कोको बैंडिकूट",
+    "Coco Bandicoot",
+    "كوكو بانديكوت"
+  ],
+  "Collect 1000 Flux Shards in all": [
+    "总共收集 1000 个通量碎片",
+    "कुल मिलाकर 1000 फ़्लक्स शार्ड एकत्रित करें",
+    "Recoge 1000 fragmentos de flujo en total.",
+    "اجمع 1000 قطعة من Flux Shards إجمالاً"
+  ],
+  "Collect 50 Flux Shards in one run": [
+    "一次收集 50 个通量碎片",
+    "एक बार में 50 फ्लक्स शार्ड एकत्रित करें",
+    "Recoge 50 fragmentos de flujo en una sola carrera.",
+    "اجمع 50 قطعة من Flux Shards في جولة واحدة"
+  ],
+  "Collected": [
+    "已收集",
+    "एकत्र किया गया",
+    "Recogido",
+    "تم جمعها"
+  ],
+  "Collection": [
+    "收藏",
+    "संग्रह",
+    "Colección",
+    "المجموعة"
+  ],
+  "Collector": [
+    "收藏家",
+    "कलेक्टर",
+    "Coleccionista",
+    "جامع"
+  ],
+  "Color": [
+    "颜色",
+    "रंग",
+    "Color",
+    "اللون"
+  ],
+  "Colours of the 3D board": [
+    "3D板的颜色",
+    "3डी बोर्ड के रंग",
+    "Colores del tablero 3D",
+    "ألوان اللوحة ثلاثية الأبعاد"
+  ],
+  "Combo %u": [
+    "组合 qz00zq",
+    "कॉम्बो qz00zq",
+    "combo qz00zq",
+    "كومبو qz00zq"
+  ],
+  "Combo 5 doubles points until it breaks": [
+    "Combo 5 使积分加倍直至破坏",
+    "जब तक यह टूट न जाए कॉम्बो 5 अंक दोगुना हो जाता है",
+    "Combo 5 puntos dobles hasta romperse",
+    "كومبو 5 يضاعف النقاط حتى ينكسر"
+  ],
+  "Combo king": [
+    "组合王",
+    "कॉम्बो किंग",
+    "rey combinado",
+    "ملك التحرير والسرد"
+  ],
+  "Combo x%u!": [
+    "组合xqz00zq！",
+    "कॉम्बो xqz00zq!",
+    "¡Combo xqz00zq!",
+    "كومبو xqz00zq!"
+  ],
+  "Comet": [
+    "彗星",
+    "धूमकेतु",
+    "cometa",
+    "المذنب"
+  ],
+  "Confirm": [
+    "确认",
+    "पुष्टि करें",
+    "Confirmar",
+    "تأكيد"
+  ],
+  "Constellation Chart": [
+    "星座图",
+    "नक्षत्र चार्ट",
+    "Carta de constelaciones",
+    "مخطط الكوكبة"
+  ],
+  "Continue": [
+    "继续",
+    "आगे बढ़ें",
+    "Continuar",
+    "متابعة"
+  ],
+  "Cookie Monster": [
+    "饼干怪兽",
+    "कुकी राक्षस",
+    "Monstruo de las galletas",
+    "كوكي مونستر"
+  ],
+  "Corsair": [
+    "海盗船",
+    "कोर्सेर",
+    "corsario",
+    "قرصان"
+  ],
+  "Cortana": [
+    "科塔娜",
+    "कोरटाना",
+    "Cortana",
+    "كورتانا"
+  ],
+  "Could not write to the ": [
+    "无法写入",
+    "को नहीं लिख सका",
+    "No se pudo escribir al",
+    "لا يمكن الكتابة إلى"
+  ],
+  "Count von Count": [
+    "伯爵",
+    "काउंट वॉन काउंट",
+    "Conde von Conde",
+    "الكونت فون كونت"
+  ],
+  "Cr": [
+    "铬",
+    "करोड़",
+    "cr",
+    "كر"
+  ],
+  "Crash Bandicoot": [
+    "古惑狼",
+    "क्रैश बैंडिकूट",
+    "bandicoot choque",
+    "كراش بانديكوت"
+  ],
+  "Creeper": [
+    "苦力怕",
+    "लता",
+    "Enredadera",
+    "الزاحف"
+  ],
+  "Crown": [
+    "皇冠",
+    "ताज",
+    "corona",
+    "التاج"
+  ],
+  "Crowned": [
+    "加冕",
+    "ताज पहनाया",
+    "coronado",
+    "توج"
+  ],
+  "Crowned checker": [
+    "皇冠格子",
+    "ताज पहनाया हुआ चेकर",
+    "dama coronada",
+    "المدقق المتوج"
+  ],
+  "Cubone": [
+    "库博内",
+    "क्यूबोन",
+    "cubone",
+    "كوبون"
+  ],
+  "Cuphead": [
+    "茶杯头",
+    "कामदेव",
+    "cabeza de copa",
+    "رأس الكأس"
+  ],
+  "Cyan": [
+    "青色",
+    "सियान",
+    "cian",
+    "سماوي"
+  ],
+  "Cyborg": [
+    "赛博格",
+    "साइबोर्ग",
+    "cíborg",
+    "سايبورغ"
+  ],
+  "Cyclops": [
+    "独眼巨人",
+    "साइक्लोप्स",
+    "cíclope",
+    "العملاق"
+  ],
+  "DEEP CURRENT": [
+    "深电流",
+    "गहरा वर्तमान",
+    "CORRIENTE PROFUNDA",
+    "التيار العميق"
+  ],
+  "DENMARK": [
+    "丹麦",
+    "डेनमार्क",
+    "DINAMARCA",
+    "الدنمارك"
+  ],
+  "Daily Deal": [
+    "每日优惠",
+    "दैनिक सौदा",
+    "Oferta diaria",
+    "الصفقة اليومية"
+  ],
+  "Daily Deal %lu/%lu": [
+    "每日优惠qz00zq/qz01zq",
+    "दैनिक डील qz00zq/qz01zq",
+    "Oferta diaria qz00zq/qz01zq",
+    "الصفقة اليومية qz00zq/qz01zq"
+  ],
+  "Daisy": [
+    "雏菊",
+    "डेज़ी",
+    "margarita",
+    "ديزي"
+  ],
+  "Damaged save": [
+    "保存损坏",
+    "क्षतिग्रस्त सहेजें",
+    "guardado dañado",
+    "حفظ التالفة"
+  ],
+  "Daredevil": [
+    "夜魔侠",
+    "साहसी",
+    "Temerario",
+    "متهور"
+  ],
+  "Darth Vader": [
+    "达斯·维德",
+    "डार्थ वाडर",
+    "Darth Vader",
+    "دارث فيدر"
+  ],
+  "Dasher": [
+    "达舍尔",
+    "डैशर",
+    "Dasher",
+    "داشر"
+  ],
+  "Daxter": [
+    "达克斯特",
+    "डैक्सटर",
+    "daxter",
+    "داكستر"
+  ],
+  "Deadpool": [
+    "死侍",
+    "डेडपूल",
+    "Consorcio inactivo",
+    "ديدبول"
+  ],
+  "Deal cleared!": [
+    "交易清除！",
+    "डील क्लियर!",
+    "¡Trato cerrado!",
+    "تمت الصفقة!"
+  ],
+  "Deal reward": [
+    "交易奖励",
+    "सौदा इनाम",
+    "Recompensa del trato",
+    "مكافأة الصفقة"
+  ],
+  "Dealer": [
+    "经销商",
+    "विक्रेता",
+    "Distribuidor",
+    "تاجر"
+  ],
+  "Dealer %d%s": [
+    "经销商qz00zqqz01zq",
+    "डीलर qz00zqqz01zq",
+    "Distribuidor qz00zqqz01zq",
+    "تاجر qz00zqqz01zq"
+  ],
+  "Dealer shows %d": [
+    "经销商展示qz00zq",
+    "डीलर qz00zq दिखाता है",
+    "El distribuidor muestra qz00zq",
+    "يعرض التاجر qz00zq"
+  ],
+  "Dealer shows %s  (10)": [
+    "经销商展示qz00zq (10)",
+    "डीलर दिखाता है qz00zq (10)",
+    "El distribuidor muestra qz00zq (10)",
+    "عروض التاجر qz00zq (10)"
+  ],
+  "Dealer shows A  (11)": [
+    "经销商展示 A (11)",
+    "डीलर ए (11) दिखाता है",
+    "El distribuidor muestra A (11)",
+    "يعرض الوكيل أ (11)"
+  ],
+  "Dec": [
+    "十二月",
+    "दिसम्बर",
+    "diciembre",
+    "ديسمبر"
+  ],
+  "Defused +%u": [
+    "解除+qz00zq",
+    "निष्क्रिय +qz00zq",
+    "Desactivado +qz00zq",
+    "تم نزع فتيل +qz00zq"
+  ],
+  "Delete": [
+    "删除",
+    "हटाएँ",
+    "Eliminar",
+    "حذف"
+  ],
+  "Delete the %s save?": [
+    "删除qz00zq保存吗？",
+    "Qz00zq सहेजें हटाएँ?",
+    "¿Eliminar el guardado qz00zq?",
+    "هل تريد حذف حفظ qz00zq؟"
+  ],
+  "Denmark": [
+    "丹麦",
+    "डेनमार्क",
+    "Dinamarca",
+    "الدنمارك"
+  ],
+  "Destroy 5 tanks in one run": [
+    "一次摧毁 5 辆坦克",
+    "एक बार में 5 टैंक नष्ट करें",
+    "Destruye 5 tanques en una sola carrera.",
+    "تدمير 5 دبابات في جولة واحدة"
+  ],
+  "Destroy a tank": [
+    "摧毁一辆坦克",
+    "एक टैंक को नष्ट करो",
+    "Destruir un tanque",
+    "تدمير دبابة"
+  ],
+  "Destroyer": [
+    "驱逐舰",
+    "विध्वंसक",
+    "Destructor",
+    "المدمرة"
+  ],
+  "Destroyer shell plus a drone. Big hits with backup.": [
+    "驱逐舰炮弹加上一架无人机。备份大受欢迎。",
+    "विध्वंसक गोला और एक ड्रोन। बैकअप के साथ बड़े हिट.",
+    "Proyectil destructor más un dron. Grandes éxitos con respaldo.",
+    "قذيفة مدمرة بالإضافة إلى طائرة بدون طيار. ضربات كبيرة مع النسخ الاحتياطي."
+  ],
+  "Developer overlay": [
+    "开发人员覆盖",
+    "डेवलपर ओवरले",
+    "Superposición de desarrollador",
+    "تراكب المطور"
+  ],
+  "Diamonds": [
+    "钻石",
+    "हीरे",
+    "diamantes",
+    "الماس"
+  ],
+  "Diddy Kong": [
+    "孔迪迪",
+    "डिडी कोंग",
+    "Diddy Kong",
+    "ديدي كونج"
+  ],
+  "Difficulty": [
+    "难度",
+    "कठिनाई",
+    "dificultad",
+    "صعوبة"
+  ],
+  "Ditto": [
+    "同上",
+    "ठीक इसी तरह",
+    "Lo mismo",
+    "كما سبق"
+  ],
+  "Doctor Strange": [
+    "奇异博士",
+    "डॉक्टर अजीब",
+    "doctor extraño",
+    "دكتور غريب"
+  ],
+  "Dog": [
+    "狗",
+    "कुत्ता",
+    "perro",
+    "كلب"
+  ],
+  "Doge": [
+    "总督",
+    "डोगे",
+    "dux",
+    "دوجي"
+  ],
+  "Dolly Parton": [
+    "多莉·帕顿",
+    "डॉली पार्टन",
+    "Dolly Partón",
+    "دوللي بارتون"
+  ],
+  "Don't call": [
+    "不要打电话",
+    "कॉल मत करो",
+    "no llames",
+    "لا تتصل"
+  ],
+  "Donald Trump": [
+    "唐纳德·特朗普",
+    "डोनाल्ड ट्रंप",
+    "Donald Trump",
+    "دونالد ترامب"
+  ],
+  "Donkey": [
+    "驴子",
+    "गधा",
+    "burro",
+    "حمار"
+  ],
+  "Donkey Kong": [
+    "大金刚",
+    "गधा काँग",
+    "burro kong",
+    "دونكي كونج"
+  ],
+  "Doomguy": [
+    "末日盖伊",
+    "डूमगुइ",
+    "chico fatal",
+    "دومغي"
+  ],
+  "Downhill roller": [
+    "下坡滚球",
+    "ढलान पर गेंद",
+    "Bola cuesta abajo",
+    "كرة على المنحدر"
+  ],
+  "Dr Eggman": [
+    "艾格曼博士",
+    "डॉ एगमैन",
+    "Dr. Eggman",
+    "دكتور ايجمان"
+  ],
+  "Drag here to steer": [
+    "拖动此处进行驾驶",
+    "चलाने के लिए यहां खींचें",
+    "Arrastra aquí para dirigir",
+    "اسحب هنا للتوجيه"
+  ],
+  "Dragon": [
+    "龙",
+    "ड्रैगन",
+    "dragón",
+    "التنين"
+  ],
+  "Draw": [
+    "抽牌",
+    "पत्ता खींचें",
+    "Robar carta",
+    "اسحب ورقة"
+  ],
+  "Draw / keep": [
+    "抽牌/保留",
+    "खींचें/रखें",
+    "Robar o guardar",
+    "اسحب أو احتفظ"
+  ],
+  "Draw Three": [
+    "抽三",
+    "तीन ड्रा करें",
+    "Sorteo Tres",
+    "ارسم ثلاثة"
+  ],
+  "Draw one card at a time. ": [
+    "一次抽一张牌。",
+    "एक समय में एक कार्ड बनाएं.",
+    "Roba una carta a la vez.",
+    "ارسم بطاقة واحدة في كل مرة."
+  ],
+  "Draw two": [
+    "画两个",
+    "दो ड्रा करें",
+    "dibuja dos",
+    "ارسم اثنين"
+  ],
+  "Drones are square shapes. Strong, steady pressure.": [
+    "无人机是方形的。强大而稳定的压力。",
+    "ड्रोन चौकोर आकार के होते हैं। मजबूत, स्थिर दबाव.",
+    "Los drones tienen formas cuadradas. Presión fuerte y constante.",
+    "الطائرات بدون طيار هي أشكال مربعة. ضغط قوي وثابت."
+  ],
+  "Drones follow your aim. Keep them between you and danger.": [
+    "无人机跟随您的目标。让它们远离危险。",
+    "ड्रोन आपके लक्ष्य का पीछा करते हैं। उन्हें अपने और खतरे के बीच रखें।",
+    "Los drones siguen tu objetivo. Manténgalos entre usted y el peligro.",
+    "طائرات بدون طيار تتبع هدفك. اجعلهم بينك وبين الخطر."
+  ],
+  "Drop": [
+    "掉落",
+    "गिराओ",
+    "soltar",
+    "إسقاط"
+  ],
+  "Drop %s": [
+    "丢qz00zq",
+    "ड्रॉप qz00zq",
+    "soltar qz00zq",
+    "إسقاط qz00zq"
+  ],
+  "EIGHT DIRECTIONS": [
+    "八个方向",
+    "आठ दिशाएँ",
+    "OCHO DIRECCIONES",
+    "ثمانية اتجاهات"
+  ],
+  "EMBER": [
+    "余烬",
+    "अंगारा",
+    "ascua",
+    "إمبر"
+  ],
+  "EVE": [
+    "前夕",
+    "पूर्व संध्या",
+    "Eva",
+    "عشية"
+  ],
+  "Earth": [
+    "地球",
+    "पृथ्वी",
+    "tierra",
+    "الأرض"
+  ],
+  "Easy": [
+    "简单",
+    "आसान",
+    "fácil",
+    "سهل"
+  ],
+  "Eat 5 rivals in one run": [
+    "一跑吃掉 5 个对手",
+    "एक बार में 5 प्रतिद्वंद्वियों को खा जाओ",
+    "Cómete a 5 rivales de una sola vez.",
+    "أكل 5 منافسين في جولة واحدة"
+  ],
+  "Eat a rival": [
+    "吃掉对手",
+    "एक प्रतिद्वंद्वी खाओ",
+    "comer un rival",
+    "أكل منافس"
+  ],
+  "Eat orbs to grow. Cut off rival snakes to make them crash.": [
+    "吃球体来成长。砍掉对手的蛇，让它们崩溃。",
+    "बढ़ने के लिए ऑर्ब खाएं. प्रतिद्वंद्वी साँपों को काट डालो ताकि वे दुर्घटनाग्रस्त हो जाएँ।",
+    "Come orbes para crecer. Corta a las serpientes rivales para hacerlas chocar.",
+    "أكل الأجرام السماوية في النمو. قطع الثعابين المتنافسة لجعلها تحطم."
+  ],
+  "Eat orbs, grow long, cut off rivals.": [
+    "吃球体，长长，斩断对手。",
+    "गोला खाओ, लंबे हो जाओ, प्रतिद्वंद्वियों को काट दो।",
+    "Come orbes, crece y elimina a tus rivales.",
+    "أكل الأجرام السماوية، وتنمو طويلا، وقطع المنافسين."
+  ],
+  "Eat smaller cells, split to catch prey and avoid giants.": [
+    "吃较小的细胞，分裂以捕捉猎物并避开巨型细胞。",
+    "छोटी कोशिकाओं को खाएं, शिकार को पकड़ने के लिए विभाजित करें और दानवों से बचें।",
+    "Come células más pequeñas, divídelas para atrapar presas y evita a los gigantes.",
+    "أكل الخلايا الصغيرة، وانقسم للقبض على الفريسة وتجنب العمالقة."
+  ],
+  "Eat smaller cells, split, avoid giants.": [
+    "吃较小的细胞，分裂，避免巨型细胞。",
+    "छोटी कोशिकाओं को खाएं, विभाजित करें, विशाल कोशिकाओं से बचें।",
+    "Come células más pequeñas, divídelas, evita los gigantes.",
+    "أكل الخلايا الصغيرة، وتقسيمها، وتجنب العمالقة."
+  ],
+  "Ec": [
+    "埃克",
+    "ई.सी",
+    "CE",
+    "المفوضية الأوروبية"
+  ],
+  "Echo": [
+    "回声",
+    "प्रतिध्वनि",
+    "eco",
+    "صدى"
+  ],
+  "Echo takes over!": [
+    "回声接管！",
+    "इको ने कब्ज़ा कर लिया!",
+    "¡Eco se hace cargo!",
+    "صدى يتولى!"
+  ],
+  "Eevee": [
+    "伊布",
+    "ईवे",
+    "Eevee",
+    "إيفي"
+  ],
+  "Eject": [
+    "弹出",
+    "बाहर निकालना",
+    "Expulsar",
+    "إخراج"
+  ],
+  "Elephant": [
+    "大象",
+    "हाथी",
+    "elefante",
+    "الفيل"
+  ],
+  "Elmo": [
+    "埃尔莫",
+    "एल्मो",
+    "elmo",
+    "إلمو"
+  ],
+  "Em": [
+    "埃姆",
+    "एम",
+    "em",
+    "م"
+  ],
+  "Ember Thread": [
+    "余烬线",
+    "अंगार धागा",
+    "Hilo de ascuas",
+    "خيط امبر"
+  ],
+  "Empty slot": [
+    "空槽",
+    "ख़ाली स्लॉट",
+    "Ranura vacía",
+    "فتحة فارغة"
+  ],
+  "Emptying a column: +3 more heat": [
+    "清空色谱柱：+3 热量",
+    "एक कॉलम खाली करना: +3 अधिक ताप",
+    "Vaciado de una columna: +3 más calor",
+    "إفراغ عمود: +3 حرارة إضافية"
+  ],
+  "Enderman": [
+    "末影人",
+    "एंडरमैन",
+    "Enderman",
+    "اندرمان"
+  ],
+  "English": [
+    "英语",
+    "अंग्रेज़ी",
+    "Inglés",
+    "الإنجليزية"
+  ],
+  "Estonia": [
+    "爱沙尼亚",
+    "एस्टोनिया",
+    "Estonia",
+    "إستونيا"
+  ],
+  "Ev": [
+    "埃夫",
+    "इव",
+    "ev",
+    "إيف"
+  ],
+  "Even Keel": [
+    "平龙骨",
+    "यहां तक कि कील भी",
+    "Incluso quilla",
+    "حتى كيل"
+  ],
+  "Even longer reach than Sniper. Stay far back and aim carefully.": [
+    "甚至比狙击手还要远。保持距离并仔细瞄准。",
+    "स्नाइपर से भी लंबी पहुंच। बहुत पीछे रहें और सावधानी से निशाना साधें।",
+    "Alcance incluso mayor que Sniper. Manténgase alejado y apunte con cuidado.",
+    "وصول أطول حتى من القناص. البقاء بعيدا إلى الوراء وتهدف بعناية."
+  ],
+  "Every card's pips are halved": [
+    "每张牌的点数减半",
+    "प्रत्येक कार्ड के पिप्स आधे कर दिए गए हैं",
+    "Los puntos de cada carta se reducen a la mitad",
+    "يتم تخفيض نقاط كل بطاقة إلى النصف"
+  ],
+  "Every cash-in: x1.5": [
+    "每笔现金：x1.5",
+    "प्रत्येक कैश-इन: x1.5",
+    "Cada retiro de efectivo: x1.5",
+    "كل مبلغ نقدي: x1.5"
+  ],
+  "Every pass starts at 3 heat": [
+    "每一遍从 3 热度开始",
+    "प्रत्येक पास 3 ताप पर प्रारंभ होता है",
+    "Cada pase comienza a las 3 series.",
+    "كل تمريرة تبدأ عند 3 حرارة"
+  ],
+  "Every tier beaten": [
+    "每一层都被击败",
+    "हर स्तर पर मात हुई",
+    "Cada nivel superado",
+    "ضرب كل طبقة"
+  ],
+  "Every trinket slot is full: sell one first (": [
+    "每个饰品槽已满：先卖一个（",
+    "प्रत्येक ट्रिंकेट स्लॉट भरा हुआ है: पहले एक बेचें (",
+    "Cada espacio para baratijas está lleno: vende uno primero (",
+    "كل فتحة حلية ممتلئة: قم ببيع واحدة أولاً ("
+  ],
+  "Excellent!": [
+    "太棒了！",
+    "बहुत बढ़िया!",
+    "¡Excelente!",
+    "ممتاز!"
+  ],
+  "Exit": [
+    "退出",
+    "बाहर निकलें",
+    "Salir",
+    "خروج"
+  ],
+  "Exit thread": [
+    "退出线程",
+    "धागे से बाहर निकलें",
+    "Salir del hilo",
+    "الخروج من الموضوع"
+  ],
+  "Explore Mode": [
+    "探索模式",
+    "अन्वेषण मोड",
+    "Modo Explorar",
+    "استكشاف الوضع"
+  ],
+  "FAST HEAVY SHELL": [
+    "快速重型外壳",
+    "तेज़ भारी शेल",
+    "CÁSCARA PESADA RÁPIDA",
+    "قذيفة ثقيلة سريعة"
+  ],
+  "FAST SPRAYING FIRE": [
+    "快速喷射火力",
+    "तेजी से फैलने वाली आग",
+    "FUEGO DE PULVERIZACIÓN RÁPIDA",
+    "رش سريع للنار"
+  ],
+  "FASTEST HULL": [
+    "最快的船体",
+    "सबसे तेज़ पतवार",
+    "CASCO MÁS RÁPIDO",
+    "أسرع هيكل"
+  ],
+  "FERN": [
+    "蕨类植物",
+    "फ़र्न",
+    "helecho",
+    "السرخس"
+  ],
+  "FEVER  x2": [
+    "发烧x2",
+    "बुखार x2",
+    "FIEBRE x2",
+    "حمى ×2"
+  ],
+  "FEVER!": [
+    "发烧！",
+    "बुखार!",
+    "¡FIEBRE!",
+    "حمى!"
+  ],
+  "FINLAND": [
+    "芬兰",
+    "फिनलैंड",
+    "FINLANDIA",
+    "فنلندا"
+  ],
+  "FIRE OPAL": [
+    "火蛋白石",
+    "फायर ओपल",
+    "ÓPALO DE FUEGO",
+    "فاير أوبال"
+  ],
+  "FIVE AUTO TURRETS": [
+    "五个自动炮塔",
+    "पाँच ऑटो बुर्ज",
+    "CINCO TORRETAS AUTOMÁTICAS",
+    "خمسة أبراج أوتوماتيكية"
+  ],
+  "FIVE-WAY FAN": [
+    "五向风扇",
+    "पांच तरफा पंखा",
+    "VENTILADOR DE CINCO VÍAS",
+    "مروحة بخمسة اتجاهات"
+  ],
+  "FOUR DRONE PORTS": [
+    "四个无人机端口",
+    "चार ड्रोन बंदरगाह",
+    "CUATRO PUERTOS PARA DRONES",
+    "أربعة منافذ بدون طيار"
+  ],
+  "FOUR SIDES": [
+    "四面",
+    "चार भुजाएँ",
+    "CUATRO LADOS",
+    "أربعة جوانب"
+  ],
+  "FOUR SMALL BARRELS": [
+    "四个小桶",
+    "चार छोटे बैरल",
+    "CUATRO BARRILES PEQUEÑOS",
+    "أربعة براميل صغيرة"
+  ],
+  "FRANCE": [
+    "法国",
+    "फ़्रांस",
+    "FRANCIA",
+    "فرنسا"
+  ],
+  "FRONT AND REAR": [
+    "前后",
+    "आगे और पीछे",
+    "DELANTERO Y TRASERO",
+    "الأمامي والخلفي"
+  ],
+  "FRONT AND REAR TWINS": [
+    "前后双胞胎",
+    "आगे और पीछे के जुड़वां",
+    "GEMELOS DELANTEROS Y TRASEROS",
+    "التوائم الأمامية والخلفية"
+  ],
+  "FRONT, SIDE AND REAR": [
+    "正面、侧面和背面",
+    "सामने, बगल और पीछे",
+    "DELANTERO, LATERAL Y TRASERO",
+    "الأمامي والجانبي والخلفي"
+  ],
+  "FROST": [
+    "霜冻",
+    "पाला",
+    "HELADA",
+    "الصقيع"
+  ],
+  "Factory": [
+    "工厂",
+    "फ़ैक्टरी",
+    "Fábrica",
+    "مصنع"
+  ],
+  "Falco": [
+    "法尔科",
+    "फ़ाल्को",
+    "falcó",
+    "فالكو"
+  ],
+  "Falling...": [
+    "坠落...",
+    "गिरना...",
+    "Cayendo...",
+    "السقوط..."
+  ],
+  "Farpoint": [
+    "远点",
+    "दूरबिंदु",
+    "punto lejano",
+    "فاربوينت"
+  ],
+  "Fast": [
+    "快",
+    "तेज",
+    "Rápido",
+    "سريع"
+  ],
+  "Fast pirate bridges over short gaps": [
+    "快速跨越短距离的海盗桥",
+    "छोटे अंतराल पर तेज़ समुद्री डाकू पुल",
+    "Puentes piratas rápidos sobre espacios cortos",
+    "جسور القراصنة السريعة عبر فجوات قصيرة"
+  ],
+  "Fast shots and a wider view. Keep your distance and pick targets off.": [
+    "快速拍摄和更广阔的视野。保持距离并挑选目标。",
+    "तेज़ शॉट्स और व्यापक दृश्य। अपनी दूरी बनाए रखें और लक्ष्य चुनें।",
+    "Tomas rápidas y una vista más amplia. Mantén la distancia y elige objetivos.",
+    "لقطات سريعة ورؤية أوسع. حافظ على مسافة بعيدة واختر الأهداف."
+  ],
+  "Fast: quicker card moves and bot turns": [
+    "快速：更快的卡片移动和机器人转动",
+    "तेज़: तेज़ कार्ड चालें और बॉट घुमाएँ",
+    "Rápido: movimientos de cartas y giros de bot más rápidos",
+    "سريع: تحركات البطاقة بشكل أسرع ودورات الروبوت"
+  ],
+  "Feb": [
+    "二月",
+    "फरवरी",
+    "febrero",
+    "فبراير"
+  ],
+  "Feeding frenzy": [
+    "疯狂喂食",
+    "उन्माद खिलाना",
+    "Frenesí alimentario",
+    "تغذية الهيجان"
+  ],
+  "Fever": [
+    "发烧",
+    "बुखार",
+    "Fiebre",
+    "حمى"
+  ],
+  "Fever over": [
+    "发烧了",
+    "बुखार ख़त्म",
+    "Fiebre terminada",
+    "انتهت الحمى"
+  ],
+  "Fighter": [
+    "战斗机",
+    "लड़ाकू",
+    "luchador",
+    "مقاتل"
+  ],
+  "Fill rows and columns to clear them.": [
+    "填充行和列以清除它们。",
+    "पंक्तियों और स्तंभों को साफ़ करने के लिए उन्हें भरें।",
+    "Llene filas y columnas para borrarlas.",
+    "املأ الصفوف والأعمدة لمسحها."
+  ],
+  "Final claim. Accept or challenge.": [
+    "最终索赔。接受或挑战。",
+    "अंतिम दावा. स्वीकार करें या चुनौती दें.",
+    "Reclamación final. Aceptar o desafiar.",
+    "المطالبة النهائية. قبول أو تحدي."
+  ],
+  "Finish": [
+    "完成",
+    "ख़त्म करो",
+    "terminar",
+    "إنهاء"
+  ],
+  "Finish a two-player board game": [
+    "完成两人棋盘游戏",
+    "दो खिलाड़ियों वाला बोर्ड गेम समाप्त करें",
+    "Termina un juego de mesa para dos jugadores.",
+    "قم بإنهاء لعبة لوحية ثنائية اللاعبين"
+  ],
+  "Finish the climb": [
+    "完成攀登",
+    "चढ़ाई ख़त्म करो",
+    "Terminar la subida",
+    "أكمل التسلق"
+  ],
+  "Fiona": [
+    "菲奥娜",
+    "फियोना",
+    "Fiona",
+    "فيونا"
+  ],
+  "Fire": [
+    "开火",
+    "गोली चलाएँ",
+    "Disparar",
+    "أطلق"
+  ],
+  "Fires a big shot behind a small one. Strong single target hits.": [
+    "在小子弹后面发射一发大子弹。强大的单一目标命中。",
+    "छोटी गोली के पीछे बड़ी गोली चलाता है. मजबूत एकल लक्ष्य हिट.",
+    "Dispara un tiro grande detrás de uno pequeño. Golpes fuertes a un solo objetivo.",
+    "يطلق رصاصة كبيرة خلف واحدة صغيرة. ضربات هدف واحد قوية."
+  ],
+  "First Light": [
+    "第一缕曙光",
+    "प्रथम प्रकाश",
+    "Primera luz",
+    "الضوء الأول"
+  ],
+  "First Steps": [
+    "第一步",
+    "पहला कदम",
+    "Primeros pasos",
+    "الخطوات الأولى"
+  ],
+  "First blood": [
+    "第一滴血",
+    "पहला खून",
+    "primera sangre",
+    "الدم الأول"
+  ],
+  "First burst": [
+    "第一次爆发",
+    "पहला विस्फोट",
+    "Primera explosión",
+    "الانفجار الأول"
+  ],
+  "First steps": [
+    "第一步",
+    "पहला कदम",
+    "Primeros pasos",
+    "الخطوات الأولى"
+  ],
+  "First takedown": [
+    "第一次击倒",
+    "पहला निष्कासन",
+    "Primer derribo",
+    "الإزالة الأولى"
+  ],
+  "First to 500": [
+    "第一个到500",
+    "पहले 500 तक",
+    "Primero en 500",
+    "الأول إلى 500"
+  ],
+  "Fish Hook": [
+    "鱼钩",
+    "मछली का काँटा",
+    "Anzuelo",
+    "خطاف السمك"
+  ],
+  "Five auto turrets. Hits everything around you.": [
+    "五个自动炮塔。击中你周围的一切。",
+    "पांच ऑटो बुर्ज. आपके आस-पास की हर चीज़ पर प्रहार करता है।",
+    "Cinco torretas automáticas. Golpea todo lo que te rodea.",
+    "خمسة أبراج السيارات. يضرب كل شيء حولك."
+  ],
+  "Five-card draw: swap up to three cards": [
+    "五张牌抽：最多交换三张牌",
+    "पांच-कार्ड ड्रा: तीन कार्ड तक स्वैप करें",
+    "Robo de cinco cartas: intercambia hasta tres cartas",
+    "سحب خمس بطاقات: قم بتبديل ما يصل إلى ثلاث بطاقات"
+  ],
+  "Five-way fan covers a wide front. Great for clearing shapes.": [
+    "五向风扇覆盖宽阔的前部。非常适合清除形状。",
+    "फाइव-वे फैन चौड़े मोर्चे को कवर करता है। आकृतियाँ साफ़ करने के लिए बढ़िया.",
+    "El ventilador de cinco direcciones cubre un frente amplio. Ideal para limpiar formas.",
+    "تغطي المروحة الخماسية واجهة واسعة. رائعة لمسح الأشكال."
+  ],
+  "Flags": [
+    "旗帜",
+    "झंडे",
+    "Banderas",
+    "أعلام"
+  ],
+  "Flank Guard": [
+    "侧翼护卫",
+    "फ्लैंक गार्ड",
+    "Guardia de flanco",
+    "الحرس الجناح"
+  ],
+  "Flip discs to take over the board": [
+    "翻转圆盘以接管棋盘",
+    "बोर्ड पर कब्ज़ा करने के लिए फ्लिप डिस्क",
+    "Gira discos para apoderarte del tablero.",
+    "اقلب الأقراص لتتولى السيطرة على اللوحة"
+  ],
+  "Flip side": [
+    "反面",
+    "दूसरा पहलू",
+    "Otra cara",
+    "الجانب الآخر"
+  ],
+  "Floats down; light on fragile tiles": [
+    "飘落下来；光照在易碎的瓷砖上",
+    "नीचे तैरता है; नाजुक टाइल्स पर प्रकाश",
+    "Flota hacia abajo; luz sobre azulejos frágiles",
+    "يطفو للأسفل؛ ضوء على البلاط الهش"
+  ],
+  "Floats; never breaks fragile tiles": [
+    "漂浮；永远不会破坏易碎的瓷砖",
+    "तैरता है; नाजुक टाइलें कभी नहीं टूटतीं",
+    "Flotadores; nunca rompe los azulejos frágiles",
+    "يطفو لا يكسر البلاط الهش أبدًا"
+  ],
+  "Flush": [
+    "冲洗",
+    "फ्लश",
+    "al ras",
+    "دافق"
+  ],
+  "Flux Shards %u": [
+    "通量碎片 qz00zq",
+    "फ्लक्स शार्ड्स qz00zq",
+    "Fragmentos de flujo qz00zq",
+    "شظايا التدفق qz00zq"
+  ],
+  "Font": [
+    "字体",
+    "फ़ॉन्ट",
+    "fuente",
+    "الخط"
+  ],
+  "Four cards drawn": [
+    "抽出四张牌",
+    "चार कार्ड निकाले गए",
+    "Cuatro cartas extraídas",
+    "أربع بطاقات مرسومة"
+  ],
+  "Four drone ports. Swarm targets while staying back.": [
+    "四个无人机端口。群聚目标，同时留在后面。",
+    "चार ड्रोन बंदरगाह। झुंड पीछे रहकर निशाना बनाता है.",
+    "Cuatro puertos para drones. Enjambra objetivos mientras te quedas atrás.",
+    "أربعة منافذ بدون طيار. أهداف السرب أثناء البقاء في الخلف."
+  ],
+  "Four of a kind": [
+    "四样一类",
+    "एक तरह के चार",
+    "Cuatro de una clase",
+    "أربعة من نوع ما"
+  ],
+  "Four small barrels in a tight stream. High damage up close.": [
+    "四个小桶排成一条细流。近距离伤害高。",
+    "एक तंग धारा में चार छोटे बैरल। करीब से भारी क्षति.",
+    "Cuatro pequeños barriles en un chorro apretado. Alto daño de cerca.",
+    "أربعة براميل صغيرة في مجرى ضيق. ضرر كبير عن قرب."
+  ],
+  "Fox McCloud": [
+    "福克斯·麦克劳德",
+    "फॉक्स मैकक्लाउड",
+    "Fox McCloud",
+    "فوكس ماكلاود"
+  ],
+  "Fozzie": [
+    "福齐",
+    "फ़ोज़ी",
+    "Fozzie",
+    "فوزي"
+  ],
+  "France": [
+    "法国",
+    "फ़्रांस",
+    "Francia",
+    "فرنسا"
+  ],
+  "Frieza": [
+    "弗利萨",
+    "फ्रेज़ा",
+    "Freezer",
+    "فريزا"
+  ],
+  "Frostbitten": [
+    "冻伤",
+    "शीतदंश",
+    "Congelado",
+    "قضمة الصقيع"
+  ],
+  "Frostblade": [
+    "霜刃",
+    "फ्रॉस्टब्लेड",
+    "Hoja de Hielo",
+    "شفرة الصقيع"
+  ],
+  "Full Crew": [
+    "全体船员",
+    "पूरा दल",
+    "Tripulación completa",
+    "طاقم كامل"
+  ],
+  "Full house": [
+    "满座",
+    "पूरा घर",
+    "Casa llena",
+    "منزل كامل"
+  ],
+  "Fully loaded": [
+    "满载",
+    "पूरी तरह से भरा हुआ",
+    "Completamente cargado",
+    "محملة بالكامل"
+  ],
+  "Funky Kong": [
+    "时髦金刚",
+    "फंकी कोंग",
+    "Kong funky",
+    "غير تقليدي كونغ"
+  ],
+  "GERMANY": [
+    "德国",
+    "जर्मनी",
+    "ALEMANIA",
+    "ألمانيا"
+  ],
+  "GLACIER": [
+    "冰川",
+    "ग्लेशियर",
+    "GLACIAR",
+    "نهر جليدي"
+  ],
+  "GLaDOS": [
+    "格拉多斯",
+    "GLADOS",
+    "GLaDOS",
+    "غلادوس"
+  ],
+  "GOLD": [
+    "黄金",
+    "सोना",
+    "ORO",
+    "الذهب"
+  ],
+  "GUIDE DRONES WITH FIRE": [
+    "用火引导无人机",
+    "आग से ड्रोन का मार्गदर्शन करें",
+    "GUIA DE DRONES CON FUEGO",
+    "توجيه الطائرات بدون طيار بالنار"
+  ],
+  "GUNNER AND TURRET": [
+    "炮手和炮塔",
+    "गनर और बुर्ज",
+    "ARTILLERO Y TORRETA",
+    "المدفعي والبرج"
+  ],
+  "Gaara": [
+    "我爱罗",
+    "गारा",
+    "gaara",
+    "جارا"
+  ],
+  "Galaxy Map": [
+    "银河地图",
+    "आकाशगंगा मानचित्र",
+    "Mapa de galaxias",
+    "خريطة المجرة"
+  ],
+  "Gambit": [
+    "策略",
+    "गैम्बिट",
+    "Gambito",
+    "مناورة"
+  ],
+  "Game options are on each game's setup screen.": [
+    "游戏选项位于每个游戏的设置屏幕上。",
+    "गेम के विकल्प प्रत्येक गेम की सेटअप स्क्रीन पर हैं।",
+    "Las opciones de juego están en la pantalla de configuración de cada juego.",
+    "خيارات اللعبة موجودة على شاشة إعداد كل لعبة."
+  ],
+  "Game over": [
+    "游戏结束",
+    "खेल समाप्त",
+    "Fin de la partida",
+    "انتهت اللعبة"
+  ],
+  "Game updated": [
+    "游戏已更新",
+    "गेम अपडेट किया गया",
+    "Juego actualizado",
+    "تم تحديث اللعبة"
+  ],
+  "Ganondorf": [
+    "加农多夫",
+    "गैनोंडोर्फ",
+    "Ganondorf",
+    "غانوندورف"
+  ],
+  "Gary": [
+    "加里",
+    "गैरी",
+    "gary",
+    "غاري"
+  ],
+  "Gecko": [
+    "壁虎",
+    "छिपकली",
+    "Geco",
+    "أبو بريص"
+  ],
+  "General": [
+    "一般",
+    "सामान्य",
+    "generales",
+    "عام"
+  ],
+  "Gengar": [
+    "耿鬼",
+    "गेंगर",
+    "Gengar",
+    "جينجار"
+  ],
+  "Genos": [
+    "杰诺斯",
+    "Genos",
+    "génos",
+    "جينوس"
+  ],
+  "Gentleman": [
+    "绅士",
+    "सज्जन",
+    "caballero",
+    "رجل نبيل"
+  ],
+  "German Empire": [
+    "德意志帝国",
+    "जर्मन साम्राज्य",
+    "Imperio alemán",
+    "الإمبراطورية الألمانية"
+  ],
+  "Germany": [
+    "德国",
+    "जर्मनी",
+    "Alemania",
+    "ألمانيا"
+  ],
+  "Get 21 with your first two cards": [
+    "用你的前两张牌获得 21",
+    "अपने पहले दो कार्डों से 21 प्राप्त करें",
+    "Consigue 21 con tus dos primeras cartas",
+    "احصل على 21 مع أول بطاقتين لك"
+  ],
+  "Ghostly Kid": [
+    "幽灵小子",
+    "भूतिया बच्चा",
+    "Niño fantasmal",
+    "طفل شبحي"
+  ],
+  "Glider": [
+    "滑翔机",
+    "ग्लाइडर",
+    "planeador",
+    "طائرة شراعية"
+  ],
+  "Go": [
+    "围棋",
+    "गो",
+    "Go",
+    "غو"
+  ],
+  "Go Fish": [
+    "抽牌配对",
+    "गो फ़िश",
+    "A pescar",
+    "اذهب للصيد"
+  ],
+  "Go fish for": [
+    "去钓鱼",
+    "मछली पकड़ने जाओ",
+    "ir a pescar",
+    "اذهب لصيد الأسماك"
+  ],
+  "Goku": [
+    "悟空",
+    "गोकू",
+    "goku",
+    "جوكو"
+  ],
+  "Gold": [
+    "黄金",
+    "सोना",
+    "oro",
+    "الذهب"
+  ],
+  "Gonzo": [
+    "奇闻趣事",
+    "गोंजो",
+    "gonzo",
+    "جونزو"
+  ],
+  "Good luck!": [
+    "祝你好运！",
+    "शुभकामनाएँ!",
+    "¡Buena suerte!",
+    "حظا سعيدا!"
+  ],
+  "Good!": [
+    "好的！",
+    "अच्छा!",
+    "¡Bien!",
+    "جيد!"
+  ],
+  "Goomba": [
+    "贡巴",
+    "गोम्बा",
+    "goomba",
+    "جومبا"
+  ],
+  "Gordon Freeman": [
+    "戈登·弗里曼",
+    "गॉर्डन फ़्रीमैन",
+    "Gordon Freeman",
+    "جوردون فريمان"
+  ],
+  "Gote": [
+    "后手",
+    "गोटे",
+    "Gote",
+    "حصلت"
+  ],
+  "Gradients": [
+    "渐变",
+    "स्नातक",
+    "Degradados",
+    "التدرجات"
+  ],
+  "Grandmaster": [
+    "大师",
+    "ग्रैंडमास्टर",
+    "gran maestro",
+    "غراند ماستر"
+  ],
+  "Graphite": [
+    "石墨",
+    "ग्रेफाइट",
+    "Grafito",
+    "الجرافيت"
+  ],
+  "Gravity bender": [
+    "重力弯曲机",
+    "गुरुत्वाकर्षण मोड़नेवाला",
+    "doblador de gravedad",
+    "بندر الجاذبية"
+  ],
+  "Gravity tunnel platformer": [
+    "重力隧道平台游戏",
+    "ग्रेविटी टनल प्लेटफ़ॉर्मर",
+    "Plataforma de túnel de gravedad",
+    "منهاج نفق الجاذبية"
+  ],
+  "Great Union": [
+    "大联盟",
+    "महान संघ",
+    "Gran unión",
+    "الاتحاد العظيم"
+  ],
+  "Great!": [
+    "太棒了！",
+    "बढ़िया!",
+    "¡Genial!",
+    "عظيم!"
+  ],
+  "Green": [
+    "绿色",
+    "हरा",
+    "Verde",
+    "أخضر"
+  ],
+  "Green Lantern": [
+    "绿灯侠",
+    "हरा लालटेन",
+    "Linterna Verde",
+    "الفانوس الأخضر"
+  ],
+  "Grimm": [
+    "格林",
+    "ग्रिम",
+    "Grimm",
+    "جريم"
+  ],
+  "Grips ice and builds speed": [
+    "抓住冰块并提高速度",
+    "बर्फ पकड़ता है और गति बढ़ाता है",
+    "Agarra el hielo y gana velocidad.",
+    "يمسك الجليد ويبني السرعة"
+  ],
+  "Grogu": [
+    "格罗古",
+    "ग्रोगु",
+    "grogu",
+    "جروجو"
+  ],
+  "Groot": [
+    "格鲁特",
+    "ग्रूट",
+    "Groot",
+    "جروت"
+  ],
+  "Grumpy Cat": [
+    "脾气暴躁的猫",
+    "क्रोधी बिल्ली",
+    "gato gruñón",
+    "القط الغاضب"
+  ],
+  "Guile": [
+    "诡计多端",
+    "गुइले",
+    "astucia",
+    "مكر"
+  ],
+  "Gunner": [
+    "枪手",
+    "तोपची",
+    "artillero",
+    "مدفعي"
+  ],
+  "Gunner Trapper": [
+    "炮手捕手",
+    "गनर ट्रैपर",
+    "Trampero artillero",
+    "الصياد المدفعي"
+  ],
+  "Gunner barrels plus an auto turret. Constant damage.": [
+    "炮手管加自动炮塔。持续伤害。",
+    "गनर बैरल और एक ऑटो बुर्ज। लगातार क्षति.",
+    "Cañones de artillero más una torreta automática. Daño constante.",
+    "براميل مدفعي بالإضافة إلى برج آلي. الضرر المستمر."
+  ],
+  "Guns front, sides and rear. Fast and well covered.": [
+    "枪的前部、侧面和后部。快速且覆盖良好。",
+    "बंदूकें आगे, बगल और पीछे। तेजी से और अच्छी तरह से कवर किया गया.",
+    "Armas delanteras, laterales y traseras. Rápido y bien cubierto.",
+    "البنادق الأمامية والجانبية والخلفية. سريع ومغطى بشكل جيد."
+  ],
+  "Guy Fieri": [
+    "盖伊·菲埃里",
+    "गाइ फ़िएरी",
+    "Guy Fieri",
+    "غي فييري"
+  ],
+  "HAZARD": [
+    "危险",
+    "ख़तरा",
+    "PELIGRO",
+    "خطر"
+  ],
+  "HEAT": [
+    "热火",
+    "गरमी",
+    "CALOR",
+    "الحرارة"
+  ],
+  "HEATWAVE": [
+    "热浪",
+    "गर्मी की लहर",
+    "OLA DE CALOR",
+    "موجة حارة"
+  ],
+  "HEAVY MINIONS": [
+    "重型小兵",
+    "भारी मिनियन",
+    "Súbditos pesados",
+    "التوابع الثقيلة"
+  ],
+  "HEAVY SHELL": [
+    "重型外壳",
+    "भारी खोल",
+    "CÁSCARA PESADA",
+    "قذيفة ثقيلة"
+  ],
+  "HUGE SHELL, BIG KICK": [
+    "巨大的外壳，强大的力量",
+    "विशाल शंख, बड़ी किक",
+    "ENORME CONCHA, GRAN PATADA",
+    "قذيفة ضخمة، ركلة كبيرة"
+  ],
+  "HUGE TRAPS": [
+    "巨大的陷阱",
+    "विशाल जाल",
+    "ENORMES TRAMPAS",
+    "فخاخ ضخمة"
+  ],
+  "Haloed": [
+    "光环",
+    "हेलोएड",
+    "aureolado",
+    "هالة"
+  ],
+  "Han Solo": [
+    "汉·索罗",
+    "हान सोलो",
+    "Han Solo",
+    "هان سولو"
+  ],
+  "Hand": [
+    "手牌",
+    "हाथ के पत्ते",
+    "Mano",
+    "أوراق اليد"
+  ],
+  "Handling": [
+    "处理",
+    "संभालना",
+    "Manejo",
+    "المناولة"
+  ],
+  "Hard": [
+    "硬",
+    "कठिन",
+    "duro",
+    "صعب"
+  ],
+  "Harley Quinn": [
+    "哈莉·奎因",
+    "हार्ले क्विन",
+    "harley quinn",
+    "هارلي كوين"
+  ],
+  "Hawkeye": [
+    "鹰眼",
+    "हॉकआई",
+    "ojo de halcón",
+    "هوك"
+  ],
+  "Health regen": [
+    "生命恢复",
+    "स्वास्थ्य पुनः प्राप्त करें",
+    "regeneración de salud",
+    "تجديد الصحة"
+  ],
+  "Hearts": [
+    "红心",
+    "दिल",
+    "Corazones",
+    "قلوب"
+  ],
+  "Heavy front shell and a rear port. Strong pushes.": [
+    "沉重的前壳和后端口。强力推动。",
+    "भारी सामने का खोल और पीछे का बंदरगाह। जोरदार धक्के.",
+    "Carcasa frontal pesada y puerto trasero. Empujones fuertes.",
+    "قذيفة أمامية ثقيلة ومنفذ خلفي. دفعات قوية."
+  ],
+  "Heavy shells that spin out their own bullets.": [
+    "重型炮弹会旋转出自己的子弹。",
+    "भारी गोले जो अपनी ही गोलियाँ घुमाते हैं।",
+    "Proyectiles pesados ​​que lanzan sus propias balas.",
+    "قذائف ثقيلة تطلق رصاصاتها الخاصة."
+  ],
+  "Heavyweight": [
+    "重量级",
+    "भारी वजन",
+    "peso pesado",
+    "الوزن الثقيل"
+  ],
+  "Herobrine": [
+    "赫罗布林",
+    "हेरोब्रिन",
+    "herobrina",
+    "هيروبرين"
+  ],
+  "Hiccup": [
+    "打嗝",
+    "हिचकी",
+    "hipo",
+    "زوبعة"
+  ],
+  "High card": [
+    "高卡",
+    "उच्च कार्ड",
+    "carta alta",
+    "بطاقة عالية"
+  ],
+  "High deal": [
+    "高价",
+    "ऊँचा सौदा",
+    "Alto trato",
+    "صفقة عالية"
+  ],
+  "High jumper": [
+    "跳高运动员",
+    "ऊंची छलांग लगाने वाला",
+    "saltador de altura",
+    "الوثب العالي"
+  ],
+  "High roller": [
+    "豪客赛",
+    "ऊँचा रोलर",
+    "Gran apostador",
+    "الأسطوانة العالية"
+  ],
+  "High score  %u": [
+    "最高分 qz00zq",
+    "सर्वश्रेष्ठ स्कोर qz00zq",
+    "Récord qz00zq",
+    "أفضل نتيجة qz00zq"
+  ],
+  "High, floaty jumps with Dasher's control": [
+    "通过 Dasher 的控制实现高而飘逸的跳跃",
+    "डैशर के नियंत्रण के साथ ऊंची, फ्लोटी छलांग",
+    "Saltos altos y flotantes con el control de Dasher.",
+    "قفزات عالية وعائمة مع تحكم Dasher"
+  ],
+  "Hinata": [
+    "日向",
+    "हिनता",
+    "Hinata",
+    "هيناتا"
+  ],
+  "Hindi": [
+    "印地语",
+    "हिन्दी",
+    "Hindi",
+    "الهندية"
+  ],
+  "Hint": [
+    "提示",
+    "संकेत",
+    "Pista",
+    "تلميح"
+  ],
+  "Hint: %s home": [
+    "提示：qz00zq主页",
+    "संकेत: qz00zq घर",
+    "Pista: qz00zq inicio",
+    "تلميح: qz00zq المنزل"
+  ],
+  "Hint: %s on %s": [
+    "提示：qz00zq 上 qz01zq",
+    "संकेत: qz00zq qz01zq पर",
+    "Pista: qz00zq en qz01zq",
+    "تلميح: qz00zq على qz01zq"
+  ],
+  "Hint: %s to the gap": [
+    "提示：qz00zq 到间隙",
+    "संकेत: अंतराल के लिए qz00zq",
+    "Pista: qz00zq a la brecha",
+    "تلميح: qz00zq إلى هذه الفجوة"
+  ],
+  "Hint: turn over the stock": [
+    "提示：翻转库存",
+    "संकेत: स्टॉक को पलट दें",
+    "Consejo: dale la vuelta al caldo",
+    "تلميح: قم بتسليم المخزون"
+  ],
+  "Historical": [
+    "历史",
+    "ऐतिहासिक",
+    "Histórico",
+    "تاريخية"
+  ],
+  "Hit": [
+    "要牌",
+    "पत्ता लें",
+    "Pedir carta",
+    "اطلب ورقة"
+  ],
+  "Hit harder on contact": [
+    "接触时用力打击",
+    "संपर्क पर जोर से मारो",
+    "Golpea más fuerte al contacto",
+    "ضرب بقوة أكبر على الاتصال"
+  ],
+  "Hoarder": [
+    "囤积者",
+    "जमाखोर",
+    "acaparador",
+    "المكتنز"
+  ],
+  "Hold a flush or better": [
+    "保持同花或更好",
+    "फ्लश पकड़ें या बेहतर",
+    "Mantenga un color o mejor",
+    "عقد تدفق أو أفضل"
+  ],
+  "Honest claim. You take the pile.": [
+    "诚实的主张。你拿走那堆。",
+    "ईमानदार दावा. तुम ढेर ले लो.",
+    "Reclamación honesta. Tomas la pila.",
+    "ادعاء صادق. أنت تأخذ الكومة."
+  ],
+  "Hornet": [
+    "大黄蜂",
+    "हॉर्नेट",
+    "avispón",
+    "الدبور"
+  ],
+  "Hors": [
+    "霍斯",
+    "घोड़े",
+    "Entremeses",
+    "هورس"
+  ],
+  "Horse": [
+    "马",
+    "घोड़ा",
+    "caballo",
+    "حصان"
+  ],
+  "How a match is won": [
+    "一场比赛如何获胜",
+    "मैच कैसे जीता जाता है",
+    "Como se gana un partido",
+    "كيف يتم الفوز بالمباراة"
+  ],
+  "How sharp the bots are": [
+    "机器人有多敏锐",
+    "बॉट कितने तेज़ हैं",
+    "Que astutos son los bots",
+    "ما مدى حدة الروبوتات"
+  ],
+  "How sharp the bots play": [
+    "机器人玩得有多犀利",
+    "बॉट कितना तेज खेलते हैं",
+    "¿Qué tan buenos juegan los bots?",
+    "ما مدى حدة لعب الروبوتات"
+  ],
+  "Huge, floaty jumps; no small hops": [
+    "巨大、飘逸的跳跃；没有小跳跃",
+    "विशाल, तैरती हुई छलाँगें; कोई छोटी छलांग नहीं",
+    "Saltos enormes y flotantes; sin pequeños saltos",
+    "قفزات ضخمة وعائمة. لا القفزات الصغيرة"
+  ],
+  "Huge, tough traps that hold a lane on their own.": [
+    "巨大而坚韧的陷阱，可以独立占据一条车道。",
+    "विशाल, कठिन जाल जो एक लेन को अपने आप बांधे रखते हैं।",
+    "Trampas enormes y resistentes que mantienen un carril por sí solas.",
+    "أفخاخ ضخمة وصعبة تمسك بممر من تلقاء نفسها."
+  ],
+  "Hulk": [
+    "浩克",
+    "हल्क",
+    "casco",
+    "الهيكل"
+  ],
+  "Hull": [
+    "船体",
+    "पतवार",
+    "casco",
+    "هال"
+  ],
+  "Hull disabled": [
+    "船体禁用",
+    "हल अक्षम",
+    "Casco inhabilitado",
+    "هال معطل"
+  ],
+  "Hunter": [
+    "猎人",
+    "शिकारी",
+    "cazador",
+    "هنتر"
+  ],
+  "Hybrid": [
+    "混合动力",
+    "संकर",
+    "Híbrido",
+    "هجين"
+  ],
+  "ICELAND": [
+    "冰岛",
+    "आइसलैंड",
+    "ISLANDIA",
+    "أيسلندا"
+  ],
+  "ION": [
+    "离子",
+    "आयन",
+    "ION",
+    "ايون"
+  ],
+  "IRELAND": [
+    "爱尔兰",
+    "आयरलैंड",
+    "IRLANDA",
+    "أيرلندا"
+  ],
+  "ITALY": [
+    "意大利",
+    "इटली",
+    "ITALIA",
+    "إيطاليا"
+  ],
+  "Ice Glider": [
+    "冰滑翔机",
+    "बर्फ ग्लाइडर",
+    "Planeador de hielo",
+    "طائرة شراعية الجليد"
+  ],
+  "In check": [
+    "检查中",
+    "जांच में",
+    "en jaque",
+    "في الاختيار"
+  ],
+  "In the air, pulls itself to shards ahead": [
+    "在空中，将自己拉成碎片",
+    "हवा में, अपने आप को टुकड़ों में आगे की ओर खींचता है",
+    "En el aire, se hace pedazos por delante",
+    "في الهواء، يسحب نفسه إلى شظايا للأمام"
+  ],
+  "Increment": [
+    "每步加时",
+    "हर चाल पर समय",
+    "Incremento",
+    "الزيادة"
+  ],
+  "Infinite Mode": [
+    "无限模式",
+    "अनंत विधा",
+    "Modo infinito",
+    "الوضع اللانهائي"
+  ],
+  "Insufficient material": [
+    "材料不足",
+    "अपर्याप्त सामग्री",
+    "Material insuficiente",
+    "مادة غير كافية"
+  ],
+  "Interest (1 per 5 held)": [
+    "利息（每持有 5 份 1 份）",
+    "ब्याज (प्रति 5 धारित पर 1)",
+    "Intereses (1 por 5 retenidos)",
+    "الفائدة (1 لكل 5 محتفظ بها)"
+  ],
+  "Into the void": [
+    "进入虚空",
+    "शून्य में",
+    "hacia el vacío",
+    "في الفراغ"
+  ],
+  "Iran": [
+    "伊朗",
+    "ईरान",
+    "Irán",
+    "إيران"
+  ],
+  "Iraq": [
+    "伊拉克",
+    "इराक",
+    "Irak",
+    "العراق"
+  ],
+  "Ireland": [
+    "爱尔兰",
+    "आयरलैंड",
+    "Irlanda",
+    "أيرلندا"
+  ],
+  "Iroh": [
+    "伊罗",
+    "इरोह",
+    "Iroh",
+    "إيروه"
+  ],
+  "Iron Man": [
+    "钢铁侠",
+    "लौह पुरुष",
+    "hombre de hierro",
+    "الرجل الحديدي"
+  ],
+  "Italy": [
+    "意大利",
+    "इटली",
+    "Italia",
+    "إيطاليا"
+  ],
+  "J, Q, K home: +15 pips": [
+    "J、Q、K 主队：+15 点",
+    "जे, क्यू, के होम: +15 पिप्स",
+    "J, Q, K en casa: +15 pips",
+    "J، Q، K المنزل: +15 نقطة"
+  ],
+  "JADE CIRCUIT": [
+    "翡翠电路",
+    "जेड सर्किट",
+    "CIRCUITO DE JADE",
+    "دائرة اليشم"
+  ],
+  "Jade": [
+    "玉",
+    "जेड",
+    "jade",
+    "اليشم"
+  ],
+  "Jak": [
+    "杰克",
+    "जैक",
+    "jak",
+    "جاك"
+  ],
+  "Jan": [
+    "扬",
+    "जनवरी",
+    "enero",
+    "يناير"
+  ],
+  "Japan": [
+    "日本",
+    "जापान",
+    "Japón",
+    "اليابان"
+  ],
+  "Japanese chess, with captured pieces dropped back": [
+    "日本象棋，吃掉的棋子落回",
+    "जापानी शतरंज, पकड़े गए मोहरों के साथ वापस गिरा दिया गया",
+    "Ajedrez japonés, con piezas capturadas retiradas",
+    "الشطرنج الياباني، مع إسقاط القطع التي تم الاستيلاء عليها"
+  ],
+  "Jar Jar": [
+    "罐罐",
+    "जार जार",
+    "tarro tarro",
+    "جرة جرة"
+  ],
+  "Jessie": [
+    "杰西",
+    "जेसी",
+    "Jessie",
+    "جيسي"
+  ],
+  "Jigglypuff": [
+    "胖夫",
+    "जिग्लीपफ",
+    "Jigglypuff",
+    "جيجليباف"
+  ],
+  "Jill Valentine": [
+    "吉尔·瓦伦丁",
+    "जिल वैलेंटाइन",
+    "Jill Valentín",
+    "جيل فالنتين"
+  ],
+  "John Cena": [
+    "约翰·塞纳",
+    "जॉन सीना",
+    "John Cena",
+    "جون سينا"
+  ],
+  "Johnny Cage": [
+    "约翰尼·凯奇",
+    "जॉनी केज",
+    "Johnny Jaula",
+    "جوني كيج"
+  ],
+  "Joker": [
+    "小丑",
+    "जोकर",
+    "comodín",
+    "جوكر"
+  ],
+  "Jul": [
+    "七月",
+    "जुलाई",
+    "julio",
+    "يوليو"
+  ],
+  "Jump": [
+    "跳跃",
+    "कूदो",
+    "saltar",
+    "القفز"
+  ],
+  "Jump (hold)": [
+    "跳跃（按住）",
+    "कूदो (पकड़ो)",
+    "Saltar (mantener)",
+    "القفز (عقد)"
+  ],
+  "Jump (hold: higher)": [
+    "跳跃（按住：更高）",
+    "कूदें (पकड़ें: ऊंचा)",
+    "Saltar (mantener: más alto)",
+    "القفز (اضغط باستمرار: أعلى)"
+  ],
+  "Jump again": [
+    "再跳一次",
+    "फिर से कूदो",
+    "Saltar de nuevo",
+    "القفز مرة أخرى"
+  ],
+  "Jump pieces and crown your kings": [
+    "跳跃棋子并为你的国王加冕",
+    "मोहरे कूदें और अपने राजाओं को ताज पहनाएं",
+    "Salta piezas y corona a tus reyes.",
+    "القفز على القطع وتاج ملوكك"
+  ],
+  "Jun": [
+    "君",
+    "जून",
+    "junio",
+    "يونيو"
+  ],
+  "Kakashi": [
+    "卡卡西",
+    "काकाशी",
+    "kakashi",
+    "كاكاشي"
+  ],
+  "Katara": [
+    "卡塔拉",
+    "कटारा",
+    "Katara",
+    "كتارا"
+  ],
+  "Keep": [
+    "保留",
+    "रखें",
+    "mantener",
+    "احتفظ"
+  ],
+  "Keep current": [
+    "保持最新状态",
+    "वर्तमान रखें",
+    "Mantenerse actualizado",
+    "حافظ على التيار"
+  ],
+  "Keep it": [
+    "保留它",
+    "इसे रखो",
+    "Guárdalo",
+    "احتفظ بها"
+  ],
+  "Ken Masters": [
+    "肯·马斯特斯",
+    "केन मास्टर्स",
+    "Ken Maestros",
+    "كين ماسترز"
+  ],
+  "Kermit": [
+    "克米特",
+    "केर्मिट",
+    "Kermit",
+    "كيرميت"
+  ],
+  "Keyboard Cat": [
+    "键盘猫",
+    "कीबोर्ड बिल्ली",
+    "Gato del teclado",
+    "قطة لوحة المفاتيح"
+  ],
+  "Ki": [
+    "基",
+    "की",
+    "ki",
+    "كي"
+  ],
+  "Kid": [
+    "孩子",
+    "बच्चा",
+    "niño",
+    "طفل"
+  ],
+  "Kill feed": [
+    "杀饲料",
+    "चारा मारो",
+    "matar alimentación",
+    "قتل الأعلاف"
+  ],
+  "Kindling": [
+    "点燃",
+    "जलाना",
+    "encender",
+    "أوقد"
+  ],
+  "King": [
+    "国王",
+    "राजा",
+    "rey",
+    "الملك"
+  ],
+  "King Boo": [
+    "布王",
+    "किंग बू",
+    "Rey Boo",
+    "الملك بو"
+  ],
+  "King Dedede": [
+    "帝帝帝王",
+    "राजा डेडेडे",
+    "Rey Dedede",
+    "الملك ديديدي"
+  ],
+  "Kingdom of Hawaii": [
+    "夏威夷王国",
+    "हवाई साम्राज्य",
+    "Reino de Hawaii",
+    "مملكة هاواي"
+  ],
+  "Kirby": [
+    "卡比",
+    "किर्बी",
+    "kirby",
+    "كيربي"
+  ],
+  "Klondike: build four suit piles from ace to king": [
+    "Klondike：构建从 A 到 K 的四个花色堆",
+    "क्लोंडाइक: इक्के से लेकर किंग तक चार सूट ढेर बनाएं",
+    "Klondike: construye cuatro pilas de palos del as al rey",
+    "كلوندايك: قم ببناء أربع أكوام من البدلات من الآس إلى الملك"
+  ],
+  "Knight": [
+    "骑士",
+    "शूरवीर",
+    "caballero",
+    "فارس"
+  ],
+  "Knuckles": [
+    "指关节",
+    "पोर",
+    "nudillos",
+    "المفاصل"
+  ],
+  "Korok": [
+    "科罗克",
+    "कोरोक",
+    "Korok",
+    "كوروك"
+  ],
+  "Krillin": [
+    "克林",
+    "क्रिलिन",
+    "Krilin",
+    "كريلين"
+  ],
+  "Kylo Ren": [
+    "凯洛·伦",
+    "काइलो रेन",
+    "Kylo Ren",
+    "كيلو رن"
+  ],
+  "LAVA STONE": [
+    "熔岩石",
+    "लावा पत्थर",
+    "PIEDRA DE LAVA",
+    "حجر اللافا"
+  ],
+  "LAYERED SNIPE": [
+    "分层狙击",
+    "स्तरित स्निप",
+    "Agachadiza en capas",
+    "قنص متعدد الطبقات"
+  ],
+  "LAYS TRAPS": [
+    "设下陷阱",
+    "जाल बिछाता है",
+    "Pone trampas",
+    "يضع الفخاخ"
+  ],
+  "LC": [
+    "液相色谱",
+    "एल.सी",
+    "LC",
+    "إل سي"
+  ],
+  "LITHUANIA": [
+    "立陶宛",
+    "लिथुआनिया",
+    "LITUANIA",
+    "ليتوانيا"
+  ],
+  "LOG FULL": [
+    "日志已满",
+    "लॉग पूर्ण",
+    "REGISTRO COMPLETO",
+    "سجل كامل"
+  ],
+  "LONG RANGE": [
+    "远距离",
+    "लंबी दूरी",
+    "LARGO ALCANCE",
+    "طويلة المدى"
+  ],
+  "LONGER RANGE": [
+    "射程更远",
+    "लंबी रेंज",
+    "ALCANCE MÁS LARGO",
+    "مدى أطول"
+  ],
+  "LONGEST RANGE": [
+    "最长射程",
+    "सबसे लंबी रेंज",
+    "ALCANCE MÁS LARGO",
+    "أطول مدى"
+  ],
+  "La": [
+    "拉",
+    "ला",
+    "la",
+    "لا"
+  ],
+  "Ladder": [
+    "梯子",
+    "सीढ़ी",
+    "escalera",
+    "سلم"
+  ],
+  "Ladder climbed!": [
+    "梯子爬了！",
+    "सीढ़ी चढ़ी!",
+    "¡Escalera subida!",
+    "صعد السلم!"
+  ],
+  "Ladder run": [
+    "梯跑",
+    "सीढ़ी चलाना",
+    "Carrera de escalera",
+    "تشغيل السلم"
+  ],
+  "Lady Gaga": [
+    "嘎嘎小姐",
+    "लेडी गागा",
+    "Lady Gaga",
+    "ليدي غاغا"
+  ],
+  "Lance": [
+    "兰斯",
+    "लांस",
+    "lanza",
+    "لانس"
+  ],
+  "Landmine": [
+    "地雷",
+    "बारूदी सुरंग",
+    "Mina terrestre",
+    "لغم أرضي"
+  ],
+  "Language": [
+    "语言",
+    "भाषा",
+    "Idioma",
+    "اللغة"
+  ],
+  "Language and reading font": [
+    "语言和阅读字体",
+    "भाषा और पढ़ने का फ़ॉन्ट",
+    "Fuente de lenguaje y lectura.",
+    "اللغة وخط القراءة"
+  ],
+  "Lantern": [
+    "灯笼",
+    "लालटेन",
+    "linterna",
+    "فانوس"
+  ],
+  "Lara Croft": [
+    "劳拉·克劳馥",
+    "लारा क्रॉफ्ट",
+    "Lara Croft",
+    "لارا كروفت"
+  ],
+  "Last": [
+    "最后",
+    "अंतिम",
+    "último",
+    "الاخير"
+  ],
+  "Last Call": [
+    "最后一次通话",
+    "आखिरी कॉल",
+    "Última llamada",
+    "المكالمة الأخيرة"
+  ],
+  "Last card": [
+    "最后一张牌",
+    "आखिरी कार्ड",
+    "ultima carta",
+    "البطاقة الأخيرة"
+  ],
+  "Last pass of a deal: heat x2": [
+    "最后一笔交易：热度x2",
+    "सौदे का अंतिम पास: ताप x2",
+    "Último pase de un trato: calor x2",
+    "التمريرة الأخيرة للصفقة: الحرارة ×2"
+  ],
+  "Last pass: ": [
+    "最后一次通过：",
+    "अंतिम पास:",
+    "Último pase:",
+    "المرور الأخير:"
+  ],
+  "Last pass: cash in with ": [
+    "最后一关：兑现",
+    "अंतिम पास: कैश इन के साथ",
+    "Último pase: cobrar con",
+    "المرور الأخير: نقدا مع"
+  ],
+  "Last: pass": [
+    "最后：通过",
+    "अंतिम: पास",
+    "Último: pasar",
+    "والأخيرة: تمر"
+  ],
+  "Lays traps that block and damage. Retreat through your own wall.": [
+    "放置陷阱来阻挡和造成伤害。穿过你自己的墙撤退。",
+    "जाल बिछाता है जो रोकता है और क्षति पहुँचाता है। अपनी ही दीवार से पीछे हटें।",
+    "Coloca trampas que bloquean y dañan. Retírese a través de su propio muro.",
+    "يضع الفخاخ التي تمنع والضرر. تراجع من خلال جدارك الخاص."
+  ],
+  "Le": [
+    "乐",
+    "ले",
+    "le",
+    "لو"
+  ],
+  "Leaderboard": [
+    "排行榜",
+    "लीडरबोर्ड",
+    "Tabla de clasificación",
+    "المتصدرين"
+  ],
+  "Leave": [
+    "离开",
+    "छोड़ो",
+    "salir",
+    "غادر"
+  ],
+  "Left Shark": [
+    "左鲨鱼",
+    "वाम शार्क",
+    "Tiburón izquierdo",
+    "القرش الأيسر"
+  ],
+  "Length %u   Best %u": [
+    "长度 qz00zq 最佳 qz01zq",
+    "लंबाई qz00zq सर्वोत्तम qz01zq",
+    "Longitud qz00zq Mejor qz01zq",
+    "طول qz00zq أفضل qz01zq"
+  ],
+  "Length %u  %s  %u:%02u": [
+    "长度 qz00zq qz01zq qz02zq:qz03zq",
+    "लंबाई qz00zq qz01zq qz02zq:qz03zq",
+    "Longitud qz00zq qz01zq qz02zq:qz03zq",
+    "الطول qz00zq qz01zq qz02zq:qz03zq"
+  ],
+  "Lens": [
+    "镜头",
+    "लेंस",
+    "Lente",
+    "عدسة"
+  ],
+  "Leon Kennedy": [
+    "莱昂·肯尼迪",
+    "लियोन कैनेडी",
+    "León Kennedy",
+    "ليون كينيدي"
+  ],
+  "Level %u": [
+    "等级 qz00zq",
+    "स्तर qz00zq",
+    "Nivel qz00zq",
+    "المستوى qz00zq"
+  ],
+  "Level %u  %s": [
+    "等级 qz00zq qz01zq",
+    "स्तर qz00zq qz01zq",
+    "Nivel qz00zq qz01zq",
+    "المستوى qz00zq qz01zq"
+  ],
+  "Level %u / 10": [
+    "等级 qz00zq / 10",
+    "स्तर qz00zq / 10",
+    "Nivel qz00zq/10",
+    "المستوى qz00zq/10"
+  ],
+  "Level %u: every %s card home +5 more pips": [
+    "qz00zq级别：每张qz01zq卡首页+5点以上",
+    "स्तर qz00zq: प्रत्येक qz01zq कार्ड होम +5 और पिप्स",
+    "Nivel qz00zq: cada tarjeta qz01zq a casa +5 pips más",
+    "المستوى qz00zq: كل بطاقة qz01zq تصل إلى المنزل +5 نقاط إضافية"
+  ],
+  "Level clear!": [
+    "层次清晰！",
+    "स्तर स्पष्ट!",
+    "¡Nivel limpio!",
+    "المستوى واضح!"
+  ],
+  "Levels": [
+    "级别",
+    "स्तर",
+    "Niveles",
+    "المستويات"
+  ],
+  "Levels %d / %d": [
+    "级别 qz00zq / qz01zq",
+    "स्तर qz00zq / qz01zq",
+    "Niveles qz00zq / qz01zq",
+    "مستويات qz00zq / qz01zq"
+  ],
+  "Light and floaty": [
+    "轻盈飘逸",
+    "हल्का और तैरता हुआ",
+    "Ligero y flotante",
+    "خفيف وعائم"
+  ],
+  "Lil %s": [
+    "莉尔 qz00zq",
+    "लिल qz00zq",
+    "Lil qz00zq",
+    "ليل qz00zq"
+  ],
+  "Lime": [
+    "石灰",
+    "नीबू",
+    "lima",
+    "الجير"
+  ],
+  "Lines": [
+    "线路",
+    "पंक्तियाँ",
+    "Líneas",
+    "خطوط"
+  ],
+  "Lines %u": [
+    "线路 qz00zq",
+    "लाइन्स qz00zq",
+    "Líneas qz00zq",
+    "qz00zq"
+  ],
+  "Link": [
+    "链接",
+    "लिंक",
+    "Enlace",
+    "رابط"
+  ],
+  "Live": [
+    "实战",
+    "मौजूदा",
+    "Actual",
+    "الحالي"
+  ],
+  "Load": [
+    "读取",
+    "लोड करें",
+    "Cargar",
+    "تحميل"
+  ],
+  "Load %s? Unsaved play here is lost.": [
+    "加载qz00zq？未保存的游戏将丢失。",
+    "Qz00zq लोड करें? यहां बिना सहेजा गया खेल खो गया है.",
+    "¿Cargar qz00zq? El juego no guardado aquí se pierde.",
+    "تحميل qz00zq؟ يتم فقدان اللعب غير المحفوظ هنا."
+  ],
+  "Loading keeps the save in its slot": [
+    "加载时将保存内容保留在其插槽中",
+    "लोडिंग सेव को उसके स्लॉट में रखता है",
+    "La carga mantiene el guardado en su ranura.",
+    "التحميل يحافظ على الحفظ في الفتحة الخاصة به"
+  ],
+  "Locked": [
+    "锁定",
+    "ताला लगा दिया",
+    "bloqueado",
+    "مغلق"
+  ],
+  "Loki": [
+    "洛基",
+    "लोकी",
+    "Loki",
+    "لوكي"
+  ],
+  "Long Haul": [
+    "长途",
+    "लंबी दौड़",
+    "Largo recorrido",
+    "لمسافات طويلة"
+  ],
+  "Long Rope": [
+    "长绳",
+    "लंबी रस्सी",
+    "Cuerda larga",
+    "حبل طويل"
+  ],
+  "Long haul": [
+    "长途",
+    "लम्बी दौड़",
+    "Largo recorrido",
+    "مسافة طويلة"
+  ],
+  "Long noodle": [
+    "长面条",
+    "लंबा नूडल",
+    "fideos largos",
+    "المعكرونة الطويلة"
+  ],
+  "Longest %u   Best ever %u": [
+    "最长的 qz00zq 有史以来最好的 qz01zq",
+    "सबसे लंबा qz00zq अब तक का सबसे अच्छा qz01zq",
+    "El más largo qz00zq El mejor de todos los tiempos qz01zq",
+    "أطول qz00zq الأفضل على الإطلاق qz01zq"
+  ],
+  "Longest %u   Best ever %u\nTime %u:%02u   Kills %u   Top rank %u": [
+    "最长的 qz00zq 有史以来最好的 qz01zq\n时间 qz02zq:qz03zq 杀死 qz04zq 最高排名 qz05zq",
+    "सबसे लंबा qz00zq अब तक का सबसे अच्छा qz01zq\nसमय qz02zq:qz03zq qz04zq को मारता है शीर्ष रैंक qz05zq",
+    "El más largo qz00zq El mejor de todos los tiempos qz01zq\nTiempo qz02zq:qz03zq Muertes qz04zq Rango superior qz05zq",
+    "أطول qz00zq الأفضل على الإطلاق qz01zq\nالوقت qz02zq:qz03zq يقتل qz04zq أعلى رتبة qz05zq"
+  ],
+  "Loss": [
+    "损失",
+    "हानि",
+    "Pérdida",
+    "الخسارة"
+  ],
+  "Lost in the void": [
+    "迷失在虚空之中",
+    "शून्य में खो गया",
+    "Perdido en el vacío",
+    "ضاع في الفراغ"
+  ],
+  "Low deal": [
+    "低价交易",
+    "कम सौदा",
+    "Oferta baja",
+    "صفقة منخفضة"
+  ],
+  "Lowest total": [
+    "最低总数",
+    "सबसे कम कुल",
+    "Total más bajo",
+    "أدنى مجموع"
+  ],
+  "Lucario": [
+    "路卡利欧",
+    "लूसारियो",
+    "lucario",
+    "لوكاريو"
+  ],
+  "Luffy": [
+    "路飞",
+    "लफ़ी",
+    "Luffy",
+    "لوفي"
+  ],
+  "Luigi": [
+    "路易吉",
+    "लुइगी",
+    "luigi",
+    "لويجي"
+  ],
+  "Luke Skywalker": [
+    "卢克·天行者",
+    "ल्यूक स्काईवॉकर",
+    "Lucas Skywalker",
+    "لوك سكاي ووكر"
+  ],
+  "MAGENTA": [
+    "品红",
+    "मजेंटा",
+    "MAGENTA",
+    "أرجواني"
+  ],
+  "MERCURY": [
+    "水星",
+    "बुध",
+    "MERCURIO",
+    "الزئبق"
+  ],
+  "MOON JELLY": [
+    "月亮果冻",
+    "मून जेली",
+    "JALEA DE LUNA",
+    "جيلي القمر"
+  ],
+  "MOSAIC": [
+    "马赛克",
+    "मोज़ेक",
+    "MOSAICO",
+    "فسيفساء"
+  ],
+  "Machine Gun": [
+    "机枪",
+    "मशीन गन",
+    "ametralladora",
+    "رشاش"
+  ],
+  "Made by an older version: can't load": [
+    "由旧版本制作：无法加载",
+    "पुराने संस्करण द्वारा निर्मित: लोड नहीं किया जा सकता",
+    "Hecho por una versión anterior: no se puede cargar",
+    "تم إنشاؤه بواسطة إصدار أقدم: لا يمكن التحميل"
+  ],
+  "Madeline": [
+    "马德琳",
+    "मेडलिन",
+    "madeline",
+    "مادلين"
+  ],
+  "Magikarp": [
+    "鲤鱼王",
+    "मैजिकार्प",
+    "Magikarp",
+    "ماجيكارب"
+  ],
+  "Magnet": [
+    "磁铁",
+    "चुंबक",
+    "Imán",
+    "مغناطيس"
+  ],
+  "Makes minions that fight for you. Let them lead the attack.": [
+    "让仆从为你而战。让他们带头进攻。",
+    "ऐसे सेवक बनाता है जो आपके लिए लड़ते हैं। उन्हें हमले का नेतृत्व करने दीजिए.",
+    "Crea minions que luchan por ti. Déjelos liderar el ataque.",
+    "يجعل التوابع التي تقاتل من أجلك. السماح لهم بقيادة الهجوم."
+  ],
+  "Manager": [
+    "经理",
+    "मैनेजर",
+    "Gerente",
+    "مدير"
+  ],
+  "Mandarin Chinese": [
+    "简体中文",
+    "मंदारिन चीनी",
+    "Chino mandarín",
+    "الصينية المندرينية"
+  ],
+  "Mando": [
+    "万都",
+    "मांडो",
+    "mando",
+    "ماندو"
+  ],
+  "Mar": [
+    "三月",
+    "मार्च",
+    "mar",
+    "مارس"
+  ],
+  "Marble": [
+    "大理石",
+    "संगमरमर",
+    "mármol",
+    "رخام"
+  ],
+  "Mario": [
+    "马里奥",
+    "मारियो",
+    "mario",
+    "ماريو"
+  ],
+  "Mark": [
+    "标记",
+    "निशान लगाएँ",
+    "Marcar",
+    "علّم"
+  ],
+  "Mark Rober": [
+    "马克·罗伯",
+    "मार्क रॉबर्ट",
+    "Marcos Rober",
+    "مارك روبرت"
+  ],
+  "Mark dead": [
+    "标记死子",
+    "मृत गोटियाँ चिह्नित करें",
+    "Marcar muertas",
+    "علّم الأحجار الميتة"
+  ],
+  "Marks": [
+    "马克",
+    "निशान",
+    "marcas",
+    "ماركس"
+  ],
+  "Marks check and pieces that can be taken": [
+    "标记检查和可以拿走的碎片",
+    "निशानों की जाँच करें और टुकड़े जो लिए जा सकते हैं",
+    "Verificación de marcas y piezas que se pueden llevar.",
+    "علامات الاختيار والقطع التي يمكن أخذها"
+  ],
+  "Marks earned": [
+    "获得的分数",
+    "अंक अर्जित किये",
+    "Marcas obtenidas",
+    "العلامات المكتسبة"
+  ],
+  "Mars": [
+    "火星",
+    "मंगल",
+    "Marte",
+    "المريخ"
+  ],
+  "Mass %u   Best %u": [
+    "大众 qz00zq 最佳 qz01zq",
+    "मास qz00zq सर्वोत्तम qz01zq",
+    "Masa qz00zq Mejor qz01zq",
+    "قداس qz00zq أفضل qz01zq"
+  ],
+  "Mass %u  %s  %u:%02u": [
+    "质量 qz00zq qz01zq qz02zq:qz03zq",
+    "मास qz00zq qz01zq qz02zq:qz03zq",
+    "Masa qz00zq qz01zq qz02zq:qz03zq",
+    "قداس qz00zq qz01zq qz02zq:qz03zq"
+  ],
+  "Master Chief": [
+    "士官长",
+    "मास्टर चीफ",
+    "Jefe Maestro",
+    "سيد رئيس"
+  ],
+  "Master Shifu": [
+    "师父师父",
+    "मास्टर शिफू",
+    "Maestro Shifu",
+    "استاذ شيفو"
+  ],
+  "Match complete": [
+    "比赛完成",
+    "मैच पूरा हुआ",
+    "Partido completo",
+    "اكتملت المباراة"
+  ],
+  "Match the active color, number, or symbol": [
+    "匹配活动颜色、数字或符号",
+    "सक्रिय रंग, संख्या या प्रतीक का मिलान करें",
+    "Haga coincidir el color, número o símbolo activo",
+    "قم بمطابقة اللون أو الرقم أو الرمز النشط"
+  ],
+  "Match the color, number or symbol to empty your hand": [
+    "匹配颜色、数字或符号以清空你的手",
+    "अपना हाथ खाली करने के लिए रंग, संख्या या प्रतीक का मिलान करें",
+    "Une el color, número o símbolo para vaciar tu mano",
+    "قم بمطابقة اللون أو الرقم أو الرمز لتفريغ يدك"
+  ],
+  "Matching color found": [
+    "找到匹配的颜色",
+    "मिलता-जुलता रंग मिला",
+    "Color coincidente encontrado",
+    "تم العثور على اللون المطابق"
+  ],
+  "Max health": [
+    "最大生命值",
+    "अधिकतम स्वास्थ्य",
+    "Salud máxima",
+    "الصحة القصوى"
+  ],
+  "May": [
+    "五月",
+    "मई",
+    "mayo",
+    "مايو"
+  ],
+  "Mega Trapper": [
+    "巨型捕手",
+    "मेगा ट्रैपर",
+    "Megatrampero",
+    "ميجا ترابر"
+  ],
+  "Menu": [
+    "菜单",
+    "मेनू",
+    "Menú",
+    "القائمة"
+  ],
+  "Meowth": [
+    "喵喵",
+    "म्याउथ",
+    "maullido",
+    "مواء"
+  ],
+  "Mermaid Man": [
+    "人鱼男",
+    "जलपरी आदमी",
+    "hombre sirena",
+    "رجل حورية البحر"
+  ],
+  "Meta Knight": [
+    "梅塔骑士",
+    "मेटा नाइट",
+    "Metacaballero",
+    "ميتا نايت"
+  ],
+  "Metal Sonic": [
+    "金属索尼克",
+    "मेटल सोनिक",
+    "metal sonico",
+    "ميتال سونيك"
+  ],
+  "Mewtwo": [
+    "超梦",
+    "मेवातो",
+    "mewtwo",
+    "ميوتو"
+  ],
+  "Mexico": [
+    "墨西哥",
+    "मेक्सिको",
+    "México",
+    "المكسيك"
+  ],
+  "Midair propulsion": [
+    "空中推进",
+    "मध्य हवा प्रणोदन",
+    "propulsión en el aire",
+    "الدفع في الجو"
+  ],
+  "Midna": [
+    "米德纳",
+    "मिदना",
+    "Midna",
+    "ميدنا"
+  ],
+  "Midnight": [
+    "午夜",
+    "आधी रात",
+    "medianoche",
+    "منتصف الليل"
+  ],
+  "Mike Wazowski": [
+    "迈克·沃佐夫斯基",
+    "माइक वाज़ोस्की",
+    "Mike Wazowski",
+    "مايك وازوفسكي"
+  ],
+  "Miss Piggy": [
+    "猪小姐",
+    "मिस पिग्गी",
+    "señorita cerdita",
+    "ملكة جمال الخنزير"
+  ],
+  "Missed UNO! The other player draws two.": [
+    "错过了UNO！另一名玩家抽了两张。",
+    "यूएनओ छूट गया! दूसरा खिलाड़ी दो ड्रा निकालता है।",
+    "¡Se perdió la ONU! El otro jugador roba dos.",
+    "غاب عن أونو! اللاعب الآخر يرسم اثنين."
+  ],
+  "Mode": [
+    "模式",
+    "मोड",
+    "Modo",
+    "الوضع"
+  ],
+  "Moogle": [
+    "莫古利",
+    "मोगल",
+    "Moogle",
+    "موغل"
+  ],
+  "Moon": [
+    "月亮",
+    "चाँद",
+    "luna",
+    "القمر"
+  ],
+  "Moon Knight": [
+    "月光骑士",
+    "मून नाइट",
+    "Caballero Luna",
+    "فارس القمر"
+  ],
+  "Move": [
+    "移动",
+    "हटो",
+    "Mover",
+    "تحرك"
+  ],
+  "Move faster": [
+    "移动得更快",
+    "तेजी से आगे बढ़ें",
+    "Muévete más rápido",
+    "التحرك بشكل أسرع"
+  ],
+  "Move limit": [
+    "移动限制",
+    "स्थानांतरण सीमा",
+    "Límite de movimiento",
+    "حد التحرك"
+  ],
+  "Move review": [
+    "回看棋局",
+    "चालों की समीक्षा",
+    "Revisar jugadas",
+    "مراجعة النقلات"
+  ],
+  "Movement speed": [
+    "移动速度",
+    "आंदोलन की गति",
+    "velocidad de movimiento",
+    "سرعة الحركة"
+  ],
+  "Moves": [
+    "步数",
+    "चालें",
+    "Jugadas",
+    "النقلات"
+  ],
+  "Moving 3+ cards to turn a card: +2 heat": [
+    "移动 3 张以上的牌来转动一张牌：+2 热度",
+    "एक कार्ड को चालू करने के लिए 3+ कार्डों को ले जाना: +2 ताप",
+    "Mover más de 3 cartas para girar una carta: +2 calor",
+    "نقل 3+ بطاقات لقلب البطاقة: +2 حرارة"
+  ],
+  "Mr Krabs": [
+    "蟹老板",
+    "मिस्टर क्रैब्स",
+    "Señor Cangrejo",
+    "السيد كرابس"
+  ],
+  "MrBeast": [
+    "野兽先生",
+    "मिस्टरबीस्ट",
+    "Señor Bestia",
+    "السيدبيست"
+  ],
+  "Ms Marvel": [
+    "惊奇女士",
+    "सुश्री मार्वल",
+    "Sra. Marvel",
+    "السيدة مارفل"
+  ],
+  "Mugman": [
+    "马克杯人",
+    "मुगमैन",
+    "asaltante",
+    "موجمان"
+  ],
+  "Music": [
+    "音乐",
+    "संगीत",
+    "Música",
+    "الموسيقى"
+  ],
+  "Must capture": [
+    "必须捕捉",
+    "पकड़ना होगा",
+    "debe capturar",
+    "يجب التقاط"
+  ],
+  "Must pass": [
+    "必须通过",
+    "उत्तीर्ण होना चाहिए",
+    "debe pasar",
+    "يجب أن تمر"
+  ],
+  "NARROW HEAVY SNIPE": [
+    "窄重型狙击枪",
+    "संकीर्ण भारी निशानाबाज़",
+    "AGACHADURA ESTRECHA Y PESADA",
+    "قنص ثقيل وضيق"
+  ],
+  "NIGHT MARKET": [
+    "夜市",
+    "रात्रि बाज़ार",
+    "MERCADO NOCTURNO",
+    "السوق الليلي"
+  ],
+  "NIGHT TRAIN": [
+    "夜行列车",
+    "रात की ट्रेन",
+    "TREN NOCTURNO",
+    "قطار مسائي"
+  ],
+  "Nami": [
+    "娜美",
+    "नामी",
+    "Namí",
+    "نامي"
+  ],
+  "Naruto": [
+    "鸣人",
+    "नारुतो",
+    "naruto",
+    "ناروتو"
+  ],
+  "Nathan Drake": [
+    "内森·德雷克",
+    "नाथन ड्रेक",
+    "nathan drake",
+    "ناثان دريك"
+  ],
+  "Navi": [
+    "导航",
+    "नवी",
+    "navegación",
+    "نافي"
+  ],
+  "Necromancer": [
+    "死灵法师",
+    "जादू करनेवाला",
+    "nigromante",
+    "مستحضر الأرواح"
+  ],
+  "Never stops bouncing": [
+    "永远不会停止弹跳",
+    "कभी उछलना बंद नहीं करता",
+    "Nunca deja de rebotar",
+    "لا يتوقف أبدا عن الارتداد"
+  ],
+  "New best!": [
+    "新的最好的！",
+    "नया सर्वोत्तम!",
+    "¡Nuevo mejor!",
+    "أفضل جديد!"
+  ],
+  "New deal": [
+    "新政",
+    "नया सौदा",
+    "Nuevo trato",
+    "صفقة جديدة"
+  ],
+  "New match": [
+    "新比赛",
+    "नया मैच",
+    "Nuevo partido",
+    "مباراة جديدة"
+  ],
+  "New run": [
+    "新运行",
+    "नया रन",
+    "Nueva carrera",
+    "تشغيل جديد"
+  ],
+  "Next deal": [
+    "下一笔交易",
+    "अगला सौदा",
+    "Próximo trato",
+    "الصفقة القادمة"
+  ],
+  "Next level": [
+    "下一个级别",
+    "अगला स्तर",
+    "Siguiente nivel",
+    "المستوى التالي"
+  ],
+  "Next piece": [
+    "下个方块",
+    "अगला ब्लॉक",
+    "Siguiente pieza",
+    "القطعة التالية"
+  ],
+  "Next round": [
+    "下一轮",
+    "अगला दौर",
+    "próxima ronda",
+    "الجولة القادمة"
+  ],
+  "Next: tier %u, %s, target %s": [
+    "下一页：层级 qz00zq、qz01zq、目标 qz02zq",
+    "अगला: स्तरीय qz00zq, qz01zq, लक्ष्य qz02zq",
+    "Siguiente: nivel qz00zq, qz01zq, destino qz02zq",
+    "التالي: الطبقة qz00zq، qz01zq، الهدف qz02zq"
+  ],
+  "Nico Robin": [
+    "尼科·罗宾",
+    "निको रॉबिन",
+    "Nico Robin",
+    "نيكو روبن"
+  ],
+  "Nigeria": [
+    "尼日利亚",
+    "नाइजीरिया",
+    "Nigeria",
+    "نيجيريا"
+  ],
+  "Night Owl": [
+    "夜猫子",
+    "रात का उल्लू",
+    "Búho nocturno",
+    "بومة الليل"
+  ],
+  "Nightwing": [
+    "夜翼",
+    "नाइटविंग",
+    "ala nocturna",
+    "جناح الليل"
+  ],
+  "No guns. Put points in health and body damage, then ram.": [
+    "没有枪。把点放在健康和身体伤害上，然后冲撞。",
+    "कोई बंदूकें नहीं. स्वास्थ्य और शारीरिक क्षति में अंक डालें, फिर राम।",
+    "Sin armas. Pon puntos en salud y daño corporal, luego embiste.",
+    "لا أسلحة. ضع النقاط في الصحة وضرر الجسم، ثم الكبش."
+  ],
+  "No legal move": [
+    "没有合法的举动",
+    "कोई कानूनी कदम नहीं",
+    "Ningún movimiento legal",
+    "لا يوجد تحرك قانوني"
+  ],
+  "No matching color": [
+    "没有匹配的颜色",
+    "कोई मेल खाता रंग नहीं",
+    "Sin color coincidente",
+    "لا يوجد لون مطابق"
+  ],
+  "No mating material": [
+    "没有足够子力将死",
+    "मात देने के लिए मोहरे नहीं",
+    "Material insuficiente",
+    "قطع غير كافية للإماتة"
+  ],
+  "No more space": [
+    "没有更多的空间",
+    "अब जगह नहीं है",
+    "No más espacio",
+    "لا مزيد من المساحة"
+  ],
+  "No moves left for the other side": [
+    "对方已无动作可走",
+    "दूसरी ओर के लिए कोई चाल नहीं बची",
+    "No quedan movimientos para el otro lado",
+    "ولم يتبق أي تحركات للجانب الآخر"
+  ],
+  "No moves left for you": [
+    "没有留给你的动作",
+    "आपके लिए कोई चाल नहीं बची है",
+    "No quedan movimientos para ti",
+    "لم يتبق أي تحركات لك"
+  ],
+  "No moves left: ": [
+    "没有剩余动作：",
+    "कोई चाल नहीं बची:",
+    "No quedan movimientos:",
+    "لم يتبق أي تحركات:"
+  ],
+  "No moves yet": [
+    "还没有动作",
+    "अभी तक कोई चाल नहीं",
+    "Aún no hay movimientos",
+    "لا توجد تحركات حتى الآن"
+  ],
+  "No progress": [
+    "没有进展",
+    "कोई प्रगति नहीं",
+    "Sin progreso",
+    "لا يوجد تقدم"
+  ],
+  "Normal": [
+    "普通",
+    "सामान्य",
+    "Normal",
+    "عادي"
+  ],
+  "North Korea": [
+    "朝鲜",
+    "उत्तर कोरिया",
+    "Corea del Norte",
+    "كوريا الشمالية"
+  ],
+  "Norway": [
+    "挪威",
+    "नॉर्वे",
+    "Noruega",
+    "النرويج"
+  ],
+  "Not enough marks": [
+    "分数不够",
+    "पर्याप्त अंक नहीं",
+    "No hay suficientes notas",
+    "لا توجد علامات كافية"
+  ],
+  "Nothing to cash in: ": [
+    "没有什么可以兑现的：",
+    "भुनाने के लिए कुछ भी नहीं:",
+    "Nada para cobrar:",
+    "لا يوجد شيء للصرف فيه:"
+  ],
+  "Nothing to undo": [
+    "没有什么可撤消的",
+    "पूर्ववत करने के लिए कुछ भी नहीं",
+    "Nada que deshacer",
+    "لا يوجد شيء للتراجع عنه"
+  ],
+  "Nov": [
+    "十一月",
+    "नवंबर",
+    "noviembre",
+    "نوفمبر"
+  ],
+  "Now: %s": [
+    "现在：qz00zq",
+    "अब: qz00zq",
+    "Ahora: qz00zq",
+    "الآن: qz00zq"
+  ],
+  "Nyan Cat": [
+    "年猫",
+    "न्यान बिल्ली",
+    "gato nyan",
+    "نيان كات"
+  ],
+  "OK": [
+    "好的",
+    "ठीक है",
+    "bien",
+    "حسنًا"
+  ],
+  "ONE DRONE PORT": [
+    "一个无人机端口",
+    "एक ड्रोन बंदरगाह",
+    "UN PUERTO PARA DRONES",
+    "منفذ طائرة بدون طيار واحد"
+  ],
+  "ORCHID": [
+    "兰花",
+    "आर्किड",
+    "ORQUÍDEA",
+    "الأوركيد"
+  ],
+  "ORCHID FADE": [
+    "兰花褪色",
+    "ऑर्किड फीका",
+    "DESVANECIMIENTO DE ORQUÍDEAS",
+    "الأوركيد تتلاشى"
+  ],
+  "Obi-Wan": [
+    "欧比旺",
+    "ओबी-वान",
+    "Obi Wan",
+    "أوبي وان"
+  ],
+  "Oct": [
+    "十月",
+    "अक्टूबर",
+    "octubre",
+    "أكتوبر"
+  ],
+  "Octo Tank": [
+    "章鱼坦克",
+    "ऑक्टो टैंक",
+    "Octo Tanque",
+    "خزان اوكتو"
+  ],
+  "Od": [
+    "奥德",
+    "ओड",
+    "od",
+    "التطوير التنظيمي"
+  ],
+  "Odd Socks": [
+    "奇怪的袜子",
+    "अजीब मोज़े",
+    "Calcetines impares",
+    "الجوارب الغريبة"
+  ],
+  "Off": [
+    "关闭",
+    "बंद",
+    "Desactivado",
+    "متوقّف"
+  ],
+  "Older version: overwrite or delete": [
+    "旧版本：覆盖或删除",
+    "पुराना संस्करण: अधिलेखित करें या हटाएँ",
+    "Versión anterior: sobrescribir o eliminar",
+    "الإصدار الأقدم: الكتابة فوق أو الحذف"
+  ],
+  "On": [
+    "开启",
+    "चालू",
+    "Activado",
+    "مفعّل"
+  ],
+  "One barrel, all-round. Good while you level up.": [
+    "一桶，万能。当你升级时很好。",
+    "एक बैरल, चौतरफा. अच्छा है जब तक आप स्तर ऊपर कर लें।",
+    "Un cañón, todoterreno. Bueno mientras subes de nivel.",
+    "برميل واحد، في جميع النواحي. جيد أثناء رفع مستواك."
+  ],
+  "One card left!": [
+    "还剩一张卡！",
+    "एक कार्ड बचा है!",
+    "¡Queda una carta!",
+    "بطاقة واحدة متبقية!"
+  ],
+  "One deal a day, the same all day long. Beat your best time and moves on it.": [
+    "一天一交易，一整天都一样。击败你的最佳时间并继续前进。",
+    "दिन में एक सौदा, पूरे दिन वही सौदा। अपना सर्वश्रेष्ठ समय हराएं और उस पर आगे बढ़ें।",
+    "Una oferta al día, la misma durante todo el día. Supera tu mejor tiempo y sigue adelante.",
+    "صفقة واحدة في اليوم، نفس الشيء طوال اليوم. تغلب على أفضل وقت لديك وتتحرك عليه."
+  ],
+  "One drone port. Fewer drones, but a fast, tough hull.": [
+    "1个无人机港口。无人机数量较少，但机身速度快、坚固。",
+    "एक ड्रोन पोर्ट. कम ड्रोन, लेकिन तेज़, कठिन पतवार।",
+    "Un puerto para drones. Menos drones, pero un casco rápido y resistente.",
+    "منفذ واحد بدون طيار. عدد أقل من الطائرات بدون طيار، ولكن بدن سريع وقوي."
+  ],
+  "One more pass every deal": [
+    "每笔交易多一张通行证",
+    "प्रत्येक सौदे को एक और पास करें",
+    "Un pase más en cada trato.",
+    "تمريرة أخرى لكل صفقة"
+  ],
+  "One pair": [
+    "一对",
+    "एक जोड़ी",
+    "un par",
+    "زوج واحد"
+  ],
+  "One pass fewer": [
+    "少一趟",
+    "एक पास कम",
+    "Una pasada menos",
+    "تمريرة واحدة أقل"
+  ],
+  "OpenDyslexic changes Latin text.": [
+    "OpenDyslexic 适用于拉丁字母文字。",
+    "OpenDyslexic लैटिन अक्षरों पर लागू होता है।",
+    "OpenDyslexic se aplica al texto en alfabeto latino.",
+    "يُطبّق OpenDyslexic على النص المكتوب بالأبجدية اللاتينية."
+  ],
+  "OpenDyslexic gives letters heavier bottoms and distinct shapes": [
+    "OpenDyslexic 的字形底部较粗，字母形状各异，",
+    "OpenDyslexic में अक्षरों के निचले हिस्से मोटे और आकार अलग होते हैं,",
+    "OpenDyslexic usa letras con bases más gruesas y formas distintas",
+    "يمنح خط OpenDyslexic الحروف قواعد أثقل وأشكالًا مميزة"
+  ],
+  "OpenDyslexic uses heavier bottoms and distinct letter shapes": [
+    "OpenDyslexic 的字形底部较粗，各有特色",
+    "OpenDyslexic में अक्षरों के निचले हिस्से मोटे और आकार अलग होते हैं",
+    "OpenDyslexic usa letras con bases más gruesas y formas distintas",
+    "يستخدم OpenDyslexic حروفًا بقواعد أثقل وأشكال مميزة"
+  ],
+  "Options": [
+    "选项",
+    "विकल्प",
+    "Opciones",
+    "خيارات"
+  ],
+  "Otacon": [
+    "奥塔康",
+    "ओटाकॉन",
+    "otacón",
+    "أوتاكون"
+  ],
+  "Ottoman Empire": [
+    "奥斯曼帝国",
+    "ऑटोमन साम्राज्य",
+    "imperio otomano",
+    "الإمبراطورية العثمانية"
+  ],
+  "Overlord": [
+    "霸王",
+    "अधिपति",
+    "señor supremo",
+    "أفرلورد"
+  ],
+  "Overseer": [
+    "督军",
+    "पर्यवेक्षक",
+    "supervisor",
+    "المشرف"
+  ],
+  "Overtrapper": [
+    "过度捕集者",
+    "ओवरट्रैपर",
+    "sobretrampero",
+    "الصائد الزائد"
+  ],
+  "PEACH GLOW": [
+    "桃色光泽",
+    "आड़ू चमक",
+    "BRILLO DE MELOCOTÓN",
+    "توهج الخوخ"
+  ],
+  "PEARL": [
+    "珍珠",
+    "मोती",
+    "PERLA",
+    "بيرل"
+  ],
+  "PINK STATIC": [
+    "粉色静电",
+    "गुलाबी स्थैतिक",
+    "ESTÁTICA ROSA",
+    "وردي ثابت"
+  ],
+  "PIPS": [
+    "个人信息处理系统",
+    "पिप्स",
+    "PIPS",
+    "نقطة"
+  ],
+  "POLAND": [
+    "波兰",
+    "पोलैंड",
+    "POLONIA",
+    "بولندا"
+  ],
+  "POLAR LIGHT": [
+    "极光",
+    "ध्रुवीय प्रकाश",
+    "LUZ POLAR",
+    "ضوء قطبي"
+  ],
+  "POLLEN": [
+    "花粉",
+    "पराग",
+    "POLEN",
+    "حبوب اللقاح"
+  ],
+  "PRISM DUST": [
+    "棱镜尘埃",
+    "प्रिज्म धूल",
+    "POLVO DE PRISMA",
+    "غبار المنشور"
+  ],
+  "Paper Crown": [
+    "纸皇冠",
+    "कागज का ताज",
+    "Corona de papel",
+    "تاج الورق"
+  ],
+  "Papyrus": [
+    "纸莎草纸",
+    "पपीरस",
+    "papiro",
+    "ورق البردي"
+  ],
+  "Pass": [
+    "跳过",
+    "बारी छोड़ें",
+    "Pasar",
+    "تخطّ"
+  ],
+  "Pass and play": [
+    "通过并播放",
+    "पास करो और खेलो",
+    "pasar y jugar",
+    "تمرير واللعب"
+  ],
+  "Pass the ": [
+    "通过",
+    "पास करें",
+    "Pasa el",
+    "تمرير"
+  ],
+  "Pass the 3DS before you continue": [
+    "继续前，请把 3DS 交给下一位玩家。",
+    "आगे बढ़ने से पहले 3DS अगले खिलाड़ी को दें।",
+    "Pasa la 3DS antes de continuar.",
+    "مرّر جهاز 3DS قبل المتابعة."
+  ],
+  "Pass the PSP before you continue": [
+    "继续前，请把 PSP 交给下一位玩家。",
+    "आगे बढ़ने से पहले PSP अगले खिलाड़ी को दें।",
+    "Pasa la PSP antes de continuar.",
+    "مرّر جهاز PSP قبل المتابعة."
+  ],
+  "Passes": [
+    "通行证",
+    "गुजरता है",
+    "Pases",
+    "يمر"
+  ],
+  "Passes left": [
+    "向左传球",
+    "बायीं ओर से गुजरता है",
+    "Pases a la izquierda",
+    "يمر إلى اليسار"
+  ],
+  "Patience": [
+    "耐心",
+    "धैर्य",
+    "paciencia",
+    "الصبر"
+  ],
+  "Patrick Star": [
+    "帕特里克·斯塔",
+    "पैट्रिक स्टार",
+    "patricio estrella",
+    "باتريك ستار"
+  ],
+  "Pause": [
+    "暂停",
+    "विराम",
+    "Pausa",
+    "وقفة"
+  ],
+  "Paused": [
+    "已暂停",
+    "खेल रुका है",
+    "En pausa",
+    "اللعبة متوقفة مؤقتًا"
+  ],
+  "Pawn": [
+    "典当",
+    "मोहरा",
+    "peón",
+    "البيدق"
+  ],
+  "Peak mass %u   Best ever %u": [
+    "峰值质量 qz00zq 有史以来最好的 qz01zq",
+    "शिखर द्रव्यमान qz00zq अब तक का सबसे अच्छा qz01zq",
+    "Masa máxima qz00zq Mejor qz01zq",
+    "ذروة الكتلة qz00zq الأفضل على الإطلاق qz01zq"
+  ],
+  "Peak mass %u   Best ever %u\nTime %u:%02u   Eaten %u   Top rank %u": [
+    "峰值质量 qz00zq 有史以来最好的 qz01zq\n时间 qz02zq:qz03zq 吃过的 qz04zq 排名最高的 qz05zq",
+    "शिखर द्रव्यमान qz00zq अब तक का सबसे अच्छा qz01zq\nसमय qz02zq:qz03zq खाया गया qz04zq शीर्ष रैंक qz05zq",
+    "Masa máxima qz00zq Mejor qz01zq\nTiempo qz02zq:qz03zq Comido qz04zq Rango superior qz05zq",
+    "ذروة الكتلة qz00zq الأفضل على الإطلاق qz01zq\nالوقت qz02zq:qz03zq تؤكل qz04zq أعلى رتبة qz05zq"
+  ],
+  "Peak score %u   Best ever %u": [
+    "最高分 qz00zq 历史最佳 qz01zq",
+    "पीक स्कोर qz00zq अब तक का सर्वश्रेष्ठ qz01zq",
+    "Puntuación máxima qz00zq El mejor de todos los tiempos qz01zq",
+    "درجة الذروة qz00zq الأفضل على الإطلاق qz01zq"
+  ],
+  "Peak score %u   Best ever %u\nTime %u:%02u   Tanks %u   Top rank %u": [
+    "最高分 qz00zq 历史最佳 qz01zq\n时间 qz02zq:qz03zq 坦克 qz04zq 最高排名 qz05zq",
+    "पीक स्कोर qz00zq अब तक का सर्वश्रेष्ठ qz01zq\nसमय qz02zq:qz03zq टैंक qz04zq शीर्ष रैंक qz05zq",
+    "Puntuación máxima qz00zq El mejor de todos los tiempos qz01zq\nTiempo qz02zq:qz03zq Tanques qz04zq Rango superior qz05zq",
+    "درجة الذروة qz00zq الأفضل على الإطلاق qz01zq\nالوقت qz02zq:qz03zq الدبابات qz04zq أعلى رتبة qz05zq"
+  ],
+  "Pearl": [
+    "珍珠",
+    "मोती",
+    "perla",
+    "لؤلؤة"
+  ],
+  "Penta Shot": [
+    "五击",
+    "पेंटा शॉट",
+    "Penta tiro",
+    "طلقة بنتا"
+  ],
+  "Perpetual check": [
+    "永久支票",
+    "सतत जांच",
+    "cheque perpetuo",
+    "فحص دائم"
+  ],
+  "Phantom": [
+    "幻影",
+    "प्रेत",
+    "fantasma",
+    "فانتوم"
+  ],
+  "Pi": [
+    "圆周率",
+    "पाई",
+    "Pi",
+    "بي"
+  ],
+  "Piccolo": [
+    "短笛",
+    "पिकोलो",
+    "Piccolo",
+    "بيكولو"
+  ],
+  "Pick": [
+    "挑选",
+    "उठाओ",
+    "elegir",
+    "اختر"
+  ],
+  "Piece": [
+    "件",
+    "टुकड़ा",
+    "Pieza",
+    "قطعة"
+  ],
+  "Piggy Bank": [
+    "存钱罐",
+    "गुल्लक",
+    "alcancía",
+    "البنك الخنزير"
+  ],
+  "Pikachu": [
+    "皮卡丘",
+    "पिकाचु",
+    "Pikachu",
+    "بيكاتشو"
+  ],
+  "Pileup": [
+    "堆积",
+    "ढेर लगाना",
+    "Amontonamiento",
+    "تتراكم"
+  ],
+  "Pirate Architect": [
+    "海盗建筑师",
+    "समुद्री डाकू वास्तुकार",
+    "Arquitecto pirata",
+    "مهندس القراصنة"
+  ],
+  "Pitbull": [
+    "比特犬",
+    "पिटबुल",
+    "pitbull",
+    "بيتبول"
+  ],
+  "Pizza Rat": [
+    "披萨鼠",
+    "पिज़्ज़ा चूहा",
+    "Rata de pizza",
+    "فأر البيتزا"
+  ],
+  "Place": [
+    "放置",
+    "रखें",
+    "Colocar",
+    "ضع"
+  ],
+  "Place pieces until there is no more space": [
+    "放置碎片直到没有更多空间",
+    "टुकड़ों को तब तक रखें जब तक जगह न बचे",
+    "Coloca piezas hasta que no quede más espacio.",
+    "ضع القطع حتى لا يكون هناك مساحة إضافية"
+  ],
+  "Plankton": [
+    "浮游生物",
+    "प्लवक",
+    "plancton",
+    "العوالق"
+  ],
+  "Play": [
+    "开始游戏",
+    "खेलें",
+    "Jugar",
+    "العب"
+  ],
+  "Play again": [
+    "再玩一次",
+    "फिर से खेलें",
+    "jugar de nuevo",
+    "العب مرة أخرى"
+  ],
+  "Play all 18 games": [
+    "玩完全部 18 场比赛",
+    "सभी 18 गेम खेलें",
+    "Juega los 18 juegos",
+    "العب جميع الألعاب الـ 18"
+  ],
+  "Play black": [
+    "玩黑",
+    "काला खेलें",
+    "jugar negro",
+    "العب باللون الأسود"
+  ],
+  "Play dark": [
+    "玩黑暗",
+    "अंधेरा खेलें",
+    "jugar oscuro",
+    "العب بالظلام"
+  ],
+  "Play drawn card": [
+    "打抽牌",
+    "खींचा हुआ कार्ड खेलें",
+    "Jugar carta robada",
+    "لعب البطاقة المرسومة"
+  ],
+  "Play red": [
+    "玩红色",
+    "लाल खेलें",
+    "jugar rojo",
+    "العب باللون الأحمر"
+  ],
+  "Play the drawn card or keep it": [
+    "打出抽到的牌或保留它",
+    "निकाले गए कार्ड को चलायें या रख लें",
+    "Juega la carta robada o guárdala.",
+    "العب بالبطاقة المسحوبة أو احتفظ بها"
+  ],
+  "Play white": [
+    "玩白",
+    "सफ़ेद खेलें",
+    "jugar blanco",
+    "العب باللون الأبيض"
+  ],
+  "Player": [
+    "玩家",
+    "खिलाड़ी",
+    "Jugador",
+    "لاعب"
+  ],
+  "Player %u wins!": [
+    "玩家qz00zq获胜！",
+    "खिलाड़ी qz00zq जीत गया!",
+    "¡El jugador qz00zq gana!",
+    "اللاعب qz00zq يفوز!"
+  ],
+  "Player 1 turn": [
+    "玩家1回合",
+    "खिलाड़ी 1 बारी",
+    "Jugador 1 turno",
+    "لاعب 1 بدوره"
+  ],
+  "Player 1 wins": [
+    "玩家 1 获胜",
+    "खिलाड़ी 1 जीतता है",
+    "El jugador 1 gana",
+    "اللاعب 1 يفوز"
+  ],
+  "Player 1 wins!": [
+    "玩家 1 获胜！",
+    "खिलाड़ी 1 जीतता है!",
+    "¡El jugador 1 gana!",
+    "اللاعب 1 يفوز!"
+  ],
+  "Player 1's turn": [
+    "玩家 1 的回合",
+    "खिलाड़ी 1 की बारी",
+    "El turno del jugador 1",
+    "دور اللاعب 1"
+  ],
+  "Player 2 turn": [
+    "玩家2回合",
+    "खिलाड़ी 2 बारी",
+    "Turno del jugador 2",
+    "لاعب 2 بدوره"
+  ],
+  "Player 2 wins": [
+    "玩家 2 获胜",
+    "खिलाड़ी 2 जीतता है",
+    "El jugador 2 gana",
+    "اللاعب 2 يفوز"
+  ],
+  "Player 2 wins!": [
+    "玩家2获胜！",
+    "खिलाड़ी 2 जीत गया!",
+    "¡El jugador 2 gana!",
+    "اللاعب 2 يفوز!"
+  ],
+  "Player 2's turn": [
+    "玩家 2 的回合",
+    "खिलाड़ी 2 की बारी",
+    "El turno del jugador 2",
+    "دور اللاعب 2"
+  ],
+  "Players": [
+    "玩家",
+    "खिलाड़ी",
+    "Jugadores",
+    "اللاعبين"
+  ],
+  "Po": [
+    "宝",
+    "पो",
+    "Po",
+    "بو"
+  ],
+  "Points": [
+    "积分",
+    "अंक",
+    "Puntos",
+    "النقاط"
+  ],
+  "Points left: %u": [
+    "剩余积分：qz00zq",
+    "बचे हुए बिंदु: qz00zq",
+    "Puntos restantes: qz00zq",
+    "النقاط المتبقية: qz00zq"
+  ],
+  "Poker": [
+    "扑克",
+    "पोकर",
+    "Póquer",
+    "لعبة البوكر"
+  ],
+  "Poker face": [
+    "扑克脸",
+    "पोकर चेहरा",
+    "cara de póquer",
+    "وجه البوكر"
+  ],
+  "Poland": [
+    "波兰",
+    "पोलैंड",
+    "Polonia",
+    "بولندا"
+  ],
+  "Portugal": [
+    "葡萄牙",
+    "पुर्तगाल",
+    "portugal",
+    "البرتغال"
+  ],
+  "Position %u / %u": [
+    "局面 qz00zq / qz01zq",
+    "स्थिति qz00zq / qz01zq",
+    "Posición qz00zq / qz01zq",
+    "الوضع qz00zq / qz01zq"
+  ],
+  "Position, gravity, segment and vertex counts; Select toggles it in a run": [
+    "位置、重力、线段和顶点计数；选择在运行中切换它",
+    "स्थिति, गुरुत्वाकर्षण, खंड और शीर्ष गणना; चयन इसे एक रन में टॉगल करता है",
+    "Recuento de posición, gravedad, segmentos y vértices; Seleccionar lo alterna en una ejecución",
+    "عدد الموضع والجاذبية والجزء والذروة؛ حدد تبديله في المدى"
+  ],
+  "Power hungry": [
+    "耗电",
+    "सत्ता का भूखा",
+    "Hambre de poder",
+    "جائع للسلطة"
+  ],
+  "Predator": [
+    "掠夺者",
+    "दरिंदा",
+    "Depredador",
+    "المفترس"
+  ],
+  "Princess Leia": [
+    "莱娅公主",
+    "राजकुमारी लीया",
+    "princesa leia",
+    "الأميرة ليا"
+  ],
+  "Princess Peach": [
+    "桃子公主",
+    "राजकुमारी पीच",
+    "princesa durazno",
+    "الأميرة الخوخ"
+  ],
+  "Prism": [
+    "棱镜",
+    "प्रिज्म",
+    "prisma",
+    "بريزم"
+  ],
+  "Projectiles can hit one more target": [
+    "射弹可以多击中一个目标",
+    "प्रक्षेप्य एक और लक्ष्य पर प्रहार कर सकते हैं",
+    "Los proyectiles pueden alcanzar un objetivo más.",
+    "يمكن للقذائف أن تصيب هدفًا آخر"
+  ],
+  "Projectiles travel 10% farther per point": [
+    "每点射弹行进 10qz00zqarther",
+    "प्रक्षेप्य प्रति बिंदु 10qz00zqqarther यात्रा करते हैं",
+    "Los proyectiles viajan 10qz00zqarther por punto",
+    "تنتقل المقذوفات بمعدل 10qz00zqarther لكل نقطة"
+  ],
+  "Projectiles travel faster": [
+    "射弹飞行速度更快",
+    "प्रक्षेप्य तेजी से चलते हैं",
+    "Los proyectiles viajan más rápido",
+    "تنتقل المقذوفات بشكل أسرع"
+  ],
+  "Promote": [
+    "升变",
+    "पदोन्नत करें",
+    "Coronar",
+    "رقِّ"
+  ],
+  "Promote a pawn": [
+    "推广典当",
+    "एक मोहरे को बढ़ावा देना",
+    "Promocionar un peón",
+    "ترقية البيدق"
+  ],
+  "Promote pawn": [
+    "推广典当",
+    "मोहरे को बढ़ावा देना",
+    "Promocionar peón",
+    "تعزيز البيدق"
+  ],
+  "Promote?": [
+    "推广？",
+    "प्रचार करें?",
+    "¿Promocionar?",
+    "ترقية؟"
+  ],
+  "Promoted knight": [
+    "晋升骑士",
+    "पदोन्नत शूरवीर",
+    "Caballero ascendido",
+    "فارس ترقية"
+  ],
+  "Promoted lance": [
+    "晋升长矛",
+    "प्रचारित लांस",
+    "lanza promocionada",
+    "رمح الترويج"
+  ],
+  "Promoted silver": [
+    "促销银牌",
+    "चांदी को बढ़ावा दिया",
+    "Plata promocionada",
+    "ترقية الفضة"
+  ],
+  "Promotion": [
+    "促销",
+    "पदोन्नति",
+    "Promoción",
+    "الترويج"
+  ],
+  "Prussia": [
+    "普鲁士",
+    "प्रशिया",
+    "prusia",
+    "بروسيا"
+  ],
+  "Psyduck": [
+    "迷幻鸭",
+    "साईडक",
+    "Psyduck",
+    "بطة"
+  ],
+  "Pumpkin": [
+    "南瓜",
+    "कद्दू",
+    "calabaza",
+    "اليقطين"
+  ],
+  "Pumpkin Dasher": [
+    "南瓜冲刺者",
+    "कद्दू डैशर",
+    "Salpicador de calabaza",
+    "اليقطين داشر"
+  ],
+  "Pupil": [
+    "瞳孔",
+    "विद्यार्थी",
+    "alumno",
+    "تلميذ"
+  ],
+  "Puss in Boots": [
+    "穿靴子的猫",
+    "जूते में खरहा",
+    "El gato con botas",
+    "كس في الأحذية"
+  ],
+  "Qing Dynasty": [
+    "清朝",
+    "किंग राजवंश",
+    "Dinastía Qing",
+    "أسرة تشينغ"
+  ],
+  "Quad Tank": [
+    "四缸",
+    "क्वाड टैंक",
+    "Tanque cuádruple",
+    "خزان رباعي"
+  ],
+  "Quebec": [
+    "魁北克",
+    "क्यूबेक",
+    "Quebec",
+    "كيبيك"
+  ],
+  "Queen": [
+    "女王",
+    "रानी",
+    "reina",
+    "الملكة"
+  ],
+  "Quick move": [
+    "快速移动",
+    "त्वरित चाल",
+    "movimiento rápido",
+    "تحرك سريع"
+  ],
+  "Quit": [
+    "退出",
+    "बाहर निकलें",
+    "Salir",
+    "خروج"
+  ],
+  "RADIO WAVE": [
+    "无线电波",
+    "रेडियो तरंग",
+    "ONDA DE RADIO",
+    "موجة الراديو"
+  ],
+  "RAM, NO GUNS": [
+    "拉姆，没有枪",
+    "राम, कोई बंदूकें नहीं",
+    "RAM, SIN ARMAS",
+    "ذاكرة الوصول العشوائي، لا البنادق"
+  ],
+  "RAMMER WITH TURRET": [
+    "带炮塔的冲击锤",
+    "बुर्ज के साथ रैमर",
+    "APISONADOR CON TORRETA",
+    "ماكينة الدك مع برج"
+  ],
+  "RAPID STREAM": [
+    "快速流",
+    "तीव्र धारा",
+    "CORRIENTE RÁPIDA",
+    "تيار سريع"
+  ],
+  "RASPBERRY": [
+    "覆盆子",
+    "रास्पबेरी",
+    "FRAMBUESA",
+    "التوت"
+  ],
+  "REAR GUNS PUSH YOU": [
+    "后炮推动你",
+    "पीछे की बंदूकें आपको धक्का देती हैं",
+    "LAS ARMAS TRASERAS TE EMPUJAN",
+    "البنادق الخلفية تدفعك"
+  ],
+  "RNG Blocks": [
+    "RNG 区块",
+    "आरएनजी ब्लॉक",
+    "Bloques RNG",
+    "كتل آر إن جي"
+  ],
+  "ROMANIA": [
+    "罗马尼亚",
+    "रोमानिया",
+    "RUMANÍA",
+    "رومانيا"
+  ],
+  "ROSE": [
+    "玫瑰",
+    "गुलाब",
+    "ROSA",
+    "روز"
+  ],
+  "RUBY FADE": [
+    "红宝石褪色",
+    "रूबी फीका",
+    "DESVANECIMIENTO DE RUBÍ",
+    "روبي تتلاشى"
+  ],
+  "Rabbit": [
+    "兔子",
+    "खरगोश",
+    "Conejo",
+    "أرنب"
+  ],
+  "Race the clock; every line adds time": [
+    "与时间赛跑；每行都会增加时间",
+    "घड़ी की दौड़ लगाओ; प्रत्येक पंक्ति समय जोड़ती है",
+    "Corre contra el reloj; cada línea agrega tiempo",
+    "سباق على مدار الساعة؛ كل سطر يضيف الوقت"
+  ],
+  "Races on ice; long, low jumps": [
+    "冰上比赛；长、低跳",
+    "बर्फ पर दौड़; लंबी, नीची छलांग",
+    "Carreras sobre hielo; saltos largos y bajos",
+    "سباقات على الجليد؛ قفزات طويلة ومنخفضة"
+  ],
+  "Raiden": [
+    "雷电",
+    "रैडेन",
+    "raiden",
+    "رايدن"
+  ],
+  "Raiden MGS": [
+    "雷电MGS",
+    "रैडेन एमजीएस",
+    "Raiden MGS",
+    "رايدن ام جي اس"
+  ],
+  "Ranger": [
+    "游侠",
+    "रेंजर",
+    "guardabosques",
+    "الحارس"
+  ],
+  "Rank %u of %u": [
+    "qz01zq 的排名 qz00zq",
+    "qz01zq की रैंक qz00zq",
+    "Rango qz00zq de qz01zq",
+    "رتبة qz00zq من qz01zq"
+  ],
+  "Rank first in the arena": [
+    "竞技场排名第一",
+    "क्षेत्र में प्रथम स्थान प्राप्त करें",
+    "Ocupa el primer lugar en la arena",
+    "المركز الأول في الساحة"
+  ],
+  "Rank first in the pool": [
+    "池中排名第一",
+    "पूल में प्रथम स्थान प्राप्त करें",
+    "Ocupa el primer lugar en el grupo",
+    "المركز الأول في المسبح"
+  ],
+  "Rank first on the field": [
+    "场上排名第一",
+    "मैदान पर प्रथम स्थान पर रहें",
+    "Ocupa el primer lugar en el campo",
+    "المركز الأول على أرض الملعب"
+  ],
+  "Ratchet": [
+    "棘轮",
+    "शाफ़्ट",
+    "Trinquete",
+    "سقاطة"
+  ],
+  "Raven": [
+    "渡鸦",
+    "रेवेन",
+    "Cuervo",
+    "الغراب"
+  ],
+  "Reach 1000 m Beyond the Rim": [
+    "到达边缘外 1000 米",
+    "रिम से 1000 मीटर परे पहुँचें",
+    "Alcance 1000 m más allá del borde",
+    "تصل إلى 1000 متر خارج الحافة"
+  ],
+  "Reach 2000 m Beyond the Rim": [
+    "到达边缘外 2000 米",
+    "रिम से परे 2000 मीटर तक पहुंचें",
+    "Alcance 2000 m más allá del borde",
+    "الوصول إلى 2000 متر خلف الحافة"
+  ],
+  "Reach 3000 m Beyond the Rim": [
+    "到达边缘外 3000 米",
+    "रिम से परे 3000 मीटर तक पहुंचें",
+    "Alcance 3000 m más allá del borde",
+    "الوصول إلى 3000 متر خلف الحافة"
+  ],
+  "Reach a mass of 6000": [
+    "质量达到 6000",
+    "6000 के द्रव्यमान तक पहुँचें",
+    "Alcanza una masa de 6000",
+    "الوصول إلى كتلة 6000"
+  ],
+  "Reach a size of 300": [
+    "尺寸达到300",
+    "300 के आकार तक पहुंचें",
+    "Alcanza un tamaño de 300",
+    "الوصول إلى حجم 300"
+  ],
+  "Reach the top level": [
+    "达到最高水平",
+    "शीर्ष स्तर पर पहुंचें",
+    "Alcanza el nivel superior",
+    "الوصول إلى المستوى الأعلى"
+  ],
+  "Reading font": [
+    "阅读字体",
+    "पढ़ने का फ़ॉन्ट",
+    "Fuente de lectura",
+    "خط القراءة"
+  ],
+  "Rear guns push you forward. Fast to chase or escape.": [
+    "后炮推动你前进。快速追逐或逃跑。",
+    "पीछे की बंदूकें आपको आगे की ओर धकेलती हैं। तेजी से पीछा करना या बच निकलना।",
+    "Los cañones traseros te empujan hacia adelante. Rápido para perseguir o escapar.",
+    "البنادق الخلفية تدفعك إلى الأمام. سريع للمطاردة أو الهروب."
+  ],
+  "Recover sooner and heal faster": [
+    "恢复得更快，愈合得更快",
+    "जल्दी ठीक हो जाओ और जल्दी ठीक हो जाओ",
+    "Recuperarse antes y sanar más rápido",
+    "التعافي عاجلاً والشفاء بشكل أسرع"
+  ],
+  "Red": [
+    "红色",
+    "लाल",
+    "rojo",
+    "أحمر"
+  ],
+  "Red cards home: +1 heat": [
+    "红牌主场：+1 热度",
+    "लाल कार्ड होम: +1 ताप",
+    "Tarjetas rojas en casa: +1 eliminatoria",
+    "البطاقات الحمراء في المنزل: +1 حرارة"
+  ],
+  "Refit later with ": [
+    "稍后改装",
+    "बाद में पुनः मरम्मत करें",
+    "Vuelva a montar más tarde con",
+    "قم بالتجديد لاحقًا باستخدام"
+  ],
+  "Region": [
+    "地区",
+    "क्षेत्र",
+    "Región",
+    "المنطقة"
+  ],
+  "Reload": [
+    "重新加载",
+    "पुनः लोड करें",
+    "recargar",
+    "إعادة تحميل"
+  ],
+  "Remy": [
+    "雷米",
+    "रेमी",
+    "remy",
+    "ريمي"
+  ],
+  "Repeated position": [
+    "重复位置",
+    "बार-बार स्थिति",
+    "Posición repetida",
+    "موقف متكرر"
+  ],
+  "Repetition": [
+    "重复",
+    "दोहराव",
+    "repetición",
+    "التكرار"
+  ],
+  "Replace": [
+    "更换",
+    "बदलें",
+    "Reemplazar",
+    "استبدال"
+  ],
+  "Replace the %s save?": [
+    "替换qz00zq保存吗？",
+    "Qz00zq सेव को बदलें?",
+    "¿Reemplazar el guardado qz00zq?",
+    "هل تريد استبدال حفظ qz00zq؟"
+  ],
+  "Replay": [
+    "重播",
+    "पुनः चलाएँ",
+    "Reproducir",
+    "إعادة التشغيل"
+  ],
+  "Replay: after": [
+    "重播：之后",
+    "दोबारा खेलना: बाद में",
+    "Repetición: después",
+    "الإعادة: بعد"
+  ],
+  "Replay: before": [
+    "重播：之前",
+    "पुनः चलाएँ: पहले",
+    "Repetición: antes",
+    "الإعادة: قبل"
+  ],
+  "Replay: the move": [
+    "回放：移动",
+    "दोबारा खेलना: चाल",
+    "Repetición: la jugada",
+    "الإعادة : الحركة"
+  ],
+  "Reroll offers (%u marks)": [
+    "重新滚动优惠（qz00zq 标记）",
+    "रीरोल ऑफर (qz00zq अंक)",
+    "Reroll ofertas (marcas qz00zq)",
+    "عروض إعادة التشغيل (علامات qz00zq)"
+  ],
+  "Reserve Crew": [
+    "后备船员",
+    "रिजर्व क्रू",
+    "Tripulación de reserva",
+    "الطاقم الاحتياطي"
+  ],
+  "Reserve Crew!": [
+    "预备队！",
+    "रिजर्व क्रू!",
+    "¡Reserva tripulación!",
+    "الطاقم الاحتياطي!"
+  ],
+  "Resolve": [
+    "解决",
+    "समाधान करें",
+    "resolver",
+    "حل"
+  ],
+  "Respawn": [
+    "重生",
+    "पुनरुत्पादन",
+    "Reaparecer",
+    "إعادة الظهور"
+  ],
+  "Resume": [
+    "继续",
+    "जारी रखें",
+    "Reanudar",
+    "متابعة"
+  ],
+  "Retry": [
+    "重试",
+    "पुनः प्रयास करें",
+    "Reintentar",
+    "أعد المحاولة"
+  ],
+  "Return to Title": [
+    "返回主菜单",
+    "मुख्य मेनू पर लौटें",
+    "Volver al menú principal",
+    "العودة إلى القائمة الرئيسية"
+  ],
+  "Reverse": [
+    "反向",
+    "उलटा",
+    "revertir",
+    "عكس"
+  ],
+  "Reversi": [
+    "黑白棋",
+    "रिवर्सी",
+    "Reversi",
+    "ريفيرسي"
+  ],
+  "Review": [
+    "回看",
+    "समीक्षा",
+    "Revisar",
+    "مراجعة"
+  ],
+  "Review the score": [
+    "查看分数",
+    "स्कोर की समीक्षा करें",
+    "Revisar la puntuación",
+    "مراجعة النتيجة"
+  ],
+  "Rey": [
+    "雷伊",
+    "रे",
+    "Rey",
+    "ري"
+  ],
+  "Rick Astley": [
+    "里克·阿斯特利",
+    "रिक एस्टली",
+    "Rick Asley",
+    "ريك أستلي"
+  ],
+  "Ridley": [
+    "里德利",
+    "रिडले",
+    "Ridley",
+    "ريدلي"
+  ],
+  "Rim Runner": [
+    "轮圈跑者",
+    "रिम धावक",
+    "Corredor de llanta",
+    "ريم عداء"
+  ],
+  "Ro": [
+    "罗",
+    "रो",
+    "ro",
+    "ريال عماني"
+  ],
+  "Robin": [
+    "罗宾",
+    "रोबिन",
+    "Robin",
+    "روبن"
+  ],
+  "Rock Lee": [
+    "李洛克",
+    "रॉक ली",
+    "rock lee",
+    "روك لي"
+  ],
+  "Rocket Raccoon": [
+    "火箭浣熊",
+    "रॉकेट रैकून",
+    "Mapache cohete",
+    "الراكون الصاروخي"
+  ],
+  "Rocketeer": [
+    "火箭手",
+    "रॉकेट चलानेवाला",
+    "Cohetero",
+    "صاروخي"
+  ],
+  "Rogue": [
+    "盗贼",
+    "दुष्ट",
+    "pícaro",
+    "المارقة"
+  ],
+  "Roll down a track through a neon city": [
+    "让球沿轨道滚下，穿过霓虹城市",
+    "नीऑन शहर के बीच ढलान पर गेंद लुढ़काएँ",
+    "Rueda por una pista en una ciudad de neón",
+    "دحرج الكرة على مسار يمر بمدينة مضاءة بالنيون"
+  ],
+  "Roll down a track through a neon city.": [
+    "让球沿轨道滚下，穿过霓虹城市。",
+    "नीऑन शहर के बीच ढलान पर गेंद लुढ़काएँ।",
+    "Haz rodar la bola por una pista en una ciudad de neón.",
+    "دحرج الكرة على مسار يمر بمدينة مضاءة بالنيون."
+  ],
+  "Roman Empire": [
+    "罗马帝国",
+    "रोमन साम्राज्य",
+    "Imperio romano",
+    "الإمبراطورية الرومانية"
+  ],
+  "Rook": [
+    "车",
+    "रूक",
+    "torre",
+    "الرخ"
+  ],
+  "Rosalina": [
+    "罗莎琳娜",
+    "रोज़ालिना",
+    "rosalina",
+    "روزالينا"
+  ],
+  "Rose": [
+    "玫瑰",
+    "गुलाब",
+    "rosa",
+    "روز"
+  ],
+  "Round complete": [
+    "回合完成",
+    "गोल पूरा",
+    "Ronda completa",
+    "الجولة كاملة"
+  ],
+  "Round lost": [
+    "回合失败",
+    "राउंड हार गया",
+    "Ronda perdida",
+    "خسرت الجولة"
+  ],
+  "Round won": [
+    "回合获胜",
+    "राउंड जीता",
+    "Ronda ganada",
+    "فازت الجولة"
+  ],
+  "Rowlet": [
+    "罗莱特",
+    "रोलेट",
+    "Rowlet",
+    "روليت"
+  ],
+  "Royal France": [
+    "法国皇家",
+    "रॉयल फ़्रांस",
+    "Francia real",
+    "فرنسا الملكية"
+  ],
+  "Run": [
+    "运行",
+    "भागो",
+    "correr",
+    "تشغيل"
+  ],
+  "Run again": [
+    "再次运行",
+    "फिर से चलाओ",
+    "Corre de nuevo",
+    "تشغيل مرة أخرى"
+  ],
+  "Run ended": [
+    "运行结束",
+    "रन समाप्त हुआ",
+    "Ejecución finalizada",
+    "انتهى التشغيل"
+  ],
+  "Run on the ceiling": [
+    "在天花板上奔跑",
+    "छत पर दौड़ो",
+    "Corre por el techo",
+    "تشغيل على السقف"
+  ],
+  "Run over": [
+    "跑过去",
+    "भाग जाओ",
+    "atropellar",
+    "دهس"
+  ],
+  "Run the tunnel, flip onto any wall.": [
+    "跑过隧道，翻转到任意墙壁上。",
+    "सुरंग चलाएं, किसी भी दीवार पर पलटें।",
+    "Corre por el túnel, gira hacia cualquier pared.",
+    "تشغيل النفق، والوجه على أي جدار."
+  ],
+  "Run total %s   Best cash-in %s": [
+    "跑总 qz00zq 最佳兑现 qz01zq",
+    "कुल मिलाकर qz00zq सर्वोत्तम कैश-इन qz01zq चलाएं",
+    "Total de ejecución qz00zq Mejor retiro de efectivo qz01zq",
+    "تشغيل إجمالي qz00zq أفضل نقد في qz01zq"
+  ],
+  "Runner": [
+    "跑步者",
+    "धावक",
+    "corredor",
+    "عداء"
+  ],
+  "Runners": [
+    "跑步者",
+    "धावक",
+    "corredores",
+    "العدائين"
+  ],
+  "Running": [
+    "跑步",
+    "चल रहा है",
+    "corriendo",
+    "الجري"
+  ],
+  "Runs with duplicates; take one over in a fall": [
+    "运行重复项；秋天接管一个",
+    "डुप्लिकेट के साथ चलता है; पतझड़ में एक को संभालो",
+    "Se ejecuta con duplicados; tomar uno en una caída",
+    "يعمل مع التكرارات. خذ واحدة في الخريف"
+  ],
+  "Rush": [
+    "拉什",
+    "भीड़",
+    "prisa",
+    "راش"
+  ],
+  "Russia": [
+    "俄罗斯",
+    "रूस",
+    "Rusia",
+    "روسيا"
+  ],
+  "Ryu": [
+    "龙",
+    "रयु",
+    "ryu",
+    "ريو"
+  ],
+  "SEA GLASS": [
+    "海玻璃",
+    "समुद्री कांच",
+    "VIDRIO DE MAR",
+    "زجاج البحر"
+  ],
+  "SEAGLASS TIDE": [
+    "海镜潮",
+    "समुद्री घास का ज्वार",
+    "MAREA DE VIDRIO MARINO",
+    "المد البحري"
+  ],
+  "SELECT": [
+    "选择",
+    "चयन करें",
+    "SELECCIONAR",
+    "اختر"
+  ],
+  "SHELL AND DRONE": [
+    "炮弹和无人机",
+    "शैल और ड्रोन",
+    "CONCHA Y DRON",
+    "شل والطائرة بدون طيار"
+  ],
+  "SHELL AND REAR PORT": [
+    "外壳和后端口",
+    "शैल और पिछला बंदरगाह",
+    "CARCASA Y PUERTO TRASERO",
+    "شل والميناء الخلفي"
+  ],
+  "SIDE SWARMS": [
+    "侧群",
+    "पार्श्व झुंड",
+    "ENJAMBRES LATERALES",
+    "أسراب جانبية"
+  ],
+  "SLANT": [
+    "倾斜",
+    "तिरछा",
+    "INCLINACIÓN",
+    "مائل"
+  ],
+  "SPAIN": [
+    "西班牙",
+    "स्पेन",
+    "ESPAÑA",
+    "اسبانيا"
+  ],
+  "SPECTRUM": [
+    "频谱",
+    "स्पेक्ट्रम",
+    "ESPECTRO",
+    "الطيف"
+  ],
+  "SPEED UP": [
+    "加速",
+    "गति बढ़ाओ",
+    "ACELERAR",
+    "تسريع"
+  ],
+  "SPIKED RAMMER": [
+    "尖刺冲击锤",
+    "नुकीला रैमर",
+    "APISONADOR CON PUNTOS",
+    "مسننة رامر"
+  ],
+  "SQUARE HULL DRONES": [
+    "方体无人机",
+    "चौकोर पतवार ड्रोन",
+    "DRONES DE CASCO CUADRADO",
+    "طائرات بدون طيار ذات هيكل مربع"
+  ],
+  "START": [
+    "开始",
+    "प्रारंभ करें",
+    "COMENZAR",
+    "ابدأ"
+  ],
+  "STARTER": [
+    "启动器",
+    "स्टार्टर",
+    "ARRANQUE",
+    "كاتب"
+  ],
+  "STEP %u/%u  DRAW %u/%u  GPU %u/%u us  MISSED %u": [
+    "步骤 qz00zq/qz01zq 绘制 qz02zq/qz03zq GPU qz04zq/qz05zq 我们错过了 qz06zq",
+    "चरण qz00zq/qz01zq ड्रा qz02zq/qz03zq GPU qz04zq/qz05zq हमें याद किया गया qz06zq",
+    "PASO qz00zq/qz01zq DIBUJAR qz02zq/qz03zq GPU qz04zq/qz05zq nos PERDIÓ qz06zq",
+    "الخطوة qz00zq/qz01zq ارسم qz02zq/qz03zq وحدة معالجة الرسومات qz04zq/qz05zq us فاتتها qz06zq"
+  ],
+  "SUNBEAM": [
+    "新光",
+    "सूर्य की किरण",
+    "rayo de sol",
+    "شعاع الشمس"
+  ],
+  "SUNSET": [
+    "日落",
+    "सूर्यास्त",
+    "PUESTA DE SOL",
+    "غروب الشمس"
+  ],
+  "SWEDEN": [
+    "瑞典",
+    "स्वीडन",
+    "SUECIA",
+    "السويد"
+  ],
+  "SWITZERLAND": [
+    "瑞士",
+    "स्विट्ज़रलैंड",
+    "SUIZA",
+    "سويسرا"
+  ],
+  "Safe house": [
+    "安全屋",
+    "सुरक्षित घर",
+    "casa segura",
+    "منزل آمن"
+  ],
+  "Sailor Mars": [
+    "水手火星",
+    "नाविक मंगल",
+    "marinero marte",
+    "بحار المريخ"
+  ],
+  "Sailor Moon": [
+    "美少女战士",
+    "नाविक चंद्रमा",
+    "marinero luna",
+    "بحار القمر"
+  ],
+  "Saitama": [
+    "埼玉",
+    "सैतामा",
+    "Saitama",
+    "سايتاما"
+  ],
+  "Sakura": [
+    "樱花",
+    "सकुरा",
+    "sakura",
+    "ساكورا"
+  ],
+  "Samus": [
+    "萨姆斯",
+    "सैमस",
+    "samus",
+    "ساموس"
+  ],
+  "Sandy Cheeks": [
+    "桑迪脸颊",
+    "सैंडी गाल",
+    "mejillas arenosas",
+    "الخدود ساندي"
+  ],
+  "Sanji": [
+    "山治",
+    "सांजी",
+    "sanji",
+    "سانجي"
+  ],
+  "Sans": [
+    "桑斯",
+    "सं",
+    "sin",
+    "بلا"
+  ],
+  "Sasuke": [
+    "佐助",
+    "ससुके",
+    "sasuke",
+    "ساسكي"
+  ],
+  "Save deleted": [
+    "保存已删除",
+    "मिटाया हुआ सहेजें",
+    "Guardar eliminado",
+    "حفظ المحذوفة"
+  ],
+  "Save here": [
+    "保存在这里",
+    "यहां सहेजें",
+    "Guardar aquí",
+    "احفظ هنا"
+  ],
+  "Save or load": [
+    "保存或读取",
+    "सहेजें या लोड करें",
+    "Guardar o cargar",
+    "الحفظ أو التحميل"
+  ],
+  "Save states from the older version can't load": [
+    "无法加载旧版本的保存状态",
+    "पुराने संस्करण से सेव स्थिति लोड नहीं हो सकती",
+    "No se pueden cargar los estados guardados de la versión anterior",
+    "لا يمكن تحميل الحالات المحفوظة من الإصدار الأقدم"
+  ],
+  "Save/load": [
+    "存档/读档",
+    "सहेजें/लोड करें",
+    "Guardar/cargar",
+    "حفظ/تحميل"
+  ],
+  "Saved games": [
+    "已保存的游戏",
+    "सहेजे गए खेल",
+    "Juegos guardados",
+    "الألعاب المحفوظة"
+  ],
+  "Saved in slot %u": [
+    "保存在槽 qz00zq 中",
+    "स्लॉट qz00zq में सहेजा गया",
+    "Guardado en la ranura qz00zq",
+    "تم الحفظ في الفتحة qz00zq"
+  ],
+  "Saves": [
+    "存档",
+    "सेव",
+    "Partidas",
+    "المحفوظات"
+  ],
+  "Score": [
+    "分数",
+    "स्कोर",
+    "Puntuación",
+    "النقاط"
+  ],
+  "Score %u": [
+    "评分qz00zq",
+    "स्कोर qz00zq",
+    "Puntuación qz00zq",
+    "النتيجة qz00zq"
+  ],
+  "Score %u\nBest %u": [
+    "评分 qz00zq\n最佳 qz01zq",
+    "स्कोर qz00zq\nसर्वश्रेष्ठ qz01zq",
+    "Puntuación qz00zq\nMejor qz01zq",
+    "النتيجة qz00zq\nأفضل qz01zq"
+  ],
+  "Score %u   Best %u": [
+    "评分 qz00zq 最佳 qz01zq",
+    "स्कोर qz00zq सर्वोत्तम qz01zq",
+    "Puntuación qz00zq Mejor qz01zq",
+    "النتيجة qz00zq أفضل qz01zq"
+  ],
+  "Score %u   Best %u\nLines %u": [
+    "得分 qz00zq 最佳 qz01zq\n线路 qz02zq",
+    "स्कोर qz00zq सर्वश्रेष्ठ qz01zq\nलाइन्स qz02zq",
+    "Puntuación qz00zq Mejor qz01zq\nLíneas qz02zq",
+    "نقاط qz00zq أفضل خطوط qz01zq\nqz02zq"
+  ],
+  "Score %u  %s  %dx%d": [
+    "分数 qz00zq qz01zq qz02zqxqz03zq",
+    "स्कोर qz00zq qz01zq qz02zqxqz03zq",
+    "Puntuación qz00zq qz01zq qz02zqxqz03zq",
+    "النتيجة qz00zq qz01zq qz02zqxqz03zq"
+  ],
+  "Score %u  Best %u": [
+    "评分 qz00zq 最佳 qz01zq",
+    "स्कोर qz00zq सर्वोत्तम qz01zq",
+    "Puntuación qz00zq Mejor qz01zq",
+    "النتيجة qz00zq أفضل qz01zq"
+  ],
+  "Score %u  Level %u  %s": [
+    "分数 qz00zq 等级 qz01zq qz02zq",
+    "स्कोर qz00zq स्तर qz01zq qz02zq",
+    "Puntuación qz00zq Nivel qz01zq qz02zq",
+    "النتيجة qz00zq مستوى qz01zq qz02zq"
+  ],
+  "Score 5000 in Classic": [
+    "经典赛得分 5000 分",
+    "क्लासिक में स्कोर 5000",
+    "Consigue 5000 en Clásico",
+    "سجل 5000 في الكلاسيكو"
+  ],
+  "Scoring": [
+    "评分",
+    "स्कोरिंग",
+    "Puntuación",
+    "التهديف"
+  ],
+  "Scorpion": [
+    "蝎子",
+    "बिच्छू",
+    "escorpión",
+    "العقرب"
+  ],
+  "Scout": [
+    "侦察兵",
+    "स्काउट",
+    "Explorador",
+    "الكشفية"
+  ],
+  "Scroll": [
+    "滚动",
+    "स्क्रॉल करें",
+    "Desplazarse",
+    "قم بالتمرير"
+  ],
+  "Seat": [
+    "座位",
+    "सीट",
+    "Asiento",
+    "مقعد"
+  ],
+  "Second chances": [
+    "第二次机会",
+    "दूसरा मौका",
+    "Segundas oportunidades",
+    "الفرص الثانية"
+  ],
+  "Seconds added after each move": [
+    "每步走完后增加的秒数",
+    "हर चाल के बाद जुड़ने वाले सेकंड",
+    "Segundos añadidos tras cada jugada",
+    "الثواني المضافة بعد كل نقلة"
+  ],
+  "Select": [
+    "选择",
+    "चयन करें",
+    "Seleccionar",
+    "اختر"
+  ],
+  "Select again for a new deal": [
+    "再次选择新优惠",
+    "नई डील के लिए फिर से चयन करें",
+    "Seleccione nuevamente para una nueva oferta",
+    "اختر مرة أخرى لصفقة جديدة"
+  ],
+  "Select again to restart today's deal": [
+    "再次选择重新开始今天的交易",
+    "आज के सौदे को पुनः आरंभ करने के लिए फिर से चयन करें",
+    "Selecciona nuevamente para reiniciar la oferta de hoy.",
+    "اختر مرة أخرى لإعادة تشغيل صفقة اليوم"
+  ],
+  "Sell": [
+    "出售",
+    "बेचो",
+    "Vender",
+    "بيع"
+  ],
+  "Sending every card home": [
+    "将每张卡片寄回家",
+    "हर कार्ड घर भेज रहा हूँ",
+    "Enviando cada tarjeta a casa",
+    "إرسال كل بطاقة المنزل"
+  ],
+  "Sente": [
+    "森特",
+    "सेंटे",
+    "sente",
+    "سينتي"
+  ],
+  "Sep": [
+    "九月",
+    "सितम्बर",
+    "septiembre",
+    "سبتمبر"
+  ],
+  "Sephiroth": [
+    "萨菲罗斯",
+    "सेपिरोथ",
+    "Sefirot",
+    "سيفيروث"
+  ],
+  "Settings": [
+    "设置",
+    "सेटिंग्स",
+    "Ajustes",
+    "الإعدادات"
+  ],
+  "Sh": [
+    "什",
+    "श्री",
+    "sh",
+    "ش"
+  ],
+  "Shadow": [
+    "影子",
+    "छाया",
+    "sombra",
+    "الظل"
+  ],
+  "Shaq": [
+    "沙克",
+    "शाक",
+    "shaq",
+    "شاك"
+  ],
+  "Shard Sweep": [
+    "碎片清理",
+    "शार्ड स्वीप",
+    "Barrido de fragmentos",
+    "الاجتياح شارد"
+  ],
+  "Shard collector": [
+    "碎片收集器",
+    "शार्ड संग्राहक",
+    "Coleccionista de fragmentos",
+    "جامع شارد"
+  ],
+  "She-Hulk": [
+    "女浩克",
+    "वह-हल्क",
+    "Ella-Hulk",
+    "شي-هالك"
+  ],
+  "Shift": [
+    "转变",
+    "शिफ्ट",
+    "turno",
+    "التحول"
+  ],
+  "Shikamaru": [
+    "鹿丸",
+    "शिकमारु",
+    "shikamaru",
+    "شيكامارو"
+  ],
+  "Shogi": [
+    "将棋",
+    "शोगी",
+    "Shōgi",
+    "الشوغي"
+  ],
+  "Shogi victor": [
+    "将棋胜利者",
+    "शोगी विजेता",
+    "vencedor del shogi",
+    "شوغي منتصر"
+  ],
+  "Shoots all four ways. Hard to sneak up on.": [
+    "四种方式射击。很难偷偷靠近。",
+    "चारों तरफ से गोली मारता है. छिपकर जाना कठिन है.",
+    "Dispara en las cuatro direcciones. Es difícil sorprenderlo.",
+    "يطلق النار على جميع الطرق الأربع. من الصعب التسلل إليها."
+  ],
+  "Shoots eight ways. Hard to approach from any side.": [
+    "射击八种方式。从任何方向都很难接近。",
+    "आठ तरह से गोली मारता है. किसी भी तरफ से संपर्क करना कठिन है.",
+    "Dispara de ocho maneras. Es difícil acercarse por cualquier lado.",
+    "يطلق النار على ثماني طرق. من الصعب الاقتراب من أي جانب."
+  ],
+  "Shop": [
+    "店铺",
+    "दुकान",
+    "Comercio",
+    "محل"
+  ],
+  "Short lines when someone is taken out": [
+    "当有人被带出去时要排短队",
+    "जब किसी को बाहर निकाला जाता है तो छोटी पंक्तियाँ",
+    "Líneas cortas cuando alguien es eliminado.",
+    "خطوط قصيرة عند إخراج شخص ما"
+  ],
+  "Short of the target": [
+    "距离目标还差",
+    "लक्ष्य से कम",
+    "Por debajo del objetivo",
+    "قصيرة من الهدف"
+  ],
+  "Shorten time between shots": [
+    "缩短拍摄间隔时间",
+    "शॉट्स के बीच का समय कम करें",
+    "Acortar el tiempo entre disparos",
+    "تقصير الوقت بين الطلقات"
+  ],
+  "Shovel": [
+    "铲子",
+    "फावड़ा",
+    "pala",
+    "مجرفة"
+  ],
+  "Shovel Knight": [
+    "铲子骑士",
+    "फावड़ा नाइट",
+    "Caballero de la pala",
+    "فارس مجرفة"
+  ],
+  "Shrek": [
+    "怪物史莱克",
+    "श्रेक",
+    "shrek",
+    "شريك"
+  ],
+  "Shy Guy": [
+    "害羞的家伙",
+    "शर्मीला लड़का",
+    "chico tímido",
+    "رجل خجول"
+  ],
+  "Side ports release swarming drones that hunt nearby targets.": [
+    "侧面端口释放蜂拥而至的无人机来搜寻附近的目标。",
+    "साइड पोर्ट झुंड वाले ड्रोन छोड़ते हैं जो आस-पास के लक्ष्यों का शिकार करते हैं।",
+    "Los puertos laterales liberan enjambres de drones que cazan objetivos cercanos.",
+    "تطلق المنافذ الجانبية طائرات بدون طيار تطارد الأهداف القريبة."
+  ],
+  "Silver": [
+    "银牌",
+    "चाँदी",
+    "Plata",
+    "الفضة"
+  ],
+  "Six card games": [
+    "六张纸牌游戏",
+    "छह कार्ड खेल",
+    "Seis juegos de cartas",
+    "ستة ألعاب ورق"
+  ],
+  "Six classic games": [
+    "六大经典游戏",
+    "छह क्लासिक खेल",
+    "Seis juegos clásicos",
+    "ست مباريات كلاسيكية"
+  ],
+  "Skimmer": [
+    "撇渣器",
+    "स्कीमर",
+    "skimmer",
+    "مقشدة"
+  ],
+  "Skin": [
+    "皮肤",
+    "त्वचा",
+    "Piel",
+    "الجلد"
+  ],
+  "Skip": [
+    "跳过",
+    "छोड़ें",
+    "Saltar",
+    "تخطي"
+  ],
+  "Skull Kid": [
+    "骷髅小子",
+    "खोपड़ी वाला बच्चा",
+    "niño calavera",
+    "طفل الجمجمة"
+  ],
+  "Sky": [
+    "天空",
+    "आकाश",
+    "cielo",
+    "السماء"
+  ],
+  "Slants": [
+    "倾斜",
+    "तिरछा",
+    "inclinaciones",
+    "الميول"
+  ],
+  "Slither skins": [
+    "滑行的皮肤",
+    "चिकनी खाल",
+    "Pieles deslizantes",
+    "جلود انزلق"
+  ],
+  "Slot": [
+    "存档位",
+    "स्लॉट",
+    "Ranura",
+    "خانة"
+  ],
+  "Slow, huge shells with strong recoil. Every hit counts.": [
+    "缓慢而巨大的炮弹具有强大的后坐力。每一次命中都很重要。",
+    "मजबूत प्रतिक्षेप के साथ धीमे, विशाल गोले। हर हिट मायने रखती है.",
+    "Proyectiles lentos y enormes con fuerte retroceso. Cada golpe cuenta.",
+    "قذائف بطيئة وضخمة ذات ارتداد قوي. كل ضربة مهمة."
+  ],
+  "Smaller pieces, and every hand has a fit": [
+    "更小的部件，适合每只手",
+    "छोटे टुकड़े, और हर हाथ में एक फिट है",
+    "Piezas más pequeñas, y cada mano tiene un ajuste",
+    "قطع أصغر، ولكل يد ما يناسبها"
+  ],
+  "Smasher": [
+    "粉碎者",
+    "कड़ी चोट",
+    "aplastador",
+    "الجذاب"
+  ],
+  "Snack": [
+    "小吃",
+    "नाश्ता",
+    "merienda",
+    "وجبة خفيفة"
+  ],
+  "Snake": [
+    "蛇",
+    "साँप",
+    "serpiente",
+    "ثعبان"
+  ],
+  "Snake arena": [
+    "贪吃蛇竞技场",
+    "साँपों का अखाड़ा",
+    "Arena de serpientes",
+    "ساحة الثعابين"
+  ],
+  "Snakes": [
+    "蛇",
+    "साँप",
+    "serpientes",
+    "الثعابين"
+  ],
+  "Sniper": [
+    "狙击手",
+    "निशानची",
+    "francotirador",
+    "قناص"
+  ],
+  "Snoop Dogg": [
+    "史努比狗狗",
+    "स्नूप डॉग",
+    "Snoop Dogg",
+    "سنوب دوج"
+  ],
+  "Snorlax": [
+    "斯诺拉克斯",
+    "स्नोरलैक्स",
+    "snorlax",
+    "سنورلاكس"
+  ],
+  "Snowrunner": [
+    "雪行者",
+    "स्नोरनर",
+    "corredor de nieve",
+    "عداء الثلج"
+  ],
+  "Sokka": [
+    "索卡",
+    "सोक्का",
+    "Sokka",
+    "سوكا"
+  ],
+  "Sold": [
+    "已售出",
+    "बेच दिया",
+    "Vendido",
+    "تم البيع"
+  ],
+  "Sold out": [
+    "已售完",
+    "बिक गया",
+    "Agotado",
+    "بيعت بالكامل"
+  ],
+  "Soldier": [
+    "士兵",
+    "सैनिक",
+    "soldado",
+    "جندي"
+  ],
+  "Solid colors": [
+    "纯色",
+    "ठोस रंग",
+    "Colores sólidos",
+    "الألوان الصلبة"
+  ],
+  "Solids": [
+    "固体",
+    "ठोस",
+    "Sólidos",
+    "المواد الصلبة"
+  ],
+  "Solitaire": [
+    "单人接龙",
+    "सॉलिटेयर",
+    "Solitario",
+    "سوليتير"
+  ],
+  "Solitaire %s": [
+    "纸牌 qz00zq",
+    "सॉलिटेयर qz00zq",
+    "Solitario qz00zq",
+    "سوليتير qz00zq"
+  ],
+  "Solitaire Ladder": [
+    "纸牌阶梯",
+    "त्यागी सीढ़ी",
+    "Escalera de solitario",
+    "سلم سوليتير"
+  ],
+  "Solitaire complete": [
+    "纸牌完整版",
+    "त्यागी पूर्ण",
+    "Solitario completo",
+    "سوليتير كاملة"
+  ],
+  "Solo Flight": [
+    "单人飞行",
+    "एकल उड़ान",
+    "Vuelo en solitario",
+    "رحلة منفردة"
+  ],
+  "Solve together, one move each": [
+    "一起解决，每一步",
+    "मिलकर सुलझाएं, एक-एक कदम",
+    "Resolver juntos, un movimiento cada uno.",
+    "حل معًا، حركة واحدة لكل منهما"
+  ],
+  "Sonic": [
+    "索尼克",
+    "सोनिक",
+    "sonico",
+    "سونيك"
+  ],
+  "Sound effects": [
+    "音效",
+    "ध्वनि प्रभाव",
+    "Efectos de sonido",
+    "المؤثرات الصوتية"
+  ],
+  "Sounds for moves, hits and menus": [
+    "动作、点击和菜单的声音",
+    "चाल, हिट और मेनू के लिए ध्वनियाँ",
+    "Sonidos de movimientos, golpes y menús.",
+    "يبدو للتحركات، ويضرب والقوائم"
+  ],
+  "Soviet Union": [
+    "苏联",
+    "सोवियत संघ",
+    "unión soviética",
+    "الاتحاد السوفييتي"
+  ],
+  "Sp": [
+    "斯普",
+    "एस.पी",
+    "sp",
+    "Sp"
+  ],
+  "Spades": [
+    "黑桃",
+    "हुकुम",
+    "espadas",
+    "البستوني"
+  ],
+  "Spain": [
+    "西班牙",
+    "स्पेन",
+    "España",
+    "اسبانيا"
+  ],
+  "Spanish": [
+    "西班牙语",
+    "स्पेनी",
+    "Español",
+    "الإسبانية"
+  ],
+  "Spare Deck": [
+    "备用甲板",
+    "अतिरिक्त डेक",
+    "Cubierta de repuesto",
+    "سطح السفينة الاحتياطية"
+  ],
+  "Sparta": [
+    "斯巴达",
+    "स्पार्टा",
+    "Esparta",
+    "سبارتا"
+  ],
+  "Sparx": [
+    "斯帕克斯",
+    "स्पार्क्स",
+    "Sparx",
+    "سباركس"
+  ],
+  "Spawn shield": [
+    "产卵盾",
+    "स्पॉन शील्ड",
+    "Escudo de generación",
+    "تفرخ الدرع"
+  ],
+  "Speed": [
+    "速度",
+    "गति",
+    "Velocidad",
+    "السرعة"
+  ],
+  "Speed and momentum": [
+    "速度和动力",
+    "गति और संवेग",
+    "Velocidad e impulso",
+    "السرعة والزخم"
+  ],
+  "Speed-ups": [
+    "加速",
+    "स्पीड-अप",
+    "Aceleraciones",
+    "عمليات تسريع"
+  ],
+  "Speedtunnel": [
+    "高速隧道",
+    "स्पीडटनल",
+    "túnel de velocidad",
+    "نفق السرعة"
+  ],
+  "Spider-Man": [
+    "蜘蛛侠",
+    "स्पाइडर मैन",
+    "hombre araña",
+    "الرجل العنكبوت"
+  ],
+  "Spike": [
+    "斯派克",
+    "स्पाइक",
+    "pico",
+    "سبايك"
+  ],
+  "Spiked hull deals the most ram damage. Ram everything.": [
+    "尖刺船体造成的撞击伤害最高。拉姆一切。",
+    "नुकीला पतवार सबसे अधिक क्षति पहुँचाता है। सब कुछ राम.",
+    "El casco con púas causa el mayor daño por embestida. Embestir todo.",
+    "يتسبب الهيكل المسنن في أكبر قدر من الضرر للكبش. رام كل شيء."
+  ],
+  "Split": [
+    "分裂",
+    "बँटें",
+    "Dividirse",
+    "انقسم"
+  ],
+  "SpongeBob": [
+    "海绵宝宝",
+    "स्पंजबॉब",
+    "Bob Esponja",
+    "سبونجبوب"
+  ],
+  "Sprayer": [
+    "喷雾器",
+    "स्प्रेयर",
+    "Pulverizador",
+    "البخاخ"
+  ],
+  "Sprays a cone of quick bullets. Great up close, weak at range.": [
+    "喷射锥形快速子弹。近距离很厉害，远距离很弱。",
+    "त्वरित गोलियों का एक शंकु छिड़कता है। नजदीक से बढ़िया, रेंज में कमजोर।",
+    "Rocía un cono de balas rápidas. Genial de cerca, débil a distancia.",
+    "يرش مخروطًا من الرصاص السريع. عظيم عن قرب، ضعيف في المدى."
+  ],
+  "Spread Shot": [
+    "分散射击",
+    "स्प्रेड शॉट",
+    "Disparo extendido",
+    "انتشار النار"
+  ],
+  "Spyro": [
+    "斯派罗",
+    "स्पाइरो",
+    "espía",
+    "سبايرو"
+  ],
+  "Squidward": [
+    "章鱼哥",
+    "विद्रूप",
+    "Calamardo",
+    "الحبار"
+  ],
+  "Squirtle": [
+    "杰尼龟",
+    "फुहार",
+    "squirtle",
+    "سكويرتل"
+  ],
+  "Stalemate": [
+    "僵局",
+    "गतिरोध",
+    "Estancamiento",
+    "الجمود"
+  ],
+  "Stalker": [
+    "潜行者",
+    "पीछा करनेवाला",
+    "Acosador",
+    "مطارد"
+  ],
+  "Stand": [
+    "停牌",
+    "रुकें",
+    "Plantarse",
+    "اكتفِ"
+  ],
+  "Standard Arabic": [
+    "标准阿拉伯语",
+    "मानक अरबी",
+    "Árabe estándar",
+    "العربية الفصحى"
+  ],
+  "Star Mark: %s": [
+    "星标：qz00zq",
+    "स्टार मार्क: qz00zq",
+    "Marca de estrella: qz00zq",
+    "علامة النجمة: qz00zq"
+  ],
+  "Star Marks": [
+    "星痕",
+    "स्टार मार्क्स",
+    "Marcas de estrellas",
+    "ستار ماركس"
+  ],
+  "Starfire": [
+    "星火",
+    "तारा अग्नि",
+    "fuego estelar",
+    "ستارفاير"
+  ],
+  "Starting color": [
+    "起始颜色",
+    "प्रारंभिक रंग",
+    "Color inicial",
+    "لون البداية"
+  ],
+  "Starting time for each player": [
+    "每位棋手的初始时间",
+    "हर खिलाड़ी का शुरुआती समय",
+    "Tiempo inicial de cada jugador",
+    "الوقت الابتدائي لكل لاعب"
+  ],
+  "Stat build": [
+    "统计构建",
+    "स्टेट बिल्ड",
+    "Construcción de estadísticas",
+    "بناء الإحصائيات"
+  ],
+  "Stat maxed": [
+    "统计最大",
+    "स्टेट अधिकतम",
+    "Estadísticas maximizadas",
+    "بلغ الحد الأقصى"
+  ],
+  "Stat point": [
+    "统计点",
+    "स्टेट प्वाइंट",
+    "punto de estadística",
+    "نقطة الإحصائيات"
+  ],
+  "Stat points": [
+    "统计点",
+    "स्टेट पॉइंट",
+    "Puntos de estadísticas",
+    "نقاط الإحصائيات"
+  ],
+  "Stats +%u": [
+    "统计+qz00zq",
+    "आँकड़े +qz00zq",
+    "Estadísticas +qz00zq",
+    "الإحصائيات +qz00zq"
+  ],
+  "Steady stream from two barrels. Strong early pick for farming shapes.": [
+    "从两个桶中源源不断地流出。农业形状的早期强力选择。",
+    "दो बैरल से स्थिर धारा. खेती के आकार के लिए मजबूत प्रारंभिक चयन।",
+    "Chorro constante de dos barriles. Fuerte elección temprana para formas agrícolas.",
+    "تيار مستمر من برميلين. اختيار مبكر قوي لأشكال الزراعة."
+  ],
+  "Steer": [
+    "转向",
+    "दिशा बदलें",
+    "Dirigir",
+    "وجّه"
+  ],
+  "Steer down the track. Don't fall,": [
+    "沿着赛道向下滚。别掉下去，",
+    "गेंद को पटरी पर नीचे ले जाएँ। गिरने से बचें,",
+    "Guía la bola por la pista. Evita caer",
+    "وجّه الكرة على المسار. تجنّب السقوط"
+  ],
+  "Steve": [
+    "史蒂夫",
+    "स्टीव",
+    "esteban",
+    "ستيف"
+  ],
+  "Stevedore": [
+    "装卸工人",
+    "स्टीवडोर",
+    "estibador",
+    "تحميل وتفريغ"
+  ],
+  "Storm": [
+    "风暴",
+    "तूफ़ान",
+    "tormenta",
+    "عاصفة"
+  ],
+  "Straight": [
+    "直",
+    "सीधा",
+    "Recto",
+    "مستقيم"
+  ],
+  "Straight flush": [
+    "同花顺",
+    "सीधा फ्लश",
+    "Escalera de color",
+    "تدفق مستقيم"
+  ],
+  "Straights": [
+    "直道",
+    "सीधा",
+    "Rectas",
+    "المضائق"
+  ],
+  "Streamliner": [
+    "流线型",
+    "स्ट्रीमलाइनर",
+    "aerodinámico",
+    "ستريملاينر"
+  ],
+  "Sub-Zero": [
+    "零度以下",
+    "उप-शून्य",
+    "bajo cero",
+    "تحت الصفر"
+  ],
+  "Suit streaks give no heat": [
+    "西装条纹不散发热量",
+    "सूट की धारियाँ कोई गर्मी नहीं देतीं",
+    "Las rayas del traje no dan calor",
+    "خطوط البدلة لا تعطي حرارة"
+  ],
+  "Suit streaks: double heat": [
+    "西装条纹：双热",
+    "सूट की धारियाँ: दोहरी गर्मी",
+    "Rayas de traje: doble calor",
+    "خطوط البدلة: حرارة مزدوجة"
+  ],
+  "Sulley": [
+    "苏利",
+    "सुले",
+    "Sulley",
+    "سولي"
+  ],
+  "Sunset": [
+    "日落",
+    "सूर्यास्त",
+    "puesta de sol",
+    "غروب الشمس"
+  ],
+  "Superman": [
+    "超人",
+    "सुपरमैन",
+    "superhombre",
+    "سوبرمان"
+  ],
+  "Surround territory and capture stones": [
+    "包围领土并夺取石头",
+    "क्षेत्र को घेरें और पत्थरों पर कब्ज़ा करें",
+    "Rodear territorio y capturar piedras.",
+    "محاصرة الأراضي والتقاط الحجارة"
+  ],
+  "Sweden": [
+    "瑞典",
+    "स्वीडन",
+    "Suecia",
+    "السويد"
+  ],
+  "Switzerland": [
+    "瑞士",
+    "स्विट्जरलैंड",
+    "Suiza",
+    "سويسرا"
+  ],
+  "Swole Doge": [
+    "斯沃尔总督",
+    "स्वोले डोगे",
+    "Dogo swole",
+    "سهول دوجي"
+  ],
+  "TAFFY": [
+    "太妃糖",
+    "टाफ़ी",
+    "CARAMELO",
+    "تافي"
+  ],
+  "THREE AUTO TURRETS": [
+    "三个自动炮塔",
+    "तीन ऑटो बुर्ज",
+    "TRES TORRETAS AUTOMÁTICAS",
+    "ثلاثة أبراج أوتوماتيكية"
+  ],
+  "THREE PARALLEL SHOTS": [
+    "三个平行镜头",
+    "तीन समानांतर शॉट्स",
+    "TRES PLANOS PARALELOS",
+    "ثلاث لقطات متوازية"
+  ],
+  "THREE TRAP PORTS": [
+    "三个陷阱端口",
+    "तीन जाल बंदरगाह",
+    "TRES PUERTOS DE TRAMPA",
+    "ثلاثة منافذ فخ"
+  ],
+  "THREE TWINS": [
+    "三双胞胎",
+    "तीन जुड़वां",
+    "TRES GEMELOS",
+    "ثلاثة توائم"
+  ],
+  "THREE-WAY SHOTS": [
+    "三路射击",
+    "तीन तरफ़ा शॉट्स",
+    "TIROS DE TRES VÍAS",
+    "تسديدات ثلاثية"
+  ],
+  "TIER %u/%u": [
+    "qz00zq/qz01zq 级",
+    "TIER qz00zq/qz01zq",
+    "NIVEL qz00zq/qz01zq",
+    "الطبقة qz00zq/qz01zq"
+  ],
+  "TIGER": [
+    "虎",
+    "बाघ",
+    "TIGRE",
+    "النمر"
+  ],
+  "TOUGH RAMMER": [
+    "坚固的冲击锤",
+    "कठिन रैमर",
+    "APISONADOR DURO",
+    "ماكينة الدك القوية"
+  ],
+  "TRAPS AND DRONES": [
+    "陷阱和无人机",
+    "जाल और ड्रोन",
+    "TRAMPAS Y DRONES",
+    "الفخاخ والطائرات بدون طيار"
+  ],
+  "TRAPS AND TURRET": [
+    "陷阱和炮塔",
+    "जाल और बुर्ज",
+    "TRAMPAS Y TORRETA",
+    "الفخاخ والبرج"
+  ],
+  "TRIPLE LAYERED SNIPE": [
+    "三层狙击",
+    "ट्रिपल लेयर्ड स्निप",
+    "AGACHADURA DE TRIPLE CAPA",
+    "قنص ثلاثي الطبقات"
+  ],
+  "TWIN AND REAR TRAP": [
+    "双子和后陷阱",
+    "जुड़वां और पिछला जाल",
+    "TRAMPA DOBLE Y TRASERA",
+    "مصيدة مزدوجة وخلفية"
+  ],
+  "TWO BARRELS TAKE TURNS": [
+    "两桶轮流",
+    "दो बैरल मोड़ लेते हैं",
+    "DOS BARRILES SE TURBAN",
+    "برميلان يتناوبان"
+  ],
+  "Table view": [
+    "表格视图",
+    "तालिका दृश्य",
+    "Vista de tabla",
+    "عرض الجدول"
+  ],
+  "Tails": [
+    "尾巴",
+    "पूंछ",
+    "Colas",
+    "ذيول"
+  ],
+  "Taiwan": [
+    "台湾",
+    "ताइवान",
+    "Taiwán",
+    "تايوان"
+  ],
+  "Take four": [
+    "拿四个",
+    "चार लो",
+    "toma cuatro",
+    "خذ أربعة"
+  ],
+  "Take out 5 snakes in one run": [
+    "一次消灭 5 条蛇",
+    "एक बार में 5 सांपों को बाहर निकालें",
+    "Elimina 5 serpientes de una sola vez.",
+    "اقتل 5 ثعابين في جولة واحدة"
+  ],
+  "Take out a snake": [
+    "取出一条蛇",
+    "साँप को बाहर निकालो",
+    "saca una serpiente",
+    "أخرج ثعبانًا"
+  ],
+  "Tangerine": [
+    "橘子",
+    "कीनू",
+    "mandarina",
+    "اليوسفي"
+  ],
+  "Tank": [
+    "坦克",
+    "टैंक",
+    "Tanque",
+    "دبابة"
+  ],
+  "Tank arena": [
+    "坦克竞技场",
+    "टैंकों का अखाड़ा",
+    "Arena de tanques",
+    "ساحة الدبابات"
+  ],
+  "Tank buster": [
+    "坦克克星",
+    "टैंक बस्टर",
+    "Destructor de tanques",
+    "مدمر الدبابات"
+  ],
+  "Tank upgrades": [
+    "坦克升级",
+    "टैंक उन्नयन",
+    "Actualizaciones de tanques",
+    "ترقيات الخزان"
+  ],
+  "Target": [
+    "目标",
+    "लक्ष्य",
+    "Objetivo",
+    "الهدف"
+  ],
+  "Taylor Swift": [
+    "泰勒·斯威夫特",
+    "टेलर स्विफ्ट",
+    "Taylor Swift",
+    "تايلور سويفت"
+  ],
+  "Territory": [
+    "领土",
+    "क्षेत्र",
+    "Territorio",
+    "المنطقة"
+  ],
+  "Texas": [
+    "德克萨斯州",
+    "टेक्सास",
+    "Tejas",
+    "تكساس"
+  ],
+  "Thanos": [
+    "灭霸",
+    "थानोस",
+    "Thanos",
+    "ثانوس"
+  ],
+  "That card has nowhere to go": [
+    "那张卡无处可去",
+    "उस कार्ड को कहीं नहीं जाना है",
+    "Esa tarjeta no tiene adónde ir.",
+    "هذه البطاقة ليس لديها مكان تذهب إليه"
+  ],
+  "That save failed its check: can't load": [
+    "该保存未通过检查：无法加载",
+    "वह सेव उसकी जाँच में विफल रहा: लोड नहीं हो सका",
+    "Ese guardado falló su verificación: no se puede cargar",
+    "فشل هذا الحفظ في التحقق: لا يمكن التحميل"
+  ],
+  "The Flash": [
+    "闪电侠",
+    "फ़्लैश",
+    "El destello",
+    "الفلاش"
+  ],
+  "The Fog": [
+    "雾",
+    "कोहरा",
+    "la niebla",
+    "الضباب"
+  ],
+  "The Miser": [
+    "守财奴",
+    "कंजूस",
+    "El avaro",
+    "البخيل"
+  ],
+  "The Mute": [
+    "哑巴",
+    "मूक",
+    "El mudo",
+    "البكم"
+  ],
+  "The Rock": [
+    "岩石",
+    "चट्टान",
+    "la roca",
+    "الصخرة"
+  ],
+  "The Tide": [
+    "潮汐",
+    "ज्वार",
+    "la marea",
+    "المد"
+  ],
+  "The Toll": [
+    "收费站",
+    "टोल",
+    "El peaje",
+    "الحصيلة"
+  ],
+  "The biggest shell there is. Slow, but every hit is huge.": [
+    "那里有最大的贝壳。缓慢，但每一次打击都是巨大的。",
+    "वहां सबसे बड़ा शंख है. धीमा, लेकिन हर प्रहार बड़ा है।",
+    "El caparazón más grande que existe. Lento, pero cada golpe es enorme.",
+    "أكبر قذيفة هناك. بطيئة، ولكن كل ضربة ضخمة."
+  ],
+  "The bot wins": [
+    "机器人获胜",
+    "बॉट जीतता है",
+    "El robot gana",
+    "الروبوت يفوز"
+  ],
+  "The classic board": [
+    "经典板",
+    "क्लासिक बोर्ड",
+    "El tablero clásico",
+    "اللوحة الكلاسيكية"
+  ],
+  "The classic duel of kings": [
+    "经典的王者对决",
+    "राजाओं का क्लासिक द्वंद्व",
+    "El clásico duelo de reyes",
+    "مبارزة الملوك الكلاسيكية"
+  ],
+  "The fastest hull. Rear guns boost you through fights.": [
+    "最快的船体。后置枪支可以帮助你通过战斗。",
+    "सबसे तेज़ पतवार. पिछली बंदूकें लड़ाई के दौरान आपका हौसला बढ़ाती हैं।",
+    "El casco más rápido. Las armas traseras te impulsan en las peleas.",
+    "أسرع بدن. البنادق الخلفية تعززك خلال المعارك."
+  ],
+  "The longest range and widest view. Snipe from far away.": [
+    "射程最远、视野最宽。从远处狙击。",
+    "सबसे लंबी रेंज और सबसे चौड़ा दृश्य। दूर से निशाना साधो.",
+    "El mayor alcance y la vista más amplia. Agachadiza desde muy lejos.",
+    "أطول مدى وأوسع عرض. قنص من بعيد."
+  ],
+  "The quick brown fox jumps over the lazy dog.": [
+    "敏捷的棕狐狸跳过了懒狗。",
+    "फुर्तीली भूरी लोमड़ी आलसी कुत्ते के ऊपर से कूदती है।",
+    "El veloz zorro marrón salta sobre el perro perezoso.",
+    "يقفز الثعلب البني السريع فوق الكلب الكسول."
+  ],
+  "The standard rules": [
+    "标准规则",
+    "मानक नियम",
+    "Las reglas estándar",
+    "القواعد القياسية"
+  ],
+  "The stock is spent: ": [
+    "库存消耗：",
+    "स्टॉक खर्च हो गया है:",
+    "El stock se gasta:",
+    "يتم إنفاق المخزون:"
+  ],
+  "The stock turns up three cards at a time; only the top one plays. Harder, and more to plan.": [
+    "股票一次翻出三张牌；只有最上面的一个在玩。更难，而且需要计划更多。",
+    "स्टॉक एक समय में तीन कार्ड बदलता है; केवल शीर्ष वाला ही खेलता है। योजना बनाना कठिन और अधिक है।",
+    "La bolsa arroja tres cartas a la vez; Sólo juega el de arriba. Más difícil y más planificable.",
+    "يُظهر السهم ثلاث بطاقات في المرة الواحدة؛ فقط اللاعب الأعلى يلعب. أصعب وأكثر للتخطيط."
+  ],
+  "The toughest rammer. Max health and body damage.": [
+    "最坚韧的夯锤。最大健康和身体伤害。",
+    "सबसे कठिन रैमर. अधिकतम स्वास्थ्य एवं शारीरिक क्षति।",
+    "El apisonador más duro. Máxima salud y daño corporal.",
+    "اصعب مطرقة. الحد الأقصى من الضرر للصحة والجسم."
+  ],
+  "This save is damaged": [
+    "此保存已损坏",
+    "यह सेव क्षतिग्रस्त है",
+    "Este guardado está dañado.",
+    "هذا الحفظ معطوب"
+  ],
+  "This slot is empty": [
+    "该槽位为空",
+    "यह स्लॉट खाली है",
+    "Este espacio está vacío",
+    "هذه الفتحة فارغة"
+  ],
+  "Thor": [
+    "托尔",
+    "थोर",
+    "Thor",
+    "ثور"
+  ],
+  "Three minutes on the clock. 10 points a card home, 5 a card turned up, and a bonus for time left.": [
+    "时钟上还剩三分钟。每张牌回家 10 分，每张牌 5 分，剩余时间还有奖励。",
+    "घड़ी पर तीन मिनट. 10 अंक एक कार्ड घर पर, 5 एक कार्ड आया, और बचे हुए समय के लिए एक बोनस।",
+    "Tres minutos en el reloj. 10 puntos por tarjeta a casa, 5 por tarjeta descubierta y bonificación por el tiempo restante.",
+    "ثلاث دقائق على مدار الساعة. 10 نقاط لبطاقة المنزل، و5 نقاط للبطاقة، ومكافأة للوقت المتبقي."
+  ],
+  "Three of a kind": [
+    "三样各有千秋",
+    "एक तरह के तीन",
+    "tres de un tipo",
+    "ثلاثة من نوع ما"
+  ],
+  "Three pairs of barrels around the hull. Strong defence.": [
+    "船体周围有三对桶。防御力强。",
+    "पतवार के चारों ओर तीन जोड़ी बैरल। मजबूत बचाव.",
+    "Tres pares de cañones alrededor del casco. Defensa fuerte.",
+    "ثلاثة أزواج من البراميل حول الهيكل. دفاع قوي."
+  ],
+  "Three parallel barrels. Heavy stream straight ahead.": [
+    "三个平行的桶。汹涌的水流直冲前方。",
+    "तीन समानांतर बैरल. सीधे सामने भारी धारा।",
+    "Tres barriles paralelos. Fuerte corriente de frente.",
+    "ثلاثة براميل متوازية. تيار كثيف للأمام مباشرة."
+  ],
+  "Three stacked shots in one. The strongest sniping hit.": [
+    "三张照片合二为一。最强狙击一击。",
+    "एक में तीन स्टैक्ड शॉट. सबसे मजबूत स्निपिंग हिट.",
+    "Tres tiros apilados en uno. El golpe de francotirador más fuerte.",
+    "ثلاث طلقات مكدسة في واحدة. أقوى ضربة قنص."
+  ],
+  "Three trap ports. Surround yourself with a defensive ring.": [
+    "三个陷阱端口。用防御环包围自己。",
+    "तीन जाल बंदरगाह. अपने आप को एक रक्षात्मक घेरे से घेरें।",
+    "Tres puertos trampa. Rodéate de un círculo defensivo.",
+    "ثلاثة منافذ فخ. أحط نفسك بحلقة دفاعية."
+  ],
+  "Three turrets aim on their own. Easy to play, hits all around.": [
+    "三个炮塔各自瞄准。玩法简单，打遍天下无敌手。",
+    "तीन बुर्ज अपना लक्ष्य स्वयं बनाते हैं। खेलने में आसान, चारों ओर हिट।",
+    "Tres torretas apuntan solas. Fácil de jugar, éxitos por todos lados.",
+    "ثلاثة أبراج تهدف من تلقاء نفسها. من السهل اللعب، ويضرب في كل مكان."
+  ],
+  "Three-way spread hits crowds and shapes at once.": [
+    "三向传播立即冲击人群和形状。",
+    "तीन-तरफ़ा प्रसार भीड़ और आकृतियों पर एक साथ प्रभाव डालता है।",
+    "La distribución en tres direcciones llega a multitudes y formas a la vez.",
+    "انتشار ثلاثي الاتجاهات يضرب الحشود والأشكال في وقت واحد."
+  ],
+  "Tie": [
+    "领带",
+    "बाँधना",
+    "corbata",
+    "ربطة عنق"
+  ],
+  "Tier %u  %s  %lu/%lu": [
+    "等级 qz00zq qz01zq qz02zq/qz03zq",
+    "टियर qz00zq qz01zq qz02zq/qz03zq",
+    "Nivel qz00zq qz01zq qz02zq/qz03zq",
+    "الطبقة qz00zq qz01zq qz02zq/qz03zq"
+  ],
+  "Tier %u  %s cleared  %u marks": [
+    "qz00zq qz01zq 等级已清除 qz02zq 标记",
+    "टियर qz00zq qz01zq ने qz02zq अंक साफ़ कर दिए",
+    "El nivel qz00zq qz01zq superó las marcas qz02zq",
+    "الطبقة qz00zq qz01zq تم مسح علامات qz02zq"
+  ],
+  "Tier %u, %s: %s of %s": [
+    "层级 qz00zq、qz01zq：qz02zq 或 qz03zq",
+    "टियर qz00zq, qz01zq: qz03zq का qz02zq",
+    "Nivel qz00zq, qz01zq: qz02zq de qz03zq",
+    "الطبقة qz00zq، qz01zq: qz02zq من qz03zq"
+  ],
+  "Tifa": [
+    "蒂法",
+    "तिफा",
+    "tifa",
+    "تيفا"
+  ],
+  "Time": [
+    "时间",
+    "समय",
+    "tiempo",
+    "الوقت"
+  ],
+  "Time %s   %u moves": [
+    "qz00zq qz01zq 移动时间",
+    "समय qz00zq qz01zq चलता है",
+    "Tiempo qz00zq qz01zq se mueve",
+    "الوقت يتحرك qz00zq qz01zq"
+  ],
+  "Time %u:%02u   Eaten %u   Top rank %u": [
+    "时间 qz00zq:qz01zq 吃过的 qz02zq 排名最高的 qz03zq",
+    "समय qz00zq:qz01zq खाया गया qz02zq शीर्ष रैंक qz03zq",
+    "Tiempo qz00zq:qz01zq Comido qz02zq Rango superior qz03zq",
+    "الوقت qz00zq:qz01zq تؤكل qz02zq أعلى رتبة qz03zq"
+  ],
+  "Time %u:%02u   Kills %u   Top rank %u": [
+    "时间 qz00zq:qz01zq 杀死 qz02zq 最高排名 qz03zq",
+    "समय qz00zq:qz01zq qz02zq को मारता है शीर्ष रैंक qz03zq",
+    "Tiempo qz00zq:qz01zq Muertes qz02zq Rango superior qz03zq",
+    "الوقت qz00zq:qz01zq يقتل qz02zq أعلى رتبة qz03zq"
+  ],
+  "Time %u:%02u   Tanks %u   Top rank %u": [
+    "时间 qz00zq:qz01zq 坦克 qz02zq 最高排名 qz03zq",
+    "समय qz00zq:qz01zq टैंक qz02zq शीर्ष रैंक qz03zq",
+    "Tiempo qz00zq:qz01zq Tanques qz02zq Rango superior qz03zq",
+    "الوقت qz00zq:qz01zq الدبابات qz02zq أعلى رتبة qz03zq"
+  ],
+  "Time expired": [
+    "超时",
+    "समय समाप्त",
+    "Tiempo agotado",
+    "انتهى الوقت"
+  ],
+  "Time left": [
+    "剩余时间",
+    "समय बाकी है",
+    "Tiempo restante",
+    "الوقت المتبقي"
+  ],
+  "Time's up!": [
+    "时间到了！",
+    "समय ख़त्म हो गया!",
+    "¡Se acabó el tiempo!",
+    "انتهى الوقت!"
+  ],
+  "Tingle": [
+    "刺痛",
+    "झुनझुनी",
+    "hormigueo",
+    "ارتعش"
+  ],
+  "Title": [
+    "主菜单",
+    "मुख्य मेनू",
+    "Menú principal",
+    "القائمة الرئيسية"
+  ],
+  "To suit pile": [
+    "移到同花色堆",
+    "उसी सूट की गड्डी में",
+    "A la pila del palo",
+    "إلى رزمة النوع"
+  ],
+  "To the Trinket Stall": [
+    "前往饰品摊位",
+    "ट्रिंकेट स्टॉल के लिए",
+    "Al puesto de baratijas",
+    "إلى كشك ترنكيت"
+  ],
+  "To the games": [
+    "返回游戏列表",
+    "गेम की सूची",
+    "Ir a los juegos",
+    "إلى الألعاب"
+  ],
+  "Toad": [
+    "蟾蜍",
+    "टॉड",
+    "sapo",
+    "الضفدع"
+  ],
+  "Today's best": [
+    "今日最佳",
+    "आज का दिन सर्वोत्तम है",
+    "lo mejor de hoy",
+    "الأفضل اليوم"
+  ],
+  "Tokin": [
+    "托金",
+    "टोकिन",
+    "Tokin",
+    "توكين"
+  ],
+  "Tony Hawk": [
+    "托尼·霍克",
+    "टोनी हॉक",
+    "tony halcón",
+    "توني هوك"
+  ],
+  "Toothless": [
+    "无牙仔",
+    "दाँत रहित",
+    "sin dientes",
+    "بلا أسنان"
+  ],
+  "Top of the ladder!": [
+    "梯子的顶端！",
+    "सीढ़ी के ऊपर!",
+    "¡Arriba de la escalera!",
+    "أعلى السلم!"
+  ],
+  "Top snake": [
+    "顶级蛇",
+    "शीर्ष साँप",
+    "serpiente superior",
+    "الثعبان العلوي"
+  ],
+  "Toph": [
+    "托夫",
+    "शीर्ष",
+    "toph",
+    "توب"
+  ],
+  "Toriel": [
+    "托里尔",
+    "टोरियल",
+    "toriel",
+    "توريل"
+  ],
+  "Total %d": [
+    "总qz00zq",
+    "कुल qz00zq",
+    "Total qz00zq",
+    "إجمالي qz00zq"
+  ],
+  "Totoro": [
+    "龙猫",
+    "टोटरो",
+    "Totoro",
+    "توتورو"
+  ],
+  "Touch a button below, or use the controls.": [
+    "触摸下面的按钮，或使用控件。",
+    "नीचे एक बटन स्पर्श करें, या नियंत्रणों का उपयोग करें।",
+    "Toque un botón a continuación o use los controles.",
+    "المس أحد الأزرار أدناه، أو استخدم عناصر التحكم."
+  ],
+  "Touch every face of a tunnel in one run": [
+    "在一次运行中触摸隧道的每个面",
+    "एक बार में सुरंग के हर पहलू को स्पर्श करें",
+    "Toca cada cara de un túnel en una sola carrera.",
+    "المس كل وجه من وجوه النفق في جولة واحدة"
+  ],
+  "Tournament": [
+    "锦标赛",
+    "टूर्नामेंट",
+    "Torneo",
+    "البطولة"
+  ],
+  "Trapper": [
+    "捕手",
+    "ट्रैपर",
+    "trampero",
+    "الصياد"
+  ],
+  "Traps plus an auto turret that guards your blind side.": [
+    "陷阱和自动炮塔可以保护你的盲面。",
+    "जाल और एक ऑटो बुर्ज जो आपके अंधे हिस्से की रक्षा करता है।",
+    "Trampas y una torreta automática que protege tu lado ciego.",
+    "الفخاخ بالإضافة إلى برج آلي يحمي جانبك الأعمى."
+  ],
+  "Traps plus drones. Build a wall, then send drones out.": [
+    "陷阱加无人机。建造一堵墙，然后派出无人机。",
+    "जाल प्लस ड्रोन। एक दीवार बनाओ, फिर ड्रोन भेजो।",
+    "Trampas más drones. Construye un muro y luego envía drones.",
+    "الفخاخ بالإضافة إلى طائرات بدون طيار. بناء جدار، ثم إرسال طائرات بدون طيار."
+  ],
+  "Treblocks": [
+    "三块体",
+    "ट्रेब्लॉक्स",
+    "Trebloques",
+    "تريبلوكس"
+  ],
+  "Tri-Angle": [
+    "三角角",
+    "त्रिकोण",
+    "Triángulo",
+    "ثلاثي الزاوية"
+  ],
+  "Tri-Trapper": [
+    "三捕手",
+    "त्रि-ट्रैपर",
+    "Tri-trampero",
+    "ثلاثي الصياد"
+  ],
+  "Trinket Stall": [
+    "小饰品摊位",
+    "ट्रिंकेट स्टॉल",
+    "Puesto de baratijas",
+    "كشك حلية"
+  ],
+  "Triple Shot": [
+    "三重射击",
+    "ट्रिपल शॉट",
+    "Tiro triple",
+    "طلقة ثلاثية"
+  ],
+  "Triple Twin": [
+    "三人双床房",
+    "ट्रिपल ट्विन",
+    "Triple Twin",
+    "ثلاثية توأم"
+  ],
+  "Triplet": [
+    "三胞胎",
+    "त्रिक",
+    "triplete",
+    "ثلاثية"
+  ],
+  "Trophies": [
+    "奖杯",
+    "ट्राफियां",
+    "Trofeos",
+    "الجوائز"
+  ],
+  "Try again": [
+    "再试一次",
+    "पुनः प्रयास करें",
+    "Inténtalo de nuevo",
+    "حاول مرة أخرى"
+  ],
+  "Tsarist Russia": [
+    "沙皇俄国",
+    "ज़ारिस्ट रूस",
+    "Rusia zarista",
+    "روسيا القيصرية"
+  ],
+  "Tunnel runner": [
+    "隧道跑酷",
+    "सुरंग में दौड़",
+    "Carrera por túneles",
+    "الجري في الأنفاق"
+  ],
+  "Tunnels": [
+    "隧道",
+    "सुरंगें",
+    "Túneles",
+    "الأنفاق"
+  ],
+  "Turning a hidden card: +1 more heat": [
+    "翻开一张隐藏牌：+1 点额外热量",
+    "छिपे हुए कार्ड को पलटना: +1 अधिक ताप",
+    "Girar una carta oculta: +1 calor más",
+    "تحويل بطاقة مخفية: +1 حرارة إضافية"
+  ],
+  "Turning cards gives no heat": [
+    "转动卡片不会产生热量",
+    "कार्ड पलटने से गर्मी नहीं लगती",
+    "Dar vuelta las cartas no produce calor.",
+    "تحول البطاقات لا يعطي أي حرارة"
+  ],
+  "Twin": [
+    "双床间",
+    "जुड़वां",
+    "gemelo",
+    "توأم"
+  ],
+  "Twin Flank": [
+    "双侧翼",
+    "ट्विन फ्लैंक",
+    "Flanco gemelo",
+    "التوأم الجناح"
+  ],
+  "Twin barrels front and back. Good for holding a spot.": [
+    "前后双桶。有利于占据一席之地。",
+    "आगे और पीछे जुड़वां बैरल. स्थान बनाए रखने के लिए अच्छा है.",
+    "Cañones gemelos delante y detrás. Bueno para mantener un lugar.",
+    "برميلين أمامي وخلفي. جيد لعقد مكان."
+  ],
+  "Twin guns in front and a trap behind. Kite and defend.": [
+    "前面是双枪，后面是陷阱。放风筝并防守。",
+    "सामने जुड़वां बंदूकें और पीछे जाल। पतंग उड़ाओ और बचाव करो।",
+    "Armas gemelas al frente y una trampa detrás. Cometa y defiende.",
+    "بندقيتين مزدوجتين في الأمام وفخ في الخلف. طائرة ورقية والدفاع."
+  ],
+  "Twister": [
+    "龙卷风",
+    "ट्विस्टर",
+    "tornado",
+    "الإعصار"
+  ],
+  "Two pair": [
+    "两对",
+    "दो जोड़ी",
+    "dos pares",
+    "زوجان"
+  ],
+  "Two recoveries a run after a fall (On), or none (Off)": [
+    "跌倒后跑步两次恢复（开），或无（关）",
+    "गिरने के बाद एक रन में दो रिकवरी (चालू), या कोई नहीं (बंद)",
+    "Dos recuperaciones por carrera después de una caída (Activado) o ninguna (Desactivado)",
+    "عمليتي استرداد بعد السقوط (تشغيل)، أو لا شيء (إيقاف)"
+  ],
+  "UNO!": [
+    "乌诺！",
+    "यूएनओ!",
+    "¡ONU!",
+    "أونو!"
+  ],
+  "USA": [
+    "美国",
+    "यूएसए",
+    "Estados Unidos",
+    "الولايات المتحدة الأمريكية"
+  ],
+  "Ukraine": [
+    "乌克兰",
+    "यूक्रेन",
+    "Ucrania",
+    "أوكرانيا"
+  ],
+  "Unbelievable!": [
+    "难以置信！",
+    "अविश्वसनीय!",
+    "¡Increíble!",
+    "لا يصدق!"
+  ],
+  "Unbroken": [
+    "坚不可摧",
+    "अखंड",
+    "intacto",
+    "غير منقطع"
+  ],
+  "Undo": [
+    "撤消",
+    "पूर्ववत करें",
+    "Deshacer",
+    "تراجع"
+  ],
+  "Undone": [
+    "未完成",
+    "पूर्ववत",
+    "Deshecho",
+    "تم التراجع عنه"
+  ],
+  "United Kingdom": [
+    "英国",
+    "यूनाइटेड किंगडम",
+    "Reino Unido",
+    "المملكة المتحدة"
+  ],
+  "Unlock": [
+    "解锁",
+    "अनलॉक",
+    "Desbloquear",
+    "فتح"
+  ],
+  "Unlock 20 achievements": [
+    "解锁 20 项成就",
+    "20 उपलब्धियाँ अनलॉक करें",
+    "Desbloquea 20 logros",
+    "فتح 20 الإنجازات"
+  ],
+  "Unlock all fifteen runners": [
+    "解锁全部十五名跑步者",
+    "सभी पंद्रह धावकों को अनलॉक करें",
+    "Desbloquea los quince corredores.",
+    "فتح جميع المتسابقين الخمسة عشر"
+  ],
+  "Unlock: %u Flux Shards": [
+    "解锁：qz00zq 通量碎片",
+    "अनलॉक: qz00zq फ्लक्स शार्ड्स",
+    "Desbloquear: fragmentos de flujo qz00zq",
+    "فتح: qz00zq Flux Shards"
+  ],
+  "Unlock: %u Flux Shards (you have %u)": [
+    "解锁：qz00zq Flux碎片（你有qz01zq）",
+    "अनलॉक: qz00zq फ्लक्स शार्ड्स (आपके पास qz01zq है)",
+    "Desbloquear: qz00zq Flux Shards (tienes qz01zq)",
+    "فتح: qz00zq Flux Shards (لديك qz01zq)"
+  ],
+  "Unlocked": [
+    "解锁",
+    "खुला",
+    "desbloqueado",
+    "مفتوح"
+  ],
+  "Untimed": [
+    "不限时",
+    "बिना समय सीमा",
+    "Sin reloj",
+    "بلا توقيت"
+  ],
+  "Upgrade": [
+    "升级",
+    "अपग्रेड करें",
+    "Actualizar",
+    "ترقية"
+  ],
+  "Upside Down": [
+    "颠倒",
+    "उल्टा",
+    "Al revés",
+    "رأسا على عقب"
+  ],
+  "Use font": [
+    "使用字体",
+    "फ़ॉन्ट का प्रयोग करें",
+    "Usar fuente",
+    "استخدم الخط"
+  ],
+  "Usopp": [
+    "乌索普",
+    "Usopp",
+    "Usopp",
+    "يوسوب"
+  ],
+  "VIETNAM": [
+    "越南",
+    "वियतनाम",
+    "VIETNAM",
+    "فيتنام"
+  ],
+  "VOIDRUN": [
+    "虚空运行",
+    "शून्यता",
+    "VACÍO",
+    "فويدرون"
+  ],
+  "Variations": [
+    "变化",
+    "विविधताएँ",
+    "Variaciones",
+    "الاختلافات"
+  ],
+  "Vegeta": [
+    "贝吉塔",
+    "वनस्पति",
+    "Vegeta",
+    "فيجيتا"
+  ],
+  "Venom": [
+    "毒液",
+    "विष",
+    "veneno",
+    "السم"
+  ],
+  "Verts": [
+    "维茨",
+    "Verts",
+    "Verdes",
+    "فيرت"
+  ],
+  "Very wide fan of shots. Controls space in front of you.": [
+    "非常广泛的镜头粉丝。控制你面前的空间。",
+    "शॉट्स के बहुत बड़े प्रशंसक. आपके सामने स्थान नियंत्रित करता है.",
+    "Abanico de tiros muy amplio. Controla el espacio frente a ti.",
+    "مروحة واسعة جدًا من اللقطات. يتحكم في المساحة أمامك."
+  ],
+  "Victory": [
+    "胜利",
+    "विजय",
+    "victoria",
+    "النصر"
+  ],
+  "View": [
+    "查看",
+    "देखें",
+    "Ver",
+    "عرض"
+  ],
+  "Violet": [
+    "紫罗兰色",
+    "बैंगनी",
+    "violeta",
+    "البنفسجي"
+  ],
+  "WALL OF BULLETS": [
+    "子弹墙",
+    "गोलियों की दीवार",
+    "MURO DE BALAS",
+    "جدار الرصاص"
+  ],
+  "WATERMELON": [
+    "西瓜",
+    "तरबूज़",
+    "SANDÍA",
+    "البطيخ"
+  ],
+  "WIDE FAN": [
+    "宽风扇",
+    "चौड़ा पंखा",
+    "AMPLIO VENTILADOR",
+    "مروحة واسعة"
+  ],
+  "Waddle Dee": [
+    "瓦德尔·迪伊",
+    "वैडल डी",
+    "Waddell Dee",
+    "وادل دي"
+  ],
+  "Wall Walker": [
+    "墙行者",
+    "दीवार वॉकर",
+    "Caminante de la pared",
+    "ووكر الحائط"
+  ],
+  "Wall walker": [
+    "墙行者",
+    "दीवार पर चलने वाला",
+    "caminante de pared",
+    "مشاية حائط"
+  ],
+  "Wall-E": [
+    "机器人总动员",
+    "दीवार-ई",
+    "pared-e",
+    "الجدار-E"
+  ],
+  "Walnut": [
+    "胡桃木",
+    "अखरोट",
+    "nuez",
+    "الجوز"
+  ],
+  "Waluigi": [
+    "瓦路易吉",
+    "वालुइगी",
+    "Waluigi",
+    "والويجي"
+  ],
+  "Wario": [
+    "瓦里奥",
+    "वारियो",
+    "Wario",
+    "واريو"
+  ],
+  "Warnings": [
+    "警告",
+    "चेतावनियाँ",
+    "Advertencias",
+    "تحذيرات"
+  ],
+  "Web": [
+    "网络",
+    "वेब",
+    "Web",
+    "ويب"
+  ],
+  "Web Games": [
+    "网页游戏",
+    "वेब गेम",
+    "Juegos web",
+    "ألعاب الويب"
+  ],
+  "Weird Al": [
+    "奇怪的艾尔",
+    "अजीब अल",
+    "Al extraño",
+    "آل غريب"
+  ],
+  "Wesker": [
+    "威斯克",
+    "वेस्कर",
+    "wesker",
+    "ويسكر"
+  ],
+  "Wheatley": [
+    "惠特利",
+    "व्हीटली",
+    "trigo",
+    "ويتلي"
+  ],
+  "White": [
+    "白色",
+    "सफ़ेद",
+    "blanco",
+    "أبيض"
+  ],
+  "White %d.%d": [
+    "白色qz00zq.qz01zq",
+    "सफ़ेद qz00zq.qz01zq",
+    "Blanco qz00zq.qz01zq",
+    "الأبيض qz00zq.qz01zq"
+  ],
+  "White tick: your tank now": [
+    "白色勾号：现在是你的坦克",
+    "सफेद टिक: अब आपका टैंक",
+    "Garrapata blanca: tu tanque ahora",
+    "القراد الأبيض: دبابتك الآن"
+  ],
+  "Wild": [
+    "狂野",
+    "जंगली",
+    "salvaje",
+    "البرية"
+  ],
+  "Wild draw four": [
+    "狂野抽四",
+    "वाइल्ड ड्रा चार",
+    "Sorteo salvaje cuatro",
+    "التعادل البرية أربعة"
+  ],
+  "Wild draw four: accept or challenge": [
+    "狂野抽奖四：接受或挑战",
+    "वाइल्ड ड्रा चार: स्वीकार करें या चुनौती दें",
+    "Sorteo salvaje cuatro: aceptar o desafiar",
+    "السحب البري الرابع: القبول أو التحدي"
+  ],
+  "Win": [
+    "赢",
+    "जीतो",
+    "ganar",
+    "فوز"
+  ],
+  "Win Cheat against bots": [
+    "战胜机器人作弊",
+    "बॉट्स के विरुद्ध धोखा जीतें",
+    "Gana trucos contra bots",
+    "فوز الغش ضد الروبوتات"
+  ],
+  "Win Go Fish against bots": [
+    "对抗机器人赢得 Go Fish",
+    "बॉट्स के विरुद्ध गो फिश जीतें",
+    "Gana Go Fish contra bots",
+    "اربح Go Fish ضد الروبوتات"
+  ],
+  "Win a game of Solitaire": [
+    "赢得一场纸牌游戏",
+    "सॉलिटेयर का गेम जीतें",
+    "Gana una partida de Solitario",
+    "الفوز في لعبة سوليتير"
+  ],
+  "Win a hand against bots": [
+    "赢得对抗机器人的一手牌",
+    "बॉट्स के विरुद्ध एक हाथ जीतें",
+    "Gana una mano contra los bots",
+    "اربح يدًا ضد الروبوتات"
+  ],
+  "Win a round of UNO against bots": [
+    "赢得一轮 UNO 对抗机器人",
+    "बॉट्स के विरुद्ध यूएनओ का एक दौर जीतें",
+    "Gana una ronda de UNO contra bots.",
+    "فز بجولة UNO ضد الروبوتات"
+  ],
+  "Win every card game": [
+    "赢得每场纸牌游戏",
+    "हर कार्ड गेम जीतें",
+    "Gana todos los juegos de cartas",
+    "الفوز في كل لعبة بطاقة"
+  ],
+  "Windrider": [
+    "驭风者",
+    "विंडराइडर",
+    "Jinete del viento",
+    "راكب الريح"
+  ],
+  "Winter Dasher": [
+    "冬季冲刺者",
+    "विंटर डैशर",
+    "Dasher de invierno",
+    "داشر الشتاء"
+  ],
+  "Wolverine": [
+    "金刚狼",
+    "वूल्वरिन",
+    "Lobezno",
+    "ولفيرين"
+  ],
+  "Wonder Woman": [
+    "神奇女侠",
+    "अद्भुत महिला",
+    "mujer maravilla",
+    "المرأة المعجزة"
+  ],
+  "Woody": [
+    "伍迪",
+    "वुडी",
+    "leñoso",
+    "وودي"
+  ],
+  "Xiangqi": [
+    "中国象棋",
+    "चीनी शतरंज",
+    "Ajedrez chino",
+    "الشطرنج الصيني"
+  ],
+  "YOU": [
+    "你",
+    "आप",
+    "TÚ",
+    "أنت"
+  ],
+  "Yellow": [
+    "黄色",
+    "पीला",
+    "amarillo",
+    "أصفر"
+  ],
+  "Yoda": [
+    "尤达",
+    "योडा",
+    "Yoda",
+    "يودا"
+  ],
+  "Yoshi": [
+    "耀西",
+    "योशी",
+    "yoshi",
+    "يوشي"
+  ],
+  "You": [
+    "你",
+    "आप",
+    "tu",
+    "أنت"
+  ],
+  "You ate %s": [
+    "你吃了qz00zq",
+    "आपने qz00zq खा लिया",
+    "Comiste qz00zq",
+    "أكلت qz00zq"
+  ],
+  "You can change these in Settings.": [
+    "可在设置中修改。",
+    "इन्हें सेटिंग्स में बदल सकते हैं।",
+    "Puedes cambiarlos en Ajustes.",
+    "يمكنك تغييرهما في الإعدادات."
+  ],
+  "You can change this in Settings.": [
+    "您可以在“设置”中更改此设置。",
+    "आप इसे सेटिंग में बदल सकते हैं.",
+    "Puedes cambiar esto en Configuración.",
+    "يمكنك تغيير هذا في الإعدادات."
+  ],
+  "You destroyed %s": [
+    "你毁了qz00zq",
+    "आपने qz00zq को नष्ट कर दिया",
+    "Destruiste qz00zq",
+    "لقد دمرت qz00zq"
+  ],
+  "You have %u": [
+    "你有qz00zq",
+    "आपके पास qz00zq है",
+    "Tienes qz00zq",
+    "لديك qz00zq"
+  ],
+  "You hold %u": [
+    "你持有qz00zq",
+    "आप qz00zq को पकड़ें",
+    "Tienes qz00zq",
+    "أنت تحمل qz00zq"
+  ],
+  "You lose!": [
+    "你输了！",
+    "तुम हार गए!",
+    "¡Perdiste!",
+    "تخسر!"
+  ],
+  "You took out %s": [
+    "你拿出qz00zq",
+    "आपने qz00zq निकाला",
+    "Sacaste qz00zq",
+    "لقد أخرجت qz00zq"
+  ],
+  "You win": [
+    "你赢了",
+    "आप जीतें",
+    "tu ganas",
+    "لقد فزت"
+  ],
+  "You win!": [
+    "你赢了！",
+    "आप जीतें!",
+    "¡Tú ganas!",
+    "فزت!"
+  ],
+  "Your seat": [
+    "你的座位",
+    "आपकी सीट",
+    "Tu asiento",
+    "مقعدك"
+  ],
+  "Your settings are saved.": [
+    "您的设置已保存。",
+    "आपकी सेटिंग सहेज ली गई हैं.",
+    "Tus configuraciones se guardan.",
+    "تم حفظ إعداداتك."
+  ],
+  "Your trinkets": [
+    "你的小饰品",
+    "आपके ट्रिंकेट",
+    "Tus baratijas",
+    "الحلي الخاصة بك"
+  ],
+  "Your turn": [
+    "轮到你了",
+    "आपकी बारी",
+    "tu turno",
+    "دورك"
+  ],
+  "Yugoslavia": [
+    "南斯拉夫",
+    "यूगोस्लाविया",
+    "Yugoslavia",
+    "يوغوسلافيا"
+  ],
+  "Zelda": [
+    "塞尔达",
+    "ज़ेल्डा",
+    "zelda",
+    "زيلدا"
+  ],
+  "Zoro": [
+    "索隆",
+    "जोरो",
+    "Zoro",
+    "زورو"
+  ],
+  "Zuko": [
+    "祖科",
+    "ज़ुको",
+    "Zuko",
+    "زوكو"
+  ],
+  "achievements fit two words": [
+    "成就可以用两个字形容",
+    "उपलब्धियाँ दो शब्दों में फिट बैठती हैं",
+    "Los logros caben en dos palabras.",
+    "الإنجازات تناسب كلمتين"
+  ],
+  "agar": [
+    "琼脂",
+    "आगर",
+    "agar",
+    "أجار"
+  ],
+  "air": [
+    "空气",
+    "वायु",
+    "aire",
+    "الهواء"
+  ],
+  "and don't touch anything red.": [
+    "也别碰任何红色物体。",
+    "और किसी लाल चीज़ को न छुएँ।",
+    "y esquiva todo lo que sea rojo.",
+    "ولا تلمس أي شيء أحمر."
+  ],
+  "bots": [
+    "机器人",
+    "बॉट",
+    "robots",
+    "الروبوتات"
+  ],
+  "burst": [
+    "爆发",
+    "फटना",
+    "estallar",
+    "انفجر"
+  ],
+  "cells": [
+    "细胞",
+    "कोशिकाएं",
+    "células",
+    "الخلايا"
+  ],
+  "diep": [
+    "迪普",
+    "मरना",
+    "morir",
+    "ديب"
+  ],
+  "easy": [
+    "容易",
+    "आसान",
+    "fácil",
+    "سهل"
+  ],
+  "eat": [
+    "吃",
+    "खाओ",
+    "comer",
+    "أكل"
+  ],
+  "empty": [
+    "空的",
+    "खाली",
+    "vacío",
+    "فارغ"
+  ],
+  "expert": [
+    "专家",
+    "विशेषज्ञ",
+    "experto",
+    "خبير"
+  ],
+  "floor": [
+    "地板",
+    "मंज़िल",
+    "piso",
+    "الكلمة"
+  ],
+  "giants": [
+    "巨人",
+    "दिग्गज",
+    "gigantes",
+    "العمالقة"
+  ],
+  "gridpop": [
+    "网格流行",
+    "ग्रिडपॉप",
+    "cuadrícula pop",
+    "شبكة البوب"
+  ],
+  "ground": [
+    "地面",
+    "ज़मीन",
+    "suelo",
+    "أرض"
+  ],
+  "hard": [
+    "硬",
+    "कठिन",
+    "duro",
+    "صعب"
+  ],
+  "hit": [
+    "击中",
+    "मारो",
+    "golpear",
+    "ضرب"
+  ],
+  "hits": [
+    "点击数",
+    "हिट",
+    "golpes",
+    "يضرب"
+  ],
+  "hud": [
+    "平视显示器",
+    "हुड",
+    "hud",
+    "هود"
+  ],
+  "in this one, so it was deleted:": [
+    "在这一点上，所以它被删除了：",
+    "इसमें, इसलिए इसे हटा दिया गया:",
+    "en este, por lo que fue eliminado:",
+    "في هذا، فحذف:"
+  ],
+  "in this one, so they were deleted:": [
+    "在这一篇中，所以它们被删除了：",
+    "इसमें, इसलिए उन्हें हटा दिया गया:",
+    "en este, por lo que fueron eliminados:",
+    "في هذا، لذلك تم حذفهما:"
+  ],
+  "inter": [
+    "国际米兰",
+    "अंतर",
+    "entre",
+    "inter"
+  ],
+  "mark": [
+    "标记",
+    "निशान",
+    "marca",
+    "علامة"
+  ],
+  "marks": [
+    "标记",
+    "निशान",
+    "marcas",
+    "علامات"
+  ],
+  "move": [
+    "移动",
+    "हटो",
+    "moverse",
+    "تحرك"
+  ],
+  "next offset %+.2f": [
+    "下一个偏移 qz00zq",
+    "अगला ऑफसेट qz00zq",
+    "siguiente desplazamiento qz00zq",
+    "الإزاحة التالية qz00zq"
+  ],
+  "o...oooo...o": [
+    "哦...哦...哦",
+    "ऊँ...ऊँ...ऊँ",
+    "o...ooo...o",
+    "أو...أوو...أو"
+  ],
+  "oAAoweehhweeoAAo": [
+    "AAoweehhweeoAAo",
+    "ओआउउइह्वीओएएओ",
+    "oAAoweehhweeoAAo",
+    "أوويههوييوآو"
+  ],
+  "oAooHhhhhhhhooAo": [
+    "噢噢噢噢噢噢噢",
+    "ओआओओहहहहहूओओ",
+    "oAooHhhhhhhhooAo",
+    "أوههههههههههههه"
+  ],
+  "oo.oHHhhhhhho.oo": [
+    "哦哦哦哦哦哦哦",
+    "ऊँ.ऊँ.ऊँ.ऊँ.ऊँ",
+    "oo.oHHhhhhhho.oo",
+    "oo.oHhhhhhho.oo"
+  ],
+  "play": [
+    "玩",
+    "खेलो",
+    "jugar",
+    "لعب"
+  ],
+  "pool": [
+    "泳池",
+    "पूल",
+    "piscina",
+    "تجمع"
+  ],
+  "pool %s": [
+    "池qz00zq",
+    "पूल qz00zq",
+    "piscina qz00zq",
+    "بركة qz00zq"
+  ],
+  "ram": [
+    "公羊",
+    "राम",
+    "carnero",
+    "ذاكرة الوصول العشوائي"
+  ],
+  "scene verts %u  support %d": [
+    "场景顶点 qz00zq 支持 qz01zq",
+    "दृश्य वर्ट्स qz00zq समर्थन qz01zq",
+    "escena verts qz00zq soporte qz01zq",
+    "المشهد verts qz00zq دعم qz01zq"
+  ],
+  "score %u  seed %08x": [
+    "分数 qz00zq 种子 qz01zq",
+    "स्कोर qz00zq बीज qz01zq",
+    "puntuación qz00zq semilla qz01zq",
+    "يسجل qz00zq البذور qz01zq"
+  ],
+  "section %u  started %.1fs": [
+    "qz00zq 部分开始 qz01zqs",
+    "अनुभाग qz00zq qz01zqs प्रारंभ हुआ",
+    "sección qz00zq iniciada qz01zqs",
+    "بدأ القسم qz00zq qz01zqs"
+  ],
+  "seg %d %s (%s) shifts %u": [
+    "段 qz00zq qz01zq (qz02zq) 移位 qz03zq",
+    "SEG qz00zq qz01zq (qz02zq) परिवर्तन qz03zq",
+    "seg qz00zq qz01zq (qz02zq) desplazamientos qz03zq",
+    "سيج qz00zq qz01zq (qz02zq) التحولات qz03zq"
+  ],
+  "shapes": [
+    "形状",
+    "आकृतियाँ",
+    "formas",
+    "الأشكال"
+  ],
+  "shots": [
+    "镜头",
+    "शॉट्स",
+    "tiros",
+    "طلقات"
+  ],
+  "slant": [
+    "倾斜",
+    "तिरछा",
+    "inclinación",
+    "مائل"
+  ],
+  "slither": [
+    "滑行",
+    "सरकना",
+    "deslizarse",
+    "انزلق"
+  ],
+  "snake": [
+    "蛇",
+    "साँप",
+    "serpiente",
+    "ثعبان"
+  ],
+  "spark": [
+    "火花",
+    "चिंगारी",
+    "chispa",
+    "شرارة"
+  ],
+  "speed %.1f  push %.2f": [
+    "速度 qz00zq 推 qz01zq",
+    "गति qz00zq पुश qz01zq",
+    "velocidad qz00zq empujar qz01zq",
+    "سرعة qz00zq دفع qz01zq"
+  ],
+  "step %u/%u draw %u/%u gpu %u/%u missed %u | %sgame %s phase %s frames %u\n": [
+    "步骤 qz00zq/qz01zq 绘制 qz02zq/qz03zq GPU qz04zq/qz05zq 错过了 qz06zq | qz07zqgame qz08zq 相 qz09zq 帧 qz10zq",
+    "चरण qz00zq/qz01zq ड्रा qz02zq/qz03zq gpu qz04zq/qz05zq छूट गया qz06zq | qz07zqगेम qz08zq चरण qz09zq फ़्रेम qz10zq",
+    "paso qz00zq/qz01zq dibujar qz02zq/qz03zq gpu qz04zq/qz05zq perdido qz06zq | qz07zqgame qz08zq fase qz09zq marcos qz10zq",
+    "الخطوة qz00zq/qz01zq رسم qz02zq/qz03zq GPU qz04zq/qz05zq غاب عن qz06zq | qz07zqgame qz08zq المرحلة qz09zq إطارات qz10zq"
+  ],
+  "stress": [
+    "压力",
+    "तनाव",
+    "estrés",
+    "الإجهاد"
+  ],
+  "swarm": [
+    "蜂群",
+    "झुंड",
+    "enjambre",
+    "سرب"
+  ],
+  "tanks": [
+    "坦克",
+    "टैंक",
+    "tanques",
+    "الدبابات"
+  ],
+  "then spend marks on trinkets. Miss it and the run ends.": [
+    "然后在饰品上花费标记。错过了，跑步就结束了。",
+    "फिर ट्रिंकेट पर अंक खर्च करें। चूक जाओ और दौड़ समाप्त हो जाए।",
+    "luego gasta marcas en baratijas. Si lo pierdes, la carrera terminará.",
+    "ثم أنفق علامات على الحلي. افتقدها وينتهي المدى."
+  ],
+  "to help some people with dyslexia tell them apart.": [
+    "方便部分有阅读障碍的人分辨字母。",
+    "ताकि डिस्लेक्सिया वाले कुछ लोगों को अक्षर पहचानने में मदद मिले।",
+    "para ayudar a algunas personas con dislexia a distinguirlas.",
+    "لمساعدة بعض الأشخاص المصابين بعسر القراءة على التمييز بينها."
+  ],
+  "trail must cover the longest snake": [
+    "路径必须覆盖最长的蛇",
+    "निशान को सबसे लंबे सांप को कवर करना चाहिए",
+    "El sendero debe cubrir la serpiente más larga.",
+    "يجب أن يغطي المسار أطول ثعبان"
+  ],
+  "turning hidden cards, suit streaks and empty columns give heat. ": [
+    "转动隐藏的牌、花色条纹和空的柱子会产生热量。",
+    "छिपे हुए कार्ड, सूट की धारियाँ और खाली कॉलम पलटने से गर्मी मिलती है।",
+    "voltear cartas ocultas, rayas de palos y columnas vacías dan calor.",
+    "تحويل البطاقات المخفية وشرائط البدلة والأعمدة الفارغة يعطي الحرارة."
+  ],
+  "turning the stock over, cashes in pips x heat: 3 passes a deal. Beat the target, ": [
+    "翻转股票，兑现点数 x 热度：3 次成交。击败目标，",
+    "स्टॉक को पलटना, पिप्स में नकदी x हीट: 3 एक सौदा पास करता है। लक्ष्य को मारो,",
+    "Dar la vuelta a las acciones, cobrar en pips x calor: 3 pases por trato. Vence al objetivo,",
+    "عند قلب السهم، يتم صرف الأموال بالنقاط × الحرارة: 3 تمريرات للصفقة. تغلب على الهدف،"
+  ],
+  "under 50": [
+    "50岁以下",
+    "50 से कम",
+    "menores de 50 años",
+    "تحت 50"
+  ],
+  "vert %.1f/%.1f/%.1f  hor %.1f": [
+    "垂直 qz00zq/qz01zq/qz02zq 和 qz03zq",
+    "vert qz00zq/qz01zq/qz02zq hor qz03zq",
+    "vert qz00zq/qz01zq/qz02zq hor qz03zq",
+    "فير qz00zq/qz01zq/qz02zq هور qz03zq"
+  ],
+  "voidrun": [
+    "虚空奔跑",
+    "voidrun",
+    "carrera vacía",
+    "voidrun"
+  ],
+  "z %.1f row %d shape %d (%d sides) face %d": [
+    "z qz00zq 行 qz01zq 形状 qz02zq（qz03zq 边） 面 qz04zq",
+    "z qz00zq पंक्ति qz01zq आकार qz02zq (qz03zq भुजाएँ) चेहरा qz04zq",
+    "z qz00zq fila qz01zq forma qz02zq (qz03zq lados) cara qz04zq",
+    "z qz00zq الصف qz01zq الشكل qz02zq (جوانب qz03zq) الوجه qz04zq"
+  ]
+}

@@ -21,3 +21,7 @@ void gameplay_guide(int y, const ControlHint *h, unsigned n) { (void)y; (void)h;
 void ui_center(int x, int y, int s, Color c, const char *t) { (void)x; (void)y; (void)s; (void)c; (void)t; }
 void ui_card(int x, int y, int w, int h, bool f) { (void)x; (void)y; (void)w; (void)h; (void)f; }
 void ui_game_menu(const char *g, const char *t, const char *d, bool p, bool s, MenuAction f) { (void)g; (void)t; (void)d; (void)p; (void)s; (void)f; }
+
+void label_face(UiFontFace f, int x, int y, int s, Color c, const char *t) { (void)f; label(x, y, s, c, t); }
+
+int plain_label_width(int s, const char *t) { return label_width(s, t); }

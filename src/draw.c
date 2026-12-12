@@ -1,5 +1,7 @@
 #include "arcade.h"
 #include "ui_backend.h"
+#include <malloc.h>
+#include <math.h>
 #include <pspdisplay.h>
 #include <pspge.h>
 #include <pspgu.h>
@@ -12,32 +14,9 @@ enum { FRAME_BYTES = STRIDE * HEIGHT * sizeof(Color) };
 static Color pixels[STRIDE * HEIGHT] __attribute__((aligned(64)));
 static unsigned page;
 
-typedef struct {
-    uint16_t offset;
-    uint8_t width, height;
-    int8_t top;
-    uint8_t advance;
-} UiGlyph;
-
-#include "ui_font_data.h"
+#include "ui_font.h"
+#include "locale.h"
 #include "ui_icon_data.h"
-
-typedef struct {
-    const UiGlyph *glyphs;
-    const uint8_t *coverage;
-} UiFont;
-
-static UiFont ui_font(int scale)
-{
-    if (scale <= 1) return (UiFont){small_glyphs, small_coverage};
-    if (scale == 2) return (UiFont){medium_glyphs, medium_coverage};
-    return (UiFont){large_glyphs, large_coverage};
-}
-
-static unsigned glyph_index(unsigned char c)
-{
-    return (c >= 32 && c <= 126 ? c : '?') - 32;
-}
 
 /* GPU frames. Between gpu_begin() and present(), drawing calls only record
  * sprites, and the GPU draws them straight into the next frame. The CPU
@@ -71,8 +50,12 @@ static bool filter_disks;
  * layout, where it reads them several times faster than from main memory. */
 static unsigned vram_used = 2 * FRAME_BYTES;
 static uint32_t texture_scratch[64 * 64] __attribute__((aligned(16)));
-static const void *disk_mask, *glow_mask, *white, *atlas;
-static uint16_t glyph_u[3][95], glyph_v[3][95];
+static const void *locale_atlas[LOCAL_ATLAS_MAX_PAGES];
+static const void *disk_mask, *glow_mask, *white, *atlas[FONT_FACES];
+/* Keep the second atlas in RAM so the game textures retain their VRAM budget. */
+static uint32_t dyslexic_atlas[ATLAS_W * ATLAS_H / 2] __attribute__((aligned(64)));
+static uint16_t glyph_u[FONT_FACES][FONT_SIZES][FONT_GLYPHS];
+static uint16_t glyph_v[FONT_FACES][FONT_SIZES][FONT_GLYPHS];
 enum { ICON_ATLAS_W = 256, ICON_ATLAS_H = 128 };
 static const void *icon_atlas;
 static uint16_t icon_u[ICON_COUNT], icon_v[ICON_COUNT];
@@ -141,11 +124,8 @@ static void gpu_target(void)
 
 /* Copy a texture into video memory, swizzled: 16 bytes by 8 rows per block.
  * Rows are a multiple of 16 bytes and the height a multiple of 8. */
-static const void *upload(const void *texels, unsigned row_bytes, unsigned height)
+static void swizzle_copy(uint32_t *out, const void *texels, unsigned row_bytes, unsigned height)
 {
-    if (row_bytes * height > VRAM_BYTES - vram_used) return NULL;
-    char *vram = (char *)sceGeEdramGetAddr() + vram_used;
-    uint32_t *out = UNCACHED(vram);
     const uint32_t *in = texels;
     unsigned row_words = row_bytes / 4;
     for (unsigned y = 0; y < height; ++y)
@@ -153,22 +133,30 @@ static const void *upload(const void *texels, unsigned row_bytes, unsigned heigh
             uint32_t *block = out + ((y / 8) * (row_words / 4) + x / 4) * 32 + (y % 8) * 4;
             for (int i = 0; i < 4; ++i) block[i] = in[y * row_words + x + i];
         }
+}
+
+static const void *upload(const void *texels, unsigned row_bytes, unsigned height)
+{
+    if (row_bytes * height > VRAM_BYTES - vram_used) return NULL;
+    char *vram = (char *)sceGeEdramGetAddr() + vram_used;
+    swizzle_copy(UNCACHED(vram), texels, row_bytes, height);
     vram_used += row_bytes * height;
     return vram;
 }
 
-static void build_atlas(uint16_t *texels)
+static bool build_atlas(uint16_t *texels, unsigned face)
 {
     int x = 0, y = 0, shelf = 0;
     memset(texels, 0, ATLAS_W * ATLAS_H * sizeof(*texels));
-    for (int scale = 1; scale <= 3; ++scale) {
-        UiFont font = ui_font(scale);
-        for (int g = 0; g < 95; ++g) {
+    for (unsigned scale = 0; scale < FONT_SIZES; ++scale) {
+        UiFont font = ui_fonts[face][scale];
+        for (unsigned g = 0; g < FONT_GLYPHS; ++g) {
             const UiGlyph *glyph = &font.glyphs[g];
             const uint8_t *mask = font.coverage + glyph->offset;
             if (x + glyph->width > ATLAS_W) { x = 0; y += shelf; shelf = 0; }
-            glyph_u[scale - 1][g] = (uint16_t)x;
-            glyph_v[scale - 1][g] = (uint16_t)y;
+            if (y + glyph->height > ATLAS_H) return false;
+            glyph_u[face][scale][g] = (uint16_t)x;
+            glyph_v[face][scale][g] = (uint16_t)y;
             for (int row = 0; row < glyph->height; ++row) {
                 for (int col = 0; col < glyph->width; ++col) {
                     unsigned i = row * glyph->width + col;
@@ -179,6 +167,36 @@ static void build_atlas(uint16_t *texels)
             x += glyph->width + 1;
             if (glyph->height + 1 > shelf) shelf = glyph->height + 1;
         }
+    }
+    return true;
+}
+
+static void build_locale_atlas(void)
+{
+    unsigned count;
+    const uint8_t *coverage;
+    const LocalMask *masks = locale_masks(&count, &coverage);
+    unsigned pages = locale_atlas_pages();
+    if (pages > LOCAL_ATLAS_MAX_PAGES) return;
+    for (unsigned page = 0; page < pages; ++page) {
+        memset(pixels, 0, LOCAL_ATLAS_W * LOCAL_ATLAS_H * sizeof(Color));
+        for (unsigned i = 0; i < count; ++i) {
+            const LocalMask *m = &masks[i];
+            if (m->page != page) continue;
+            for (unsigned y = 0; y < m->height; ++y)
+                for (unsigned x = 0; x < m->width; ++x) {
+                    unsigned texel = y * m->width + x;
+                    unsigned packed = coverage[m->offset + texel / 2];
+                    unsigned alpha = texel % 2 ? packed & 15 : packed >> 4;
+                    pixels[(y + m->v) * LOCAL_ATLAS_W + x + m->u] = (uint16_t)(alpha << 12 | 0x0fff);
+                }
+        }
+        size_t size = LOCAL_ATLAS_W * LOCAL_ATLAS_H * sizeof(Color);
+        uint32_t *swizzled = memalign(64, size);
+        if (!swizzled) return;
+        swizzle_copy(swizzled, pixels, LOCAL_ATLAS_W * 2, LOCAL_ATLAS_H);
+        sceKernelDcacheWritebackRange(swizzled, size);
+        locale_atlas[page] = swizzled;
     }
 }
 
@@ -202,9 +220,15 @@ void draw_init(void)
     for (int i = 0; i < WHITE_SIZE * WHITE_SIZE; ++i) mask[i] = 0xffff;
     white = upload(mask, WHITE_SIZE * 2, WHITE_SIZE);
     /* The frame buffer is free until the first frame: build the atlas there. */
-    build_atlas(pixels);
-    atlas = upload(pixels, ATLAS_W * 2, ATLAS_H);
+    if (build_atlas(pixels, 0)) atlas[0] = upload(pixels, ATLAS_W * 2, ATLAS_H);
+    if (build_atlas(pixels, 1)) {
+        swizzle_copy(dyslexic_atlas, pixels, ATLAS_W * 2, ATLAS_H);
+        sceKernelDcacheWritebackRange(dyslexic_atlas, sizeof(dyslexic_atlas));
+        atlas[1] = dyslexic_atlas;
+    }
     if (build_icon_atlas(pixels)) icon_atlas = upload(pixels, ICON_ATLAS_W * 2, ICON_ATLAS_H);
+
+    build_locale_atlas();
 
     sceGuInit();
 #ifdef PERF_HUD
@@ -693,25 +717,88 @@ static Color blend_glyph(Color foreground, Color background, unsigned alpha)
     return (Color)(r | (g << 5) | (b << 11));
 }
 
-int label_width(int scale, const char *text)
+void locale_draw_layout(int x, int y, int scale, Color color, float squeeze,
+                        const LocalGlyph *glyphs, unsigned count)
 {
-    UiFont font = ui_font(scale);
+    unsigned masks_count;
+    const uint8_t *coverage;
+    const LocalMask *masks = locale_masks(&masks_count, &coverage);
+    float sy = locale_scale(scale), sx = sy * squeeze;
+    uint32_t tint = gpu_color(color);
+    for (unsigned i = 0; i < count; ++i) {
+        const LocalMask *m = &masks[glyphs[i].glyph];
+        float left = x + glyphs[i].x * sx / 16, top = y + glyphs[i].y * sy / 16;
+        float right = left + m->width * sx, bottom = top + m->height * sy;
+        if (gpu_open) {
+            if (!locale_atlas[m->page]) continue;
+            gpu_use((GpuTexture){locale_atlas[m->page], GU_PSM_4444,
+                                LOCAL_ATLAS_W, LOCAL_ATLAS_H, false, NULL}, MODE_BLEND);
+            gpu_sprite(left, top, right, bottom, m->u, m->v, m->u + m->width, m->v + m->height, tint);
+            continue;
+        }
+        int y0 = (int)ceilf(top - .5f), y1 = (int)ceilf(bottom - .5f);
+        int x0 = (int)ceilf(left - .5f), x1 = (int)ceilf(right - .5f);
+        if (y0 < 0) y0 = 0;
+        if (x0 < 0) x0 = 0;
+        if (y1 > HEIGHT) y1 = HEIGHT;
+        if (x1 > WIDTH) x1 = WIDTH;
+        for (int py = y0; py < y1; ++py)
+            for (int px = x0; px < x1; ++px) {
+                int col = (int)((px + .5f - left) / sx), row = (int)((py + .5f - top) / sy);
+                if (col >= m->width || row >= m->height) continue;
+                unsigned texel = (unsigned)(row * m->width + col);
+                unsigned packed = coverage[m->offset + texel / 2];
+                unsigned alpha = texel % 2 ? packed & 15 : packed >> 4;
+                if (alpha) {
+                    Color *pixel = &pixels[py * STRIDE + px];
+                    *pixel = blend_glyph(color, *pixel, alpha);
+                }
+            }
+    }
+}
+
+int plain_label_width(int scale, const char *text)
+{
+    const UiFont font = ui_fonts[0][font_size_index(scale)];
     int width = 0;
     for (; *text; ++text) width += font.glyphs[glyph_index((unsigned char)*text)].advance;
     return width;
 }
 
+int label_width(int scale, const char *text)
+{
+    int width = plain_label_width(scale, text);
+    int localized = locale_layout(text, NULL, NULL);
+    if (localized < 0) return width;
+    return (int)(localized * locale_scale(scale) * locale_squeeze(scale, width, localized) / 16 + .5f);
+}
+
 void label(int x, int y, int scale, Color color, const char *text)
 {
-    UiFont font = ui_font(scale);
+    LocalGlyph glyphs[LOCAL_TEXT_MAX];
+    unsigned count;
+    int width = locale_layout(text, glyphs, &count);
+    if (width < 0) {
+        label_face(ui_font_preference, x, y, scale, color, text);
+        return;
+    }
+    locale_draw_layout(x, y, scale, color,
+                       locale_squeeze(scale, plain_label_width(scale, text), width), glyphs, count);
+}
+
+void label_face(UiFontFace face, int x, int y, int scale, Color color, const char *text)
+{
+    unsigned face_index = face == UI_FONT_DYSLEXIC;
+    unsigned size_index = font_size_index(scale);
+    UiFont font = ui_fonts[face_index][size_index];
     if (gpu_open) {
-        int f = scale <= 1 ? 0 : scale == 2 ? 1 : 2;
+        if (!atlas[face_index]) return;
         uint32_t tint = gpu_color(color);
-        gpu_use((GpuTexture){atlas, GU_PSM_4444, ATLAS_W, ATLAS_H, false, NULL}, MODE_BLEND);
+        gpu_use((GpuTexture){atlas[face_index], GU_PSM_4444, ATLAS_W, ATLAS_H, false, NULL}, MODE_BLEND);
         for (; *text; ++text) {
             unsigned g = glyph_index((unsigned char)*text);
             const UiGlyph *glyph = &font.glyphs[g];
-            int top = y + glyph->top, u = glyph_u[f][g], v = glyph_v[f][g];
+            int top = y + glyph->top, u = glyph_u[face_index][size_index][g], v = glyph_v[face_index][size_index][g];
             if (glyph->width && glyph->height)
                 gpu_sprite(x, top, x + glyph->width, top + glyph->height,
                            u, v, u + glyph->width, v + glyph->height, tint);

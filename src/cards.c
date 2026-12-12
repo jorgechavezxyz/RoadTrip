@@ -1,3 +1,4 @@
+#include "locale.h"
 #include "celebrate.h"
 #include "achievements.h"
 #include "cards.h"
@@ -1732,6 +1733,7 @@ static const Color brass = RGB(236, 186, 84), ember = RGB(255, 138, 76), panel_i
 /* Text over several lines, broken at spaces. */
 static void wrap_label(int x, int y, int width, int lines, Color color, const char *text)
 {
+    if (locale_wrapped(x, y, width, lines, color, text) >= 0) return;
     char line[64];
     for (int used = 0; *text && used < lines; ++used) {
         int length = 0, fit = 0;

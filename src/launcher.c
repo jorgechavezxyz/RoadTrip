@@ -1,3 +1,4 @@
+#include "locale.h"
 #include "achievements.h"
 #include "launcher.h"
 #include "save_panel.h"
@@ -91,6 +92,8 @@ static void draw_backdrop(void)
 /* Draw text wrapped to `width`, at most `lines` lines; returns the lines used. */
 static int draw_wrapped(int x, int y, int width, int lines, Color color, const char *text)
 {
+    int localized = locale_wrapped(x, y, width, lines, color, text);
+    if (localized >= 0) return localized;
     char text_line[96];
     int used = 0;
     while (*text && used < lines) {
@@ -223,16 +226,21 @@ static void draw_setup_frame(const Color *art, const char *name, const char *blu
     rect(184, 80, 1, 136, line);
 }
 
+ChessControl launcher_chess_control;
 uint8_t launcher_sol_mode;
 #define launcher_ladder (launcher_sol_mode == SOL_MODE_LADDER)
 
-unsigned launcher_setup_rows(TitleGame game, CardTitle card, bool two_players, unsigned bots,
+unsigned launcher_setup_rows(TitleGame game, BoardTitle board, CardTitle card, bool two_players, unsigned bots,
                              BoardSetup rows[SETUP_MAX_ROWS])
 {
     unsigned count = 0;
     if (game == TITLE_BOARDS) {
         rows[count++] = BOARD_SETUP_MODE;
         if (!two_players) rows[count++] = BOARD_SETUP_DIFFICULTY;
+        if (board == BOARD_TITLE_CHESS) {
+            rows[count++] = SETUP_CHESS_TIME;
+            if (launcher_chess_control.minutes) rows[count++] = SETUP_CHESS_INCREMENT;
+        }
         rows[count++] = SETUP_WARNINGS;
         rows[count++] = SETUP_THEME;
     } else if (game == TITLE_CARDS) {
@@ -261,6 +269,8 @@ static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, un
         [SETUP_THEME] = "Colours of the 3D board",
         [SETUP_ARENA_LEVEL] = "How sharp the bots are",
         [SETUP_KILL_FEED] = "Short lines when someone is taken out",
+        [SETUP_CHESS_TIME] = "Starting time for each player",
+        [SETUP_CHESS_INCREMENT] = "Seconds added after each move",
     };
     if (game == TITLE_BOARDS)
         draw_setup_frame(board_covers[board], board_title_name(board), board_blurbs[board]);
@@ -282,7 +292,7 @@ static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, un
     }
 
     BoardSetup rows[SETUP_MAX_ROWS];
-    unsigned count = launcher_setup_rows(game, card, two_players, value, rows);
+    unsigned count = launcher_setup_rows(game, board, card, two_players, value, rows);
     setting_height = count > 4 ? 22 : 24;
     int gap = count > 4 ? 25 : 31, top = count > 4 ? 78 : 82;
     for (unsigned i = 0; i < count; ++i) {
@@ -299,6 +309,15 @@ static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, un
         case SETUP_CARD_SPEED: name = "Card speed"; shown = arcade_options.fast_cards ? "Fast" : "Normal"; break;
         case SETUP_WARNINGS: name = "Warnings"; shown = arcade_options.board_warnings ? "On" : "Off"; break;
         case SETUP_THEME: name = "Board theme"; shown = board_theme_names[arcade_options.board_theme]; break;
+        case SETUP_CHESS_TIME:
+            name = "Clock";
+            if (!launcher_chess_control.minutes) shown = "Untimed";
+            else snprintf(text, sizeof(text), "%u min", (unsigned)launcher_chess_control.minutes);
+            break;
+        case SETUP_CHESS_INCREMENT:
+            name = "Increment";
+            snprintf(text, sizeof(text), "+%u sec", (unsigned)launcher_chess_control.increment);
+            break;
         case SETUP_ARENA_LEVEL: name = "Difficulty"; shown = difficulty_names[difficulty]; break;
         case SETUP_KILL_FEED: name = "Kill feed"; shown = arcade_options.kill_feed ? "On" : "Off"; break;
         case CARD_SETUP_LADDER: name = "Mode"; shown = card_sol_mode_name((SolMode)launcher_sol_mode); break;
@@ -318,6 +337,8 @@ static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, un
                      "then spend marks on trinkets. Miss it and the run ends.");
     } else if (game == TITLE_CARDS && card == CARD_SOLITAIRE && focus == CARD_SETUP_LADDER) {
         draw_wrapped(200, top + (int)count * gap + 2, 248, 4, UI_MUTED, card_sol_mode_about((SolMode)launcher_sol_mode));
+    } else if (note && game == TITLE_BOARDS && board == BOARD_TITLE_CHESS && count == SETUP_MAX_ROWS) {
+        draw_wrapped(30, 205, 142, 2, UI_MUTED, note);
     } else if (note) {
         draw_wrapped(200, top + (int)count * gap + 4, 248, 1, UI_MUTED, note);
     }
@@ -342,21 +363,43 @@ static void draw_quit_confirmation(bool back_focused)
     }, 3);
 }
 
+void launcher_draw_initial_settings(bool font_focused)
+{
+    rect(0, 0, WIDTH, HEIGHT, UI_BG);
+    ui_panel(34, 20, WIDTH - 68, 211);
+    ui_center(WIDTH / 2, 34, 2, UI_TEXT, "Choose a language and reading font");
+    draw_setting(52, 63, WIDTH - 104, "Language", language_names[ui_language], !font_focused);
+    draw_setting(52, 93, WIDTH - 104, "Reading font",
+                 ui_font_preference == UI_FONT_DYSLEXIC ? "OpenDyslexic" : "Normal", font_focused);
+    ui_center(WIDTH / 2, 130, 1, UI_MUTED, "OpenDyslexic gives letters heavier bottoms and distinct shapes");
+    ui_center(WIDTH / 2, 145, 1, UI_MUTED, "to help some people with dyslexia tell them apart.");
+    ui_panel(54, 167, WIDTH - 108, 32);
+    ui_center(WIDTH / 2, 177, 1, UI_TEXT, "The quick brown fox jumps over the lazy dog.");
+    const char *note = ui_language == LANG_CHINESE || ui_language == LANG_HINDI || ui_language == LANG_ARABIC
+                     ? "OpenDyslexic changes Latin text." : "You can change these in Settings.";
+    ui_center(WIDTH / 2, 211, 1, UI_MUTED, note);
+    control_guide(246, (const ControlHint[]){
+        {BUTTON_DPAD_VERTICAL, "Choose"}, {BUTTON_DPAD_HORIZONTAL, "Adjust"},
+        {BUTTON_CONFIRM, "Continue"},
+    }, 3);
+}
+
 static void draw_options(TitleOption option)
 {
-    static const char *const names[] = {"Music", "Sound effects"};
+    static const char *const names[] = {"Music", "Sound effects", "Reading font", "Language"};
     static const char *const about[] = {
         "Background music in menus and games", "Sounds for moves, hits and menus",
+        "OpenDyslexic uses heavier bottoms and distinct letter shapes", "Choose your language",
     };
     const char *const values[] = {
         audio_music_enabled() ? "On" : "Off", audio_effects_enabled() ? "On" : "Off",
+        ui_font_preference == UI_FONT_DYSLEXIC ? "OpenDyslexic" : "Normal", language_names[ui_language],
     };
-    ui_panel(76, 56, 328, 140);
+    ui_panel(64, 56, 352, 177);
     label(92, 66, 2, UI_TEXT, "Settings");
     label(92, 88, 1, sky, about[option]);
     for (int i = 0; i < TITLE_OPTION_COUNT; ++i)
         draw_setting(88, 106 + i * 30, 304, names[i], values[i], i == (int)option);
-    label(92, 174, 1, UI_MUTED, "Game options are on each game's setup screen.");
 }
 
 /* ---- Corner buttons: settings and trophies ---- */

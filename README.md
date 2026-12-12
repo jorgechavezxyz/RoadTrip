@@ -14,6 +14,13 @@ Web-style arenas, six board games and six card games, all in one homebrew launch
 
 </div>
 
+## What’s new in v0.10.0
+
+- **Chess clocks and move review.** Set the starting time and increment before a match. Press **L** to look back, use **Left/Right** to step through positions, and press **R** to jump to the live board.
+- **Five languages and a reading font choice.** Choose English, Mandarin Chinese (Simplified), Hindi, Spanish or Standard Arabic on first launch. Action labels follow the selected language, while controller markings such as **A**, **L** and **START** keep their original lettering. OpenDyslexic is available for English and Spanish.
+- **Full-size 3DS top screen.** The game now renders directly at **400×240** with clearer UI text and no internal letterboxing.
+- **Steadier Slant camera and safer save overwrites.** The camera tracks the ball through drops and tunnels, and the previous save can survive an interrupted overwrite.
+
 ## The games
 
 | Web games | Board games | Card games |
@@ -44,7 +51,7 @@ Every game has bots with adjustable difficulty, 40 achievements across the colle
 
 ### Nintendo 3DS
 
-The 3DS version plays the same games on the top screen and turns the touch screen into a second display: a tappable mini board and move list for board games, touch buttons for every control, live leaderboards for the arena games, and stats panels everywhere else.
+The 3DS version plays the same games at 400×240 on the top screen. The touch screen shows a tappable mini board and move list for board games, touch controls, arena leaderboards and game stats. In Chess it also shows the clocks and a **Live** button during move review.
 
 <table>
 <tr>
@@ -141,6 +148,12 @@ Special tiles: Fracture tiles crack when you stand on them and fall away, settin
 
 The physics run at a fixed 120 Hz. `tests/voidrun_core/run.sh` builds the physics and level builder on your computer and checks them without the PSP: jump heights for every runner and each runner's trait, the jump buffer, Surface Shift all the way round every tunnel shape, no shift without contact or across a hole, shadows, shape changes, Fracture, slopes, prisms, determinism, and a reachability walk over 60 Beyond the Rim seeds of 4 km and all 60 campaign levels using only the jumps and sideways speed the physics just measured. A second program checks the camera (the runner's feet sit about 80% down the screen, centred) and the per-frame vertex count with drawing stubbed out. Neither checks how the game looks or plays on a PSP.
 
+### Chess
+
+In Chess setup, choose **Untimed** or **1–60 minutes per side** using the available clock presets. A timed game can add up to **30 seconds per completed move**. The active clock runs during move review. Pause and local pass-and-play handoffs stop both clocks.
+
+After a move, press **L** to look back. Use **Left** and **Right** to step through positions, or press **R** to jump back to the live board. Review works after the match ends. It preserves the actual moves, clock and turn, and keeps up to the latest 513 positions. Saves made before move review was added can still load and recover the last move when available.
+
 ### Slant
 
 Steer a ball down an endless track through a wireframe city, all in neon green, black and red. The ball is a black globe whose green grid lines roll with it; the platforms and towers are solid black with glowing green grids. The ball rolls by itself and keeps speeding up; steering left and right with the D-pad or the analog nub is the only control, and the nub steers harder the further you push it. Steering has momentum, so the ball slides a little.
@@ -195,7 +208,7 @@ $DEVKITPRO/portlibs/3ds/bin/arm-none-eabi-cmake -S platform/3ds -B build-3ds
 make -C build-3ds
 ```
 
-The build produces `build-3ds/Roadtrip.3dsx`. If [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/diasurgical/bannertool) are on the PATH (or in `~/.local/ctr-tools`), it also produces `build-3ds/Roadtrip.cia`, using `platform/3ds/roadtrip.rsf` and the banner and chime from `tools/make_banner_3ds.py`. Set the version with `-DCIA_VERSION=0.9.1`. The QR code in `docs/qr_cia.png` was made with [segno](https://pypi.org/project/segno/): `python3 -c "import segno; segno.make('https://github.com/jorgechavezxyz/RoadTrip/releases/latest/download/Roadtrip.cia', error='m').save('docs/qr_cia.png', scale=8, border=3)"`. The 3DS version shares every game's source with the PSP one. `platform/3ds/` holds the citro3d drawing back end, input, the lower screen, and small stand-ins for the PSP headers the games include. The top screen shows the PSP's 480×272 frame scaled to fit the 400×240 top screen; the lower screen is drawn separately by `platform/3ds/bottom_3ds.c`.
+The build produces `build-3ds/Roadtrip.3dsx`. If [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/diasurgical/bannertool) are on the PATH (or in `~/.local/ctr-tools`), it also produces `build-3ds/Roadtrip.cia`, using `platform/3ds/roadtrip.rsf` and the banner and chime from `tools/make_banner_3ds.py`. Set the version with `-DCIA_VERSION=0.10.0`. The QR code in `docs/qr_cia.png` was made with [segno](https://pypi.org/project/segno/): `python3 -c "import segno; segno.make('https://github.com/jorgechavezxyz/RoadTrip/releases/latest/download/Roadtrip.cia', error='m').save('docs/qr_cia.png', scale=8, border=3)"`. The 3DS version shares every game's source with the PSP one. `platform/3ds/` holds the citro3d drawing back end, input, the lower screen, and small stand-ins for the PSP headers the games include. The top screen renders directly at 400×240. Shared layouts use a 480×288 coordinate space on 3DS to match the native aspect ratio. The 320×240 lower screen is drawn separately by `platform/3ds/bottom_3ds.c`.
 
 ### Benchmark
 
@@ -207,7 +220,11 @@ Each game supplies a `Game` descriptor with its name, description, and callbacks
 
 Source code and built-in artwork are available under the MIT license.
 
-The interface uses [Libre Bodoni](https://github.com/googlefonts/Libre-Bodoni) for headings and [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) for small text. See `LICENSE-LIBRE-BODONI` and `LICENSE-NOTO-SANS`. The PSP build includes pre-rendered glyphs, so it needs no font files at runtime.
+On the first launch after the language update, choose English, Mandarin Chinese (Simplified Chinese), Hindi, Spanish or Standard Arabic, and choose Normal or OpenDyslexic. The choices are also in **Settings → Language** and **Settings → Reading font**. OpenDyslexic gives letters heavier bottoms and distinct shapes that may help some people with dyslexia tell them apart. Action labels beside controller icons use the chosen language and reading font. The controller symbols, including A/B/X/Y, L/R, START and SELECT, and game logo art keep their original lettering. The alternate reading font supports English and Spanish. Simplified Chinese, Devanagari and Arabic text use the corresponding Noto faces.
+
+Normal uses [Libre Bodoni](https://github.com/googlefonts/Libre-Bodoni) for headings and [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) for small text. The alternate face uses [OpenDyslexic Regular](https://opendyslexic.org/). Both builds include pre-rendered glyphs. See `LICENSE-LIBRE-BODONI`, `LICENSE-NOTO-SANS` and `LICENSE-OPENDYSLEXIC`.
+
+To regenerate the alternate glyphs, run `python3 tools/make_ui_fonts.py --opendyslexic OpenDyslexic-Regular.otf src/ui_font_data.h src/ui_font_dyslexic_data.h` with Pillow and the Regular OTF from [the upstream revision used for the glyphs](https://github.com/antijingoist/opendyslexic/blob/1824da5c0e41dc3e13ffc7f3a636dcaf695d61b7/compiled/OpenDyslexic-Regular.otf).
 
 The XMB icon, `assets/ICON0.PNG`, is drawn by `tools/make_icon.py` and the 3DS icon, `assets/icon_3ds.png`, by `tools/make_icon_3ds.py`; the game's synthesized sound clips come from `tools/make_sounds.py`.
 
@@ -220,3 +237,10 @@ The title screen uses [Game Music Loop 6 by XtremeFreddy](https://pixabay.com/so
 Voidrun plays [ZenoStar by Centurion_of_war](https://opengameart.org/node/126662) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The in-game version is downmixed, resampled, and encoded for handheld playback.
 
 Navigation, stat confirmation, denied actions, panel opening, and card draws use [Kenney Interface Sounds](https://kenney.nl/assets/interface-sounds) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The clips come from `click_001`, `confirmation_001`, `error_001`, `open_001`, and `drop_001`. The other tracks and synthesized cues are original to Roadtrip.
+
+
+### Updating translations
+
+The English display strings and translations are in `src/locales/messages.json`. Each row is ordered Simplified Chinese, Hindi, Spanish, Standard Arabic. A marker such as `qz00zq` refers to the corresponding value in a formatted message (starting at zero). Markers can move to follow the grammar of the translation. Save files continue to use their original strings and byte layouts.
+
+The initial translations were machine-assisted. To regenerate the shaped glyph data, install `freetype-py`, `uharfbuzz` and `python-bidi` in the build environment and supply the corresponding [Noto font files](https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl) as `zh.ttf` (Noto Sans SC), `hi.ttf` (Noto Sans Devanagari), `es.ttf` (Noto Sans) and `ar.ttf` (Noto Sans Arabic), alongside `OpenDyslexic-Regular.otf`. Then run `python3 tools/make_locale_data.py src/locales/messages.json FONT_DIRECTORY src/locales/data.h`. The release builds include the shaped glyphs and work offline.

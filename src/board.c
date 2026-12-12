@@ -17,7 +17,7 @@
 typedef struct { float x, y, z; } Point3;
 typedef struct { float height, radius; } Ring;
 typedef enum {
-    PLAYING, PLAYER_WON, BOT_WON, DRAW_STALEMATE, DRAW_MATERIAL, DRAW_REPETITION, DRAW_QUIET
+    PLAYING, PLAYER_WON, BOT_WON, DRAW_STALEMATE, DRAW_MATERIAL, DRAW_REPETITION, DRAW_QUIET, DRAW_TIMEOUT
 } Result;
 
 /* Turned pieces, marks and shadows are 12-sided: on these screens a piece is
@@ -37,6 +37,21 @@ static bool local_players, handoff, flipped;
 /* The benchmark sets this: the bots play both sides. */
 bool board_autoplay;
 static bool recent_squares[BOARD_SQUARES];
+
+static ChessControl next_chess_control;
+static ChessClock chess_clock;
+static ChessHistory chess_history;
+static uint32_t clock_tick;
+static bool reviewing;
+static unsigned review_ply;
+
+void board_set_chess_control(ChessControl control) { next_chess_control = control; }
+void board_sync_chess_clock(void) { clock_tick = sceKernelGetSystemTimeLow(); }
+
+static const ChessSnapshot *review_snapshot(void)
+{
+    return reviewing ? chess_history_at(&chess_history, review_ply) : NULL;
+}
 
 /* Replay of the last move (L): the board as it stood before, then the piece
  * gliding (or dropping) onto its square, then the board as it is now. */
@@ -111,6 +126,7 @@ static struct { Point3 at; unsigned age; Color color; } ripples[RIPPLE_MAX];
 static void start_move_animation(const int8_t *before, const int8_t *after, int from, int to,
                                  int castle_from, int castle_to);
 static void clear_animation(void);
+static bool step_chess_clock(void);
 
 BoardTitle board_current_title(void) { return game_choice; }
 
@@ -243,6 +259,13 @@ static void start_match(void)
 {
     celebrate_stop();
     board_start(&position, mode);
+    if (mode == BOARD_CHESS) {
+        ChessControl control = chess_clock.control; /* retry the same time control */
+        chess_clock_start(&chess_clock, control);
+        chess_history_start(&chess_history, &position, 0);
+        board_sync_chess_clock();
+    }
+    reviewing = false;
     history_turn = 0;
     cursor = mode == BOARD_CHESS ? 52 : 42;
     selected = promotion_square = -1;
@@ -262,6 +285,7 @@ static void start_match(void)
 
 static void play_move(BoardMove move)
 {
+    if (mode == BOARD_CHESS && step_chess_clock()) return;
     int previous_side = position.side;
     bool continuation = position.chain >= 0;
     bool capture = position.squares[move.to] || (move.flags & (MOVE_PASSANT | MOVE_JUMP));
@@ -317,7 +341,12 @@ static void play_move(BoardMove move)
     replay_ready = true;
     replay_t = 0;
     board_play(&position, mode, move);
-    start_move_animation(before, position.squares, move.from, move.to, castle_from, castle_to);
+    if (mode == BOARD_CHESS) {
+        chess_clock_moved(&chess_clock, previous_side);
+        chess_history_add(&chess_history, &position, move);
+        if (reviewing && review_ply < chess_history.first) review_ply = chess_history.first;
+    }
+    if (!reviewing) start_move_animation(before, position.squares, move.from, move.to, castle_from, castle_to);
     last_move = move;
     last_move.from = first_square;
     have_last = true;
@@ -457,12 +486,12 @@ static bool match_finished(void)
 
 static bool run_ended(void)
 {
-    return !handoff && match_finished();
+    return !handoff && !reviewing && match_finished();
 }
 
 static void begin_selected(void)
 {
-    handoff = flipped = false;
+    handoff = flipped = reviewing = false;
     camera_dirty = true;
     if (extended()) {
         paused = false;
@@ -488,6 +517,7 @@ static void open_game(uint32_t seed, Difficulty value)
     (void)value;
     random_state = seed ? seed : 1;
     overhead = false;
+    chess_clock.control = next_chess_control;
     begin_selected();
 }
 
@@ -508,8 +538,69 @@ static unsigned board_direction(unsigned direction)
     }
 }
 
+static bool step_chess_clock(void)
+{
+    uint32_t now = sceKernelGetSystemTimeLow();
+    uint32_t elapsed = now - clock_tick;
+    clock_tick = now;
+    if (paused || handoff || result != PLAYING || !chess_clock_tick(&chess_clock, position.side, elapsed)) return false;
+    int winner = -position.side;
+    result = !chess_can_win_on_time(&position, winner) ? DRAW_TIMEOUT :
+             winner == BOARD_LIGHT ? PLAYER_WON : BOT_WON;
+    selected = promotion_square = -1;
+    check_square = -1;
+    memset(threatened, 0, sizeof(threatened));
+    clear_animation();
+    bot_started = log_open = false;
+    mesh_dirty = true;
+    audio_play(result == DRAW_TIMEOUT ? SFX_DRAW : winner == BOARD_LIGHT || local_players ? SFX_BOARD_WIN : SFX_BOARD_LOSS);
+    return true;
+}
+
+/* Review reads snapshots only. A bot can finish its turn behind the review,
+ * and the live clock keeps running on the actual side to move. */
+static bool step_chess_review(Input input)
+{
+    if (reviewing && (input.pressed & (PSP_CTRL_RTRIGGER | PSP_CTRL_CIRCLE))) {
+        reviewing = false;
+        repeated_direction = 0;
+        audio_play(SFX_CONFIRM);
+        return true;
+    }
+    if (input.pressed & PSP_CTRL_LTRIGGER) {
+        unsigned at = reviewing ? review_ply : chess_history.last;
+        if (chess_history.ready && at > chess_history.first) {
+            review_ply = at - 1;
+            reviewing = true;
+            log_open = false;
+            clear_animation();
+            audio_play(SFX_MENU);
+        }
+        return true;
+    }
+    if (!reviewing) return false;
+
+    unsigned direction = cursor_direction(input);
+    if ((direction & PSP_CTRL_LEFT) && review_ply > chess_history.first) --review_ply;
+    if ((direction & PSP_CTRL_RIGHT) && review_ply < chess_history.last) ++review_ply;
+    if (review_ply == chess_history.last) {
+        reviewing = false;
+        repeated_direction = 0;
+    }
+    return true;
+}
+
 static void step(Input input)
 {
+    if (game_choice == BOARD_TITLE_CHESS) {
+        if (step_chess_clock()) return;
+        if (!paused && !(input.pressed & PSP_CTRL_START) && step_chess_review(input)) {
+            if (reviewing && !handoff && result == PLAYING && !local_players &&
+                (position.side == BOARD_DARK || board_autoplay)) place_bot_move();
+            return;
+        }
+        if (reviewing && match_finished()) return;
+    }
     if (run_ended()) {
         if (input.pressed & PSP_CTRL_CROSS) begin_selected();
         return;
@@ -557,7 +648,7 @@ static void step(Input input)
         if (!(input.pressed & PSP_CTRL_LTRIGGER)) return;
         log_open = false;
     }
-    if ((input.pressed & PSP_CTRL_LTRIGGER) && replay_ready) {
+    if (game_choice != BOARD_TITLE_CHESS && (input.pressed & PSP_CTRL_LTRIGGER) && replay_ready) {
         clear_animation();
         replay_t = 1;
         mesh_dirty = true;
@@ -1933,7 +2024,8 @@ static void build_surface(void)
 
 static void build_classic_marks(void)
 {
-    bool turn = result == PLAYING && (local_players || position.side == BOARD_LIGHT);
+    const ChessSnapshot *snapshot = review_snapshot();
+    bool turn = !snapshot && result == PLAYING && (local_players || position.side == BOARD_LIGHT);
     bool cues_shown = turn && !anim_t && !replay_t;
     uint8_t cues[64] = {0};
     if (cues_shown) move_cues(cues);
@@ -1943,13 +2035,14 @@ static void build_classic_marks(void)
     for (int at = 0; at < 64; ++at) {
         float x = at % 8 - 4, z = 3 - at / 8;
         Point3 center = {x+.5f,0,z+.5f};
-        bool recent = have_last && (local_players ? recent_squares[at] :
-                                   (last_move.from == at || last_move.to == at));
+        bool recent = snapshot ? snapshot->from == at || snapshot->to == at :
+                      have_last && (local_players ? recent_squares[at] :
+                                    (last_move.from == at || last_move.to == at));
         if (recent) blend_rect(&mark_mesh, x + .02f, z + .02f, x + .98f, z + .98f, RGB(255,190,84), .34f);
-        if (at == check_square) {
+        if (!snapshot && at == check_square) {
             glow_disk(&glow_mesh, center, .7f, warn_color, .45f + .35f * beat, 0, 0, 0, 0);
             glow_ring(&glow_mesh, center, .36f, .52f, warn_color, .9f);
-        } else if (threatened[at]) {
+        } else if (!snapshot && threatened[at]) {
             corner_brackets(&mark_mesh, center, .47f, .47f, .17f, .05f, warn_color, .5f + .45f * beat);
         }
         if (cues[at]) {
@@ -2262,7 +2355,10 @@ static void update_board_meshes(void)
     for (unsigned i = 0; i < 64; ++i) cell_tall[i] = 1;
     float_tall = float_tall2 = 1;
     bool moving = false;
-    if (replay_t) {
+    const ChessSnapshot *snapshot = review_snapshot();
+    if (snapshot) {
+        shown_cells = snapshot->squares;
+    } else if (replay_t) {
         memcpy(replay_cells, replay_t <= REPLAY_BEFORE + REPLAY_MOVE ? replay_before : cells, count);
         if (replay_t > REPLAY_BEFORE && replay_t <= REPLAY_BEFORE + REPLAY_MOVE) {
             float e = (replay_t - REPLAY_BEFORE) / (float)REPLAY_MOVE;
@@ -2291,7 +2387,7 @@ static void update_board_meshes(void)
     }
     /* the selected piece rises off the board, and settles when let go */
     int want = -1;
-    if (!anim_t && !replay_t) {
+    if (!snapshot && !anim_t && !replay_t) {
         if (tables) {
             if (!view->result && !view->review && (local_players || view->position.side > 0)) want = view->selected;
         } else if (result == PLAYING && (local_players || position.side == BOARD_LIGHT)) {
@@ -2344,7 +2440,7 @@ const char *board_title_name(BoardTitle choice)
 static const char *result_text(void)
 {
     static const char *const text[] = {
-        "", "You win", "Bot wins", "Stalemate", "Insufficient material", "Repeated position", "No progress"
+        "", "You win", "Bot wins", "Stalemate", "Insufficient material", "Repeated position", "No progress", "No mating material"
     };
     return text[result];
 }
@@ -2393,8 +2489,10 @@ void board_panel_hints(const ControlHint *hints, unsigned count)
     rect(BOARD_PANEL_TEXT, top - 6, BOARD_PANEL_INNER, 1, UI_BORDER);
     for (unsigned i = 0; i < count; ++i) {
         bool primary = i == 0 && hints[i].button == BUTTON_CONFIRM;
-        prompt(BOARD_PANEL_TEXT - 1, top + (int)i * 17, hints[i].button,
-               primary ? paper : muted, hints[i].action);
+        int y = top + (int)i * 17, x = BOARD_PANEL_TEXT - 1;
+        Color color = primary ? paper : muted;
+        int icon = button_icon(x, y, hints[i].button, color);
+        ui_label_fit(x + icon + 5, y + 3, BOARD_PANEL_INNER - icon - 4, color, hints[i].action);
     }
 }
 
@@ -2408,18 +2506,59 @@ void board_panel_result(const char *title, const char *detail, MenuAction focus)
               "Title", BUTTON_BACK, focus == MENU_PICKER);
 }
 
+static bool chess_timed(void)
+{
+    return game_choice == BOARD_TITLE_CHESS && chess_clock.control.minutes;
+}
+
+static void draw_chess_clock(int side, int x, int y, int width, int height)
+{
+    unsigned seconds = chess_clock_seconds(&chess_clock, side);
+    bool active = result == PLAYING && !paused && !handoff && position.side == side;
+    char text[16];
+    snprintf(text, sizeof(text), "%u:%02u", seconds / 60, seconds % 60);
+    ui_card(x, y, width, height, active);
+    int mid = y + height / 2;
+    disk(x + 12, mid, 5, side == BOARD_LIGHT ? paper : muted);
+    if (side == BOARD_DARK) disk(x + 12, mid, 3, RGB(36, 30, 26));
+    ui_center(x + (width + 19) / 2, mid - 4, 1, seconds <= 10 ? capture_color : active ? gold : paper, text);
+}
+
+static void draw_panel_clocks(int y)
+{
+    draw_chess_clock(BOARD_LIGHT, BOARD_PANEL_TEXT, y, BOARD_PANEL_INNER, 16);
+    draw_chess_clock(BOARD_DARK, BOARD_PANEL_TEXT, y + 18, BOARD_PANEL_INNER, 16);
+}
+
+static bool can_review_chess(void)
+{
+    return game_choice == BOARD_TITLE_CHESS && chess_history.ready && chess_history.last > chess_history.first;
+}
+
 static void draw_match_panel(MenuAction focus)
 {
     char text[32];
     const int x = BOARD_PANEL_TEXT;
     board_panel_header(board_title_name(game_choice), bot_level);
+    if (reviewing) {
+        ui_label_fit(x, 76, BOARD_PANEL_INNER, gold, "Move review");
+        snprintf(text, sizeof(text), "Position %u / %u", review_ply, (unsigned)chess_history.last);
+        ui_label_fit(x, 92, BOARD_PANEL_INNER, paper, text);
+        if (chess_timed()) draw_panel_clocks(111);
+        board_panel_hints((const ControlHint[]){{BUTTON_DPAD_HORIZONTAL, "Browse"},
+                                               {BUTTON_R, "Live"}}, 2);
+        return;
+    }
     if (result != PLAYING) {
         const char *title = result >= DRAW_STALEMATE ? "Draw" :
                             !local_players ? result_text() :
                             result == PLAYER_WON ? "Player 1 wins" : "Player 2 wins";
         const char *detail = result >= DRAW_STALEMATE ? result_text() :
-                             mode == BOARD_CHESS ? "Checkmate" : "";
+                             mode == BOARD_CHESS ? (chess_clock.timeout ? "Time expired" : "Checkmate") : "";
         board_panel_result(title, detail, focus);
+        if (chess_timed()) draw_panel_clocks(193);
+        if (can_review_chess())
+            board_panel_hints((const ControlHint[]){{BUTTON_L, "Review"}}, 1);
         return;
     }
 
@@ -2436,16 +2575,19 @@ static void draw_match_panel(MenuAction focus)
     else label(x, 94, 1, muted, mode == BOARD_CHESS ? (light ? "Play white" : "Play black") :
                                light ? "Play red" : "Play dark");
 
+    bool timed = chess_timed();
+    if (timed) draw_panel_clocks(107);
     if (promotion_square >= 0) {
-        label(x, 120, 1, paper, "Promote pawn");
+        int shift = timed ? 26 : 0;
+        ui_label_fit(x, 120 + shift, BOARD_PANEL_INNER, paper, "Promote pawn");
         for (int i = 0; i < 4; ++i) {
             int left = x + (i % 2) * 31;
-            int top = 136 + (i / 2) * 21;
+            int top = 136 + shift + (i / 2) * 21;
             static const char *const initials[] = {"Q","R","B","N"};
             ui_card(left, top, 27, 18, i == promotion_choice);
             ui_center(left + 13, top + 4, 1, paper, initials[i]);
         }
-        label(x, 181, 1, gold, piece_names[promotions[promotion_choice]]);
+        if (!timed) label(x, 181, 1, gold, piece_names[promotions[promotion_choice]]);
 #ifdef __3DS__
         board_panel_hints((const ControlHint[]){{BUTTON_CONFIRM, "Promote"}, {BUTTON_BACK, "Cancel"},
                                                 {BUTTON_DPAD_HORIZONTAL, "Piece"}}, 3);
@@ -2458,13 +2600,13 @@ static void draw_match_panel(MenuAction focus)
     int piece = abs(position.squares[cursor]);
     snprintf(text, sizeof(text), "%c%d  %s", 'a' + cursor % 8, 8 - cursor / 8,
              piece == CROWN ? "Crown" : piece_names[piece]);
-    board_panel_detail(119, paper, text);
-    if (have_last) {
+    if (!timed) board_panel_detail(119, paper, text);
+    if (have_last && game_choice != BOARD_TITLE_CHESS) {
         snprintf(text, sizeof(text), "%c%d - %c%d", 'a' + last_move.from % 8,
                  8 - last_move.from / 8, 'a' + last_move.to % 8, 8 - last_move.to / 8);
         label(x, 146, 1, muted, text);
     }
-    ControlHint hints[5];
+    ControlHint hints[6];
     unsigned count = 0;
     if (human) {
         hints[count++] = (ControlHint){BUTTON_CONFIRM, selected >= 0 ? "Move" : "Select"};
@@ -2472,6 +2614,7 @@ static void draw_match_panel(MenuAction focus)
     }
     hints[count++] = (ControlHint){BUTTON_TRIANGLE, "View"};
     hints[count++] = (ControlHint){BUTTON_SELECT, "Moves"};
+    if (can_review_chess()) hints[count++] = (ControlHint){BUTTON_L, "Review"};
     hints[count++] = (ControlHint){BUTTON_START, "Menu"};
     board_panel_hints(hints, count);
 }
@@ -2499,6 +2642,12 @@ static void draw_handoff(void)
     ui_center(WIDTH / 2, 157, 1, UI_MUTED,
               second ? "Pass the " CONSOLE_NAME " to Player 2" : "Pass the " CONSOLE_NAME " to Player 1");
     ui_action(175, 184, 130, 27, "Continue", BUTTON_CONFIRM, true);
+    if (chess_timed()) {
+        draw_chess_clock(BOARD_LIGHT, WIDTH / 2 - 80, 217, 76, 20);
+        draw_chess_clock(BOARD_DARK, WIDTH / 2 + 4, 217, 76, 20);
+    }
+    if (can_review_chess())
+        control_guide(252, (const ControlHint[]){{BUTTON_L, "Review"}, {BUTTON_CONFIRM, "Continue"}}, 2);
 }
 
 /* Taken pieces as small chips above the board: the dark side's losses on
@@ -2598,7 +2747,7 @@ static void draw_move_log(void)
     }
     int hy = y + height - 16;
     prompt(x + 8, hy, BUTTON_DPAD_VERTICAL, UI_MUTED, "Scroll");
-    prompt(x + 82, hy, BUTTON_L, UI_MUTED, "Replay");
+    prompt(x + 82, hy, BUTTON_L, UI_MUTED, game_choice == BOARD_TITLE_CHESS ? "Review" : "Replay");
     prompt(x + 150, hy, BUTTON_BACK, UI_MUTED, "Close");
 }
 
@@ -2620,18 +2769,21 @@ static void draw_move_column(int x, int y, int w, int h)
     if (!log_count) ui_center(x + w / 2, y + 40, 1, UI_MUTED, "No moves yet");
     /* newest last, like a score sheet; two columns where there is room */
     int columns = w >= 150 ? 2 : 1, per_column = visible, shown = columns * per_column;
-    int first = (int)log_count > shown ? (int)log_count - shown : 0;
-    for (int index = first; index < (int)log_count; ++index) {
+    int active = (int)log_count - 1;
+    if (reviewing) active -= (int)(chess_history.last - review_ply);
+    int first = active + 1 > shown ? active + 1 - shown : 0;
+    for (int index = first; index < (int)log_count && index - first < shown; ++index) {
         int slot = index - first, cx = x + 6 + (slot / per_column) * ((w - 12) / columns);
         int ty = y + 26 + (slot % per_column) * row;
-        bool newest = index == (int)log_count - 1;
+        bool selected_move = index == active;
         snprintf(text, sizeof(text), "%d", index + 1);
-        int nx = columns == 1 ? 16 : 22;
+        int nx = columns == 1 ? 12 : 22;
         label(cx + nx - label_width(1, text), ty, 1, UI_MUTED, text);
         bool light = move_log[index].side > 0;
         if (extended() && (table_view()->game == GO || table_view()->game == REVERSI)) light = !light; /* first plays black */
         disk(cx + nx + 9, ty + 4, 3, light ? RGB(240, 226, 196) : RGB(70, 62, 58));
-        label(cx + nx + 16, ty, 1, newest ? gold : paper, move_log[index].text);
+        ui_label_fit(cx + nx + 16, ty, (w - 12) / columns - nx - 16,
+                     selected_move ? gold : paper, move_log[index].text);
     }
 }
 
@@ -2642,7 +2794,7 @@ static int mini_x, mini_y, mini_cell;
 
 static bool mini_board_live(void)
 {
-    if (run_ended() || paused || handoff || replay_t || log_open) return false;
+    if (run_ended() || paused || handoff || replay_t || log_open || reviewing) return false;
     return local_players || active_side() == BOARD_LIGHT;
 }
 
@@ -2659,9 +2811,10 @@ static void draw_mini_board(int x, int y, int max_w, int max_h)
     mini_x = x;
     mini_y = y;
     mini_cell = cell;
-    const int8_t *cells = tables ? view->position.cells : position.squares;
-    int cursor_at = tables ? view->cursor : cursor;
-    int picked = tables ? view->selected : selected;
+    const ChessSnapshot *snapshot = review_snapshot();
+    const int8_t *cells = snapshot ? snapshot->squares : tables ? view->position.cells : position.squares;
+    int cursor_at = snapshot ? -1 : tables ? view->cursor : cursor;
+    int picked = snapshot ? -1 : tables ? view->selected : selected;
     bool points = tables && (game == GO || game == XIANGQI); /* played on the lines, not in the squares */
     const ThemeColors *colors = theme();
     Color wood = tables && game == GO ? colors->go : colors->wood;
@@ -2699,7 +2852,7 @@ static void draw_mini_board(int x, int y, int max_w, int max_h)
         int at = flipped ? w * h - 1 - d : d;
         int cx = x + (d % w) * cell, cy = y + (d / w) * cell;
         int mid_x = cx + cell / 2, mid_y = cy + cell / 2;
-        bool last = tables ? view->have_last && (view->last.to == at || view->last.from == at)
+        bool last = snapshot ? snapshot->from == at || snapshot->to == at : tables ? view->have_last && (view->last.to == at || view->last.from == at)
                            : have_last && (last_move.to == at || last_move.from == at);
         if (last) half_tint_rect(cx + 1, cy + 1, cell - 2, cell - 2, RGB(250, 214, 90));
         if (at == picked) {
@@ -2774,7 +2927,8 @@ static void board_bottom_panel(int top, int bottom)
     else draw_match_panel(bottom_focus);
     draw_translate(0, 0);
     int left = BOARD_PANEL_W + 12, h = bottom - top - 4;
-    int board_w = h < 150 ? h : 150;
+    int limit = game_choice == BOARD_TITLE_CHESS ? 138 : 150;
+    int board_w = h < limit ? h : limit;
     draw_mini_board(left, top + 2, board_w, h);
     int list_x = mini_x + mini_cell * (extended() ? table_width(table_view()->game) : 8) + 8;
     draw_move_column(list_x, top + 2, BOTTOM_W - 6 - list_x, bottom - top - 2);
@@ -2783,7 +2937,7 @@ static void board_bottom_panel(int top, int bottom)
 
 static void draw_view(MenuAction focus)
 {
-    if (handoff) {
+    if (handoff && !reviewing) {
         draw_handoff();
         return;
     }
@@ -2802,7 +2956,7 @@ static void draw_view(MenuAction focus)
     gpu_triangles(layers, sizeof(layers) / sizeof(*layers));
     draw_sparks();
     draw_board_labels();
-    draw_captures();
+    if (!reviewing) draw_captures();
 #ifdef __3DS__
     bottom_focus = focus;
     bottom_screen_panel(board_bottom_panel);
@@ -2858,6 +3012,8 @@ static const SaveRegion save_regions[] = {
     SAVE_REGION(overhead), SAVE_REGION(have_last), SAVE_REGION(random_state),
 };
 
+static const SaveRegion chess_save_regions[] = {SAVE_REGION(chess_history), SAVE_REGION(chess_clock)};
+
 static void save_before_save(void)
 {
     shown_kind = shown_cells == anim_cells ? 1 : shown_cells == replay_cells ? 2 : 0;
@@ -2868,6 +3024,21 @@ static void save_after_load(void)
     shown_cells = shown_kind == 1 ? anim_cells : shown_kind == 2 ? replay_cells : NULL;
     for (unsigned i = 0; i < log_count && i < LOG_MAX; ++i) move_log[i].text[sizeof(move_log[i].text) - 1] = 0;
     if (log_count > LOG_MAX) log_count = LOG_MAX;
+    reviewing = false;
+    if (game_choice == BOARD_TITLE_CHESS) {
+        if (!chess_history.ready) {
+            BoardPosition before = position;
+            if (replay_ready && log_count) {
+                unsigned ply = log_count - 1;
+                memcpy(before.squares, replay_before, sizeof(before.squares));
+                chess_history_start(&chess_history, &before, ply);
+                chess_history_add(&chess_history, &position, last_move);
+            } else chess_history_start(&chess_history, &position, log_count);
+        }
+        replay_t = 0;
+        log_open = false;
+        board_sync_chess_clock();
+    }
     bot_started = false; /* the bot's search is not saved: it thinks again */
     bot_frames = 0;
     repeated_direction = repeat_wait = 0;
@@ -2888,6 +3059,7 @@ static const SaveHooks save_hooks = {
     .version = 1, .regions = save_regions, .count = sizeof(save_regions) / sizeof(save_regions[0]),
     .before_save = save_before_save, .after_load = save_after_load, .describe = save_describe,
     .extra = table_match_save_regions, .extra_count = TABLE_MATCH_SAVE_REGIONS,
+    .appended = chess_save_regions, .appended_count = sizeof(chess_save_regions) / sizeof(chess_save_regions[0]),
 };
 
 const Game board_game = {

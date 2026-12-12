@@ -200,7 +200,9 @@ static uint8_t tun_region;
 static float orient[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1}, omega[3];
 
 /* the camera */
+static const float camera_behind = 4.4f, camera_above = 3.6f;
 static float cam_x, cam_y, cam_fov;
+static void update_camera(void);
 
 typedef struct { float x, y, vx, vy; int life; Color color; } Shard;
 static Shard shards[48];
@@ -338,7 +340,7 @@ static bool surface_at(float x, float d, float yref, Surface *s)
     return true;
 }
 
-/* Track height and centre at d, ignoring edges, for the camera and city. */
+/* Track height and centre at d, ignoring edges, for the title flyover and city. */
 static bool track_at(float d, float *cx, float *y)
 {
     int r = (int)floorf(d / GEN.row_len);
@@ -976,16 +978,16 @@ static void begin_run(void)
     score = SLANT_START_SCORE;
     ticks = 0;
     scored_row = (int)(dist / GEN.row_len);
-    dead = crashed = over = new_best = paused = picking = false;
+    dead = crashed = over = new_best = paused = picking = hit_red = false;
     end_timer = boost_timer = 0;
     hint_timer = 200;
     memset(shards, 0, sizeof(shards));
     fill_ahead();
     Surface s;
-    by = surface_at(bx, dist, -1e9f, &s) ? s.y : 0;
-    last_ground_y = by;
     /* the ball drops in from above, under the tunnel's ceiling */
-    by = fminf(s.head, by + 1.4f);
+    bool has_floor = surface_at(bx, dist, -1e9f, &s);
+    last_ground_y = has_floor ? s.y : 0;
+    by = has_floor ? fminf(s.head, s.y + 1.4f) : 1.4f;
     grounded = false;
     cam_x = 0; cam_y = by; cam_fov = 72;
     audio_play(SFX_CONFIRM);
@@ -999,6 +1001,7 @@ static void start(uint32_t seed, Difficulty difficulty_)
     begin_run();
     picking = true;
     menu_age = 0;
+    update_camera();
     audio_music(MUSIC_SLANT);
 }
 
@@ -1034,7 +1037,6 @@ static void crash(void)
     dead = crashed = true;
     end_timer = 0;
     audio_play(SFX_BREAK);
-    shatter(C_TEXT_RED, C_TEXT, 36, 3.4f);
 }
 
 /* ---- Physics ---- */
@@ -1293,7 +1295,7 @@ static void animate(void)
     fill_ahead();
 }
 
-static void step(Input input)
+static void step_game(Input input)
 {
     ++frame;
     if (picking) {
@@ -1328,6 +1330,15 @@ static void step(Input input)
     if (paused) return;
     animate();
     update_ball(input);
+}
+
+static void step(Input input)
+{
+    bool was_crashed = crashed;
+    step_game(input);
+    if (paused || over || (crashed && was_crashed)) return;
+    update_camera();
+    if (crashed) shatter(C_TEXT_RED, C_TEXT, 36, 3.4f);
 }
 
 /* ---- Rendering ---- */
@@ -1703,29 +1714,49 @@ static void draw_ball(void)
         }
 }
 
-static void set_camera(void)
+static float camera_focus_y(void)
 {
-    float behind = 4.4f, above = 3.6f;
-    float follow = picking ? by : fmaxf(by, last_ground_y - 5);
-    if (!dead || !crashed) cam_y += (follow - cam_y) * (picking ? .2f : grounded ? .35f : .18f);
+    return picking ? by : fmaxf(by, last_ground_y - 5);
+}
+
+static void set_camera_view(void)
+{
+    float height = cam_y + camera_above;
+    float distance = hypotf(bx - cam_x, camera_behind);
+    /* Keep the ball low in the frame. Its angle from the eye stays defined
+     * through gaps, unlike the height of a row farther down the track. */
+    float ball_pitch = atan2f(camera_focus_y() + P.radius - height, distance);
+    float framing = atanf(.52f * tanf(cam_fov * pi / 360.0f));
+    float pitch = clampf(ball_pitch + framing, -.68f, .08f);
+    float ahead = camera_behind + 12;
+    look_at(v3(cam_x, height, camera_behind - dist),
+            v3(lerp(cam_x, bx, .5f), height + ahead * tanf(pitch), -dist - 12), cam_fov);
+}
+
+static void update_camera(void)
+{
+    float follow = camera_focus_y();
+    cam_y += (follow - cam_y) * (picking ? .2f : grounded ? .35f : .18f);
     cam_x += (bx - cam_x) * .3f;
-    float cam_d = dist - behind;
-    /* stay under tunnel roofs */
+    float cam_d = dist - camera_behind;
     Surface s;
-    float height = cam_y + above;
-    if (surface_at(cam_x, cam_d, by, &s)) height = fmaxf(height, s.y + .9f); /* never below the track behind the ball */
-    /* under an arch, below its roof; easing down over the few units before
-     * a mouth, so the camera doesn't drop all at once going in */
-    for (int k = 0; k < 6; ++k)
-        if (surface_at(cam_x, cam_d + k, by, &s) && s.tunnel) height = fminf(height, s.head + .6f + k * .3f);
-    float ahead_cx, ahead_y;
-    float aim_y = cam_y - .6f;
-    /* high above the ball, looking down on it and the hill, aimed so the
-     * ball sits about four fifths of the way down the screen */
-    if (track_at(dist + 12, &ahead_cx, &ahead_y)) aim_y = lerp(cam_y, ahead_y, .5f) + 1.8f;
+    float height = cam_y + camera_above, floor_limit = -INFINITY;
+    /* Ease down before a tunnel mouth. Its round ceiling is lower near
+     * the sides, so use the clearance at the camera's x coordinate. */
+    for (int k = 0; k < 6; ++k) {
+        if (!surface_at(cam_x, cam_d + k, by, &s)) continue;
+        if (k == 0) floor_limit = s.y + (s.tunnel ? .3f : .9f);
+        if (!s.tunnel) continue;
+        float dx = cam_x - s.cx;
+        float ceiling = s.floor + sqrtf(TUN_IN * TUN_IN - dx * dx) - .18f;
+        height = fminf(height, ceiling + k * .45f);
+    }
+    /* Keep the constrained height in the follow state so it eases back
+     * after the camera leaves a platform or a tunnel. */
+    cam_y = fmaxf(height, floor_limit) - camera_above;
     float want_fov = 72 + clampf((speed - P.v_start) / (P.v_max - P.v_start), 0, 1) * 12;
     cam_fov += (want_fov - cam_fov) * .05f;
-    look_at(v3(cam_x, height, -cam_d), v3(cam_x * .5f + bx * .5f, aim_y, -dist - 12), cam_fov);
+    set_camera_view();
 }
 
 /* No sky, no stars: the city hangs in black. */
@@ -1829,14 +1860,14 @@ static void draw_hud(void)
 static void draw_title(int cx, int y)
 {
     static const char title[] = "SLANT";
-    int width = label_width(3, title), x = cx - width / 2;
+    int width = plain_label_width(3, title), x = cx - width / 2;
     for (int i = 0; title[i]; ++i) {
         char letter[2] = {title[i], 0};
         int drop = menu_age < 16 + i * 3 ? (16 + i * 3 - menu_age) * 5 : 0;
         int wave = (int)(sinf(menu_age * .08f + i * .7f) * 2);
-        label(x + 3, y + wave - drop + 3, 3, C_TEXT_RED, letter);
-        label(x, y + wave - drop, 3, C_TEXT, letter);
-        x += label_width(3, letter);
+        label_face(UI_FONT_NORMAL, x + 3, y + wave - drop + 3, 3, C_TEXT_RED, letter);
+        label_face(UI_FONT_NORMAL, x, y + wave - drop, 3, C_TEXT, letter);
+        x += plain_label_width(3, letter);
     }
 }
 
@@ -1858,7 +1889,6 @@ static void draw_menu(void)
 static void draw(MenuAction focus)
 {
     gpu_begin();
-    set_camera();
     draw_sky();
     draw_world();
     if (picking) { draw_menu(); return; }
@@ -1898,6 +1928,7 @@ static void save_after_load(void)
 {
     batch_n = 0;
     batch_tex = -1;
+    set_camera_view();
     audio_music(MUSIC_SLANT);
 }
 

@@ -1,3 +1,4 @@
+#include "locale.h"
 #include "celebrate.h"
 #include "achievements.h"
 #include "arcade.h"
@@ -33,6 +34,16 @@ static const Game *const games[TITLE_GAME_COUNT] = {
 static const unsigned dpad = PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_LEFT | PSP_CTRL_RIGHT;
 
 #ifndef __3DS__
+static volatile bool psp_resumed;
+
+static int power_callback(int arg1, int flags, void *arg)
+{
+    (void)arg1;
+    (void)arg;
+    if (flags & PSP_POWER_CB_RESUME_COMPLETE) psp_resumed = true;
+    return 0;
+}
+
 static int exit_callback(int arg1, int arg2, void *arg)
 {
     (void)arg1;
@@ -49,6 +60,8 @@ static int callback_thread(SceSize args, void *arg)
     int callback = sceKernelCreateCallback("Exit", exit_callback, NULL);
     if (callback >= 0)
         sceKernelRegisterExitCallback(callback);
+    int power = sceKernelCreateCallback("Power", power_callback, NULL);
+    if (power >= 0) scePowerRegisterCallback(-1, power);
     sceKernelSleepThreadCB();
     return 0;
 }
@@ -279,10 +292,20 @@ static void perf_hud(const Game *current, uint32_t step_us, uint32_t draw_us)
 }
 #endif
 
-static void adjust_title_option(TitleOption option)
+static void cycle_language(bool previous)
+{
+    int index = ui_language - LANG_ENGLISH;
+    int count = LANG_COUNT - LANG_ENGLISH;
+    ui_language = LANG_ENGLISH + (index + (previous ? count - 1 : 1)) % count;
+}
+
+static void adjust_title_option(TitleOption option, unsigned direction)
 {
     if (option == TITLE_MUSIC) audio_toggle_music();
-    else audio_toggle_effects();
+    else if (option == TITLE_EFFECTS) audio_toggle_effects();
+    else if (option == TITLE_FONT)
+        ui_font_preference = ui_font_preference == UI_FONT_DYSLEXIC ? UI_FONT_NORMAL : UI_FONT_DYSLEXIC;
+    else if (option == TITLE_LANGUAGE) cycle_language(direction & PSP_CTRL_LEFT);
 }
 
 enum { FADE_FRAMES = 11 };
@@ -298,10 +321,17 @@ typedef struct {
     uint8_t fast_cards, board_warnings, kill_feed, extras_present;
     uint8_t board_theme, theme_present; /* added later still */
     uint8_t sol_ladder, ladder_present;  /* and later: Solitaire's Ladder mode */
+    uint8_t reserved; /* the final padding byte in the previous file layout */
+    uint8_t font;
+    uint8_t font_padding[3]; /* trailing padding before the language field was added */
+    uint8_t language;
+    uint8_t language_padding[3];
+    ChessControl chess_control;
 } Settings;
 const char *const board_theme_names[THEME_COUNT] = {"Walnut", "Marble", "Tournament", "Midnight"};
 
 ArcadeOptions arcade_options = {.fast_cards = false, .board_warnings = true, .kill_feed = true};
+UiFontFace ui_font_preference = UI_FONT_NORMAL;
 #define SETTINGS_MAGIC 0x50415331u /* "PAS1" */
 
 static bool load_settings(Settings *settings)
@@ -315,6 +345,10 @@ static bool load_settings(Settings *settings)
     if (got <= offsetof(Settings, extras_present)) loaded.extras_present = 0;
     if (got <= offsetof(Settings, theme_present)) loaded.theme_present = 0;
     if (got <= offsetof(Settings, ladder_present)) loaded.ladder_present = 0;
+    if (got <= offsetof(Settings, font) || (loaded.font != UI_FONT_NORMAL && loaded.font != UI_FONT_DYSLEXIC))
+        loaded.font = UI_FONT_UNSET;
+    if (got <= offsetof(Settings, language) || loaded.language >= LANG_COUNT)
+        loaded.language = LANG_UNSET;
     fclose(file);
     if (ok) *settings = loaded;
     return ok;
@@ -355,12 +389,12 @@ static unsigned minimum_card_bots(CardTitle card, bool two_players)
     return !two_players && card != CARD_SOLITAIRE && card != CARD_21;
 }
 
-static BoardSetup move_setup_focus(BoardSetup setup, int step, unsigned tab, TitleGame arena, CardTitle card,
+static BoardSetup move_setup_focus(BoardSetup setup, int step, unsigned tab, TitleGame arena, BoardTitle board, CardTitle card,
                                    bool two_players, unsigned bots)
 {
     BoardSetup rows[SETUP_MAX_ROWS];
     TitleGame game = tab == 2 ? TITLE_CARDS : tab == 1 ? TITLE_BOARDS : arena;
-    unsigned count = launcher_setup_rows(game, card, two_players, bots, rows), at = 0;
+    unsigned count = launcher_setup_rows(game, board, card, two_players, bots, rows), at = 0;
     while (at < count && rows[at] != setup) ++at;
     if (at == count) return rows[0];
     int next = (int)at + step;
@@ -448,9 +482,13 @@ int main(void)
     MenuAction menu_focus = MENU_PRIMARY;
     bool stick_held = false;
     unsigned dpad_latched = 0;
+    ChessControl chess_control = {0};
     Settings settings;
     memset(&settings, 0, sizeof(settings));
     if (load_settings(&settings)) {
+        if (settings.font) ui_font_preference = (UiFontFace)settings.font;
+        if (settings.language) ui_language = (Language)settings.language;
+        chess_control = chess_control_valid(settings.chess_control);
         if (!settings.music == audio_music_enabled()) audio_toggle_music();
         if (!settings.effects == audio_effects_enabled()) audio_toggle_effects();
         if (settings.difficulty < DIFFICULTY_COUNT) difficulty = settings.difficulty;
@@ -488,10 +526,33 @@ int main(void)
         settings.kill_feed = arcade_options.kill_feed; settings.extras_present = 1; \
         settings.board_theme = arcade_options.board_theme; settings.theme_present = 1; \
         settings.sol_ladder = (uint8_t)sol_mode; settings.ladder_present = 1; \
+        settings.font = (uint8_t)ui_font_preference; settings.language = (uint8_t)ui_language; \
+        settings.chess_control = chess_control; \
         for (int i = 0; i < BOARD_TITLE_COUNT; ++i) settings.board_levels[i] = board_levels[i]; \
         for (int i = 0; i < CARD_TITLE_COUNT; ++i) settings.card_bots[i] = card_bots[i]; \
         save_settings(&settings); \
     } while (0)
+#ifndef BENCH
+    if (settings.language == LANG_UNSET || settings.font == UI_FONT_UNSET) {
+        bool font_focused = false;
+        if (settings.font == UI_FONT_UNSET) ui_font_preference = UI_FONT_DYSLEXIC;
+        for (;;) {
+            Input input = read_input();
+            unsigned direction = launcher_direction(input, &stick_held, &dpad_latched);
+            if (direction & PSP_CTRL_UP) font_focused = false;
+            if (direction & PSP_CTRL_DOWN) font_focused = true;
+            if (direction & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT))
+                adjust_title_option(font_focused ? TITLE_FONT : TITLE_LANGUAGE, direction);
+            if (input.pressed & PSP_CTRL_CROSS) {
+                SAVE_SETTINGS();
+                audio_play(SFX_CONFIRM);
+                break;
+            }
+            launcher_draw_initial_settings(font_focused);
+            present();
+        }
+    }
+#endif
     {
         /* An update that changed a game's saved state: its old save states
          * can't load any more, so they are deleted, and the player is told. */
@@ -530,11 +591,18 @@ int main(void)
 #endif
 #ifdef __3DS__
         /* back from the HOME menu or sleep: a game in play pauses itself */
-        if (platform_take_suspend() && current &&
-            current->pause_menu_open && !current->pause_menu_open() &&
-            !(current->run_ended && current->run_ended()) &&
-            !(current->setup_menu_open && current->setup_menu_open()))
-            input.pressed |= PSP_CTRL_START;
+        if (platform_take_suspend() && current) {
+            if (current == &board_game) board_sync_chess_clock();
+            if (current->pause_menu_open && !current->pause_menu_open() &&
+                !(current->run_ended && current->run_ended()) &&
+                !(current->setup_menu_open && current->setup_menu_open()))
+                input.pressed |= PSP_CTRL_START;
+        }
+#else
+        if (psp_resumed) {
+            psp_resumed = false;
+            if (current == &board_game) board_sync_chess_clock();
+        }
 #endif
         /* while a win card is up, buttons wait for it to finish: a press
          * would otherwise start the next game under the card */
@@ -679,13 +747,17 @@ int main(void)
                     } else {
                         two_players = setup_two_players;
                         board_levels[board] = setup_level;
+                        if (board == BOARD_TITLE_CHESS) {
+                            chess_control = launcher_chess_control;
+                            board_set_chess_control(chess_control);
+                        }
                         board_select_game(board, setup_level, two_players);
                         achievement_game_played(ACH_BOARD_SLOT + board);
                         launch = &board_game;
                     }
                 } else if (direction == PSP_CTRL_UP || direction == PSP_CTRL_DOWN) {
                     int step = direction == PSP_CTRL_DOWN ? 1 : -1;
-                    BoardSetup next = move_setup_focus(setup, step, tab, arena, card, setup_two_players, setup_level);
+                    BoardSetup next = move_setup_focus(setup, step, tab, arena, board, card, setup_two_players, setup_level);
                     if (setup != next) audio_play(SFX_MENU);
                     setup = next;
                 } else if (direction == PSP_CTRL_LEFT || direction == PSP_CTRL_RIGHT) {
@@ -701,6 +773,10 @@ int main(void)
                         audio_play(SFX_MENU);
                     } else if (setup == SETUP_THEME) {
                         arcade_options.board_theme = (arcade_options.board_theme + THEME_COUNT + change) % THEME_COUNT;
+                        audio_play(SFX_MENU);
+                    } else if (setup == SETUP_CHESS_TIME || setup == SETUP_CHESS_INCREMENT) {
+                        launcher_chess_control = chess_control_adjust(launcher_chess_control,
+                                                                     setup == SETUP_CHESS_INCREMENT, change);
                         audio_play(SFX_MENU);
                     } else if (setup == CARD_SETUP_LADDER) {
                         /* Classic, Draw Three, Daily Deal, Blitz, Ladder run */
@@ -759,7 +835,8 @@ int main(void)
                     audio_play(SFX_MENU);
                 } else if ((direction & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)) ||
                            (input.pressed & PSP_CTRL_CROSS)) {
-                    adjust_title_option(options);
+                    adjust_title_option(options, direction);
+                    if (options == TITLE_FONT || options == TITLE_LANGUAGE) SAVE_SETTINGS();
                     audio_play(SFX_MENU);
                 }
             } else {
@@ -826,6 +903,7 @@ int main(void)
                 } else if (input.pressed & PSP_CTRL_CROSS) {
                     if (tab) {
                         launcher_sol_mode = (uint8_t)sol_mode;
+                        launcher_chess_control = chess_control;
                         setup = tab == 2 && card == CARD_SOLITAIRE ? CARD_SETUP_LADDER : BOARD_SETUP_MODE;
                         setup_two_players = tab == 2 ? card_two_players : two_players;
                         setup_level = tab == 2 ? card_bots[card] : board_levels[board];

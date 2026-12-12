@@ -4,7 +4,14 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#ifdef __3DS__
+/* Shared layouts use a 480-unit width. Match the top screen's aspect so
+ * the same scale maps both axes onto its native pixels. */
+enum { TOP_W = 400, TOP_H = 240 };
+enum { WIDTH = 480, HEIGHT = WIDTH * TOP_H / TOP_W, STRIDE = 512 };
+#else
 enum { WIDTH = 480, HEIGHT = 272, STRIDE = 512 };
+#endif
 typedef uint16_t Color;
 #define RGB(r,g,b) ((Color)(((r) >> 3) | (((g) >> 2) << 5) | (((b) >> 3) << 11)))
 #define UI_BG RGB(19, 24, 30)
@@ -64,6 +71,10 @@ typedef struct {
     /* A second list, for state kept in another file (saved after regions). */
     const SaveRegion *extra;
     unsigned extra_count;
+    /* Optional trailing regions. Files written before these were added can
+     * still load, with the trailing regions zeroed before after_load(). */
+    const SaveRegion *appended;
+    unsigned appended_count;
 } SaveHooks;
 
 typedef struct {
@@ -191,11 +202,16 @@ void gpu_scene_begin(const float projection[16], const float view[16]);
 /* Copies the vertices: they need not outlive the call. */
 void gpu_scene_triangles(SceneTexture texture, SceneBlend blend, const SceneVertex *vertices, unsigned count);
 void gpu_scene_end(void);
+typedef enum { UI_FONT_UNSET, UI_FONT_NORMAL, UI_FONT_DYSLEXIC } UiFontFace;
+extern UiFontFace ui_font_preference;
+void label_face(UiFontFace face, int x, int y, int scale, Color color, const char *text);
 void label(int x, int y, int scale, Color color, const char *text);
+int plain_label_width(int scale, const char *text);
 int label_width(int scale, const char *text);
 int button_icon(int x, int y, Button button, Color color);
 void prompt(int x, int y, Button button, Color color, const char *action);
 int button_width(Button button);
+void ui_label_fit(int x, int y, int width, Color color, const char *text);
 void control_guide(int y, const ControlHint *hints, unsigned count);
 void gameplay_guide(int y, const ControlHint *hints, unsigned count);
 /* In-game control hints fade after the opening seconds on the PSP, where

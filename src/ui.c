@@ -2,6 +2,7 @@
  * guides, tabs, panels and the in-game menu. Shared by every back end. */
 #include "arcade.h"
 #include "celebrate.h"
+#include "locale.h"
 #include "ui_backend.h"
 #ifdef __3DS__
 #include "platform_3ds.h"
@@ -27,7 +28,7 @@ static const Color icon_rim = RGB(104, 114, 130), icon_fill = RGB(32, 37, 46), i
 static int button_width_sized(Button button, bool large)
 {
     if (button == BUTTON_START) return ui_icon_masks[ICON_S_PILL_RIM].width;
-    if (button == BUTTON_SELECT) return label_width(1, "SELECT") + 4;
+    if (button == BUTTON_SELECT) return plain_label_width(1, "SELECT") + 4;
     if (button == BUTTON_R || button == BUTTON_L) return ui_icon_masks[ICON(large, SHOULDER_RIM)].width;
     int side = ui_icon_masks[ICON(large, FACE_RIM)].width;
     if (button == BUTTON_DIRECTION) return side * 2 + 3;
@@ -68,7 +69,7 @@ static int draw_button(int x, int y, Button button, bool large)
             icon_layer(x, y, ICON(large, FACE_FILL), discs[button]);
             int side = ui_icon_masks[ICON(large, FACE_RIM)].width, scale = large ? 2 : 1;
             Color ink = button == BUTTON_BACK ? RGB(58, 40, 6) : RGB(255, 255, 255);
-            label(x + (side - label_width(scale, letter) + 1) / 2, y + (large ? 4 : 3), scale, ink, letter);
+            label_face(UI_FONT_NORMAL, x + (side - plain_label_width(scale, letter) + 1) / 2, y + (large ? 4 : 3), scale, ink, letter);
         }
 #else
         icon_layer(x, y, ICON(large, FACE_RIM), icon_rim);
@@ -82,19 +83,19 @@ static int draw_button(int x, int y, Button button, bool large)
         if (large) y += (ui_icon_masks[ICON_L_FACE_RIM].height - h) / 2;
         icon_layer(x, y, ICON_S_PILL_RIM, icon_rim);
         icon_layer(x, y, ICON_S_PILL_FILL, icon_fill);
-        label(x + (w - label_width(1, "START")) / 2, y + 3, 1, icon_ink, "START");
+        label_face(UI_FONT_NORMAL, x + (w - plain_label_width(1, "START")) / 2, y + 3, 1, icon_ink, "START");
         return w;
     }
     case BUTTON_SELECT: {
         /* a pill like START's, drawn to fit the longer word */
-        int w = label_width(1, "SELECT") + 4, h = ui_icon_masks[ICON_S_PILL_RIM].height;
+        int w = plain_label_width(1, "SELECT") + 4, h = ui_icon_masks[ICON_S_PILL_RIM].height;
         if (large) y += (ui_icon_masks[ICON_L_FACE_RIM].height - h) / 2;
         rect(x + 2, y, w - 4, h, icon_rim);
         rect(x, y + 2, w, h - 4, icon_rim);
         rect(x + 1, y + 1, w - 2, h - 2, icon_rim);
         rect(x + 2, y + 1, w - 4, h - 2, icon_fill);
         rect(x + 1, y + 2, w - 2, h - 4, icon_fill);
-        label(x + 2, y + 3, 1, icon_ink, "SELECT");
+        label_face(UI_FONT_NORMAL, x + 2, y + 3, 1, icon_ink, "SELECT");
         return w;
     }
     case BUTTON_L: case BUTTON_R:
@@ -137,7 +138,47 @@ void prompt(int x, int y, Button button, Color color, const char *action)
     label(x + width + 5, y + 3, 1, color, action);
 }
 
+void ui_label_fit(int x, int y, int width, Color color, const char *text)
+{
+    if (width <= 0) return;
+    if (label_width(1, text) <= width) {
+        label(x, y, 1, color, text);
+        return;
+    }
+    LocalGlyph glyphs[LOCAL_TEXT_MAX];
+    unsigned count;
+    int natural = locale_layout(text, glyphs, &count);
+    if (natural > 0) {
+        locale_draw_layout(x, y, 1, color, (float)(width * 16) / natural, glyphs, count);
+        return;
+    }
+    char shortened[64];
+    size_t length = strlen(text);
+    if (length > sizeof(shortened) - 1) length = sizeof(shortened) - 1;
+    memcpy(shortened, text, length);
+    while (length > 2) {
+        shortened[length - 2] = shortened[length - 1] = '.';
+        shortened[length] = 0;
+        if (plain_label_width(1, shortened) <= width) {
+            label_face(ui_font_preference, x, y, 1, color, shortened);
+            return;
+        }
+        --length;
+    }
+}
+
 enum { GUIDE_GAP = 5, GUIDE_SPACING = 17 };
+
+static float guide_text_scale(const ControlHint *hints, unsigned count, int limit, int fixed)
+{
+    int text_width = 0;
+    for (unsigned i = 0; i < count; ++i) {
+        fixed += button_width(hints[i].button);
+        text_width += label_width(1, hints[i].action);
+    }
+    int room = limit > fixed ? limit - fixed : 0;
+    return text_width > room ? (float)room / text_width : 1.0f;
+}
 
 void control_guide(int y, const ControlHint *hints, unsigned count)
 {
@@ -147,14 +188,19 @@ void control_guide(int y, const ControlHint *hints, unsigned count)
     bottom_screen_hints(hints, count);
     return;
 #endif
-    int width = -GUIDE_SPACING;
+    if (!count) return;
+    int fixed = (GUIDE_GAP + GUIDE_SPACING) * (int)count - GUIDE_SPACING;
+    float scale = guide_text_scale(hints, count, WIDTH - 32, fixed);
+    int width = fixed;
     for (unsigned i = 0; i < count; ++i)
-        width += button_width(hints[i].button) + GUIDE_GAP + label_width(1, hints[i].action) + GUIDE_SPACING;
+        width += button_width(hints[i].button) + (int)(label_width(1, hints[i].action) * scale);
     int x = (WIDTH - width) / 2;
     rect(16, y - 7, WIDTH - 32, 1, UI_BORDER);
     for (unsigned i = 0; i < count; ++i) {
-        prompt(x, y, hints[i].button, UI_TEXT, hints[i].action);
-        x += button_width(hints[i].button) + GUIDE_GAP + label_width(1, hints[i].action) + GUIDE_SPACING;
+        int icon = button_icon(x, y, hints[i].button, UI_TEXT);
+        int text = (int)(label_width(1, hints[i].action) * scale);
+        ui_label_fit(x + icon + GUIDE_GAP, y + 3, text, UI_TEXT, hints[i].action);
+        x += icon + GUIDE_GAP + text + GUIDE_SPACING;
     }
 }
 
@@ -165,18 +211,19 @@ void gameplay_guide(int y, const ControlHint *hints, unsigned count)
     bottom_screen_hints(hints, count);
     return;
 #endif
-    int width = 6;
+    int width = 6 + 11 * (int)count;
+    float scale = guide_text_scale(hints, count, WIDTH - 16, width);
     for (unsigned i = 0; i < count; ++i)
-        width += button_width(hints[i].button) + label_width(1, hints[i].action) + 7;
-    width += 4 * (int)count;
+        width += button_width(hints[i].button) + (int)(label_width(1, hints[i].action) * scale);
     half_tint_rect(9, y, width - 2, 18, RGB(12, 13, 15));
     half_tint_rect(8, y + 1, 1, 16, RGB(12, 13, 15));
     half_tint_rect(width + 7, y + 1, 1, 16, RGB(12, 13, 15));
     int x = 13;
     for (unsigned i = 0; i < count; ++i) {
         int icon = button_icon(x, y + 2, hints[i].button, UI_TEXT);
-        label(x + icon + 4, y + 5, 1, UI_TEXT, hints[i].action);
-        x += icon + label_width(1, hints[i].action) + 11;
+        int text = (int)(label_width(1, hints[i].action) * scale);
+        ui_label_fit(x + icon + 4, y + 5, text, UI_TEXT, hints[i].action);
+        x += icon + text + 11;
     }
 }
 

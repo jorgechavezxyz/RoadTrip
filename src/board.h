@@ -2,6 +2,7 @@
 #define BOARD_H
 
 #include "arcade.h"
+#include "chess_match.h"
 
 typedef enum {
     BOARD_TITLE_CHESS, BOARD_TITLE_CHECKERS, BOARD_TITLE_XIANGQI,
@@ -21,6 +22,8 @@ enum { BOARD_PANEL_X = 392, BOARD_PANEL_W = 84, BOARD_PANEL_TEXT = 400, BOARD_PA
 
 const char *board_title_name(BoardTitle choice);
 void board_select_game(BoardTitle game, unsigned level, bool two_players);
+void board_set_chess_control(ChessControl control);
+void board_sync_chess_clock(void);
 /* Set by the benchmark: the bots play both sides. */
 extern bool board_autoplay;
 /* The game being played (after a load, the one that was loaded). */

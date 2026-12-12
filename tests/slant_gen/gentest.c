@@ -177,6 +177,51 @@ static void determinism(void)
     }
 }
 
+static void check_camera(void)
+{
+    start(42, DIFFICULTY_NORMAL);
+    step((Input){.pressed = PSP_CTRL_CROSS});
+    for (int i = 0; i < 120; ++i) {
+        float x, y;
+        if (!project(ball_centre(), &x, &y) || y < HEIGHT * .60f || y > HEIGHT * .85f) {
+            fail("the camera lost the ball in the opening tunnel", 42, i);
+            break;
+        }
+        step((Input){0});
+    }
+    step((Input){.pressed = PSP_CTRL_START});
+    Vec3 stopped = eye;
+    for (int i = 0; i < 5; ++i) { step((Input){0}); draw(MENU_PRIMARY); }
+    if (eye.x != stopped.x || eye.y != stopped.y || eye.z != stopped.z)
+        fail("the camera moved while paused", 42, 0);
+
+    /* Moving a platform straight down 12 units ahead must not jerk the
+     * camera while the ball and near track are in exactly the same place. */
+    reset_track(42);
+    dist = 20.5f;
+    const int near = (int)((dist - camera_behind) / GEN.row_len);
+    const int far = (int)((dist + 12) / GEN.row_len);
+    rows[near] = (Row){.index = near, .kind = ROW_TRACK, .w0 = 10, .w1 = 10};
+    rows[far] = (Row){.index = far, .kind = ROW_TRACK, .w0 = 10, .w1 = 10};
+    picking = paused = dead = crashed = over = false;
+    grounded = true;
+    bx = by = last_ground_y = cam_x = cam_y = 0;
+    speed = P.v_start;
+    cam_fov = 72;
+    update_camera();
+    float pitch = view_matrix[9];
+    rows[far].y0 = rows[far].y1 = -12;
+    update_camera();
+    if (fabsf(view_matrix[9] - pitch) > .001f) fail("camera pitch changed at a distant drop", 42, 0);
+
+    /* Near the side of the tunnel, the centreline roof height is too high. */
+    rows[near].tunnel = TUN_GREEN;
+    bx = cam_x = 2.1f;
+    update_camera();
+    if (eye.y <= 0 || eye.y * eye.y + eye.x * eye.x >= TUN_IN * TUN_IN)
+        fail("the camera clipped into the tunnel arch", 42, 0);
+}
+
 int main(void)
 {
     int seeds = 300, platforms = 260;
@@ -184,6 +229,7 @@ int main(void)
     /* from 49 and 50 points: the pool changes for the next section built */
     for (int s = 1; s <= 50; ++s) { check_seed(1000 + s, 49, 40); check_seed(2000 + s, 50, 40); check_seed(3000 + s, 100, 40); }
     determinism();
+    check_camera();
     printf("groups by family, before %u points / from then:\n", POOL_CHANGE);
     for (int f = 0; f < F_SPEED; ++f) {
         printf("  %-11s %6ld %6ld\n", FAMILY[f].name, seen[0][f], seen[1][f]);

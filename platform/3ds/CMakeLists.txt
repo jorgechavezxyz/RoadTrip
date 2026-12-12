@@ -21,8 +21,8 @@ set(SRC ${ROOT}/src)
 add_executable(roadtrip
     ${SRC}/main.c ${SRC}/launcher.c ${SRC}/achievements.c ${SRC}/celebrate.c ${SRC}/blocks.c
     ${SRC}/runner.c ${SRC}/voidrun_world.c ${SRC}/voidrun_levels.c ${SRC}/slant.c ${SRC}/savestate.c
-    ${SRC}/save_panel.c ${SRC}/sol_run.c ${SRC}/ui.c ${SRC}/audio.c ${SRC}/audio_data.S ${SRC}/rivals.c
-    ${SRC}/coil.c ${SRC}/mote.c ${SRC}/mote_skins.c ${SRC}/tank.c ${SRC}/board.c ${SRC}/board_rules.c
+    ${SRC}/save_panel.c ${SRC}/sol_run.c ${SRC}/ui.c ${SRC}/locale.c ${SRC}/audio.c ${SRC}/audio_data.S ${SRC}/rivals.c
+    ${SRC}/coil.c ${SRC}/mote.c ${SRC}/mote_skins.c ${SRC}/tank.c ${SRC}/board.c ${SRC}/board_rules.c ${SRC}/chess_match.c
     ${SRC}/board_bot.c ${SRC}/table_rules.c ${SRC}/table_bot.c ${SRC}/table_match.c ${SRC}/cards.c
     ${SRC}/card_rules.c ${SRC}/card_table.c ${SRC}/card_art.S ${SRC}/bench.c
     draw_3ds.c platform_3ds.c bottom_3ds.c)
@@ -67,7 +67,7 @@ ctr_create_3dsx(roadtrip SMDH roadtrip.smdh OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/$
 # (github.com/3DSGuy/Project_CTR) and bannertool (github.com/diasurgical/
 # bannertool) on the PATH or in ~/.local/ctr-tools; without them only the
 # .3dsx is built. The banner art and chime come from tools/make_banner_3ds.py.
-set(CIA_VERSION "0.9.1" CACHE STRING "Version written into the .cia (major.minor.micro)")
+set(CIA_VERSION "0.10.0" CACHE STRING "Version written into the .cia (major.minor.micro)")
 find_program(MAKEROM makerom HINTS $ENV{HOME}/.local/ctr-tools)
 find_program(BANNERTOOL bannertool HINTS $ENV{HOME}/.local/ctr-tools)
 if(MAKEROM AND BANNERTOOL AND NOT BENCH)

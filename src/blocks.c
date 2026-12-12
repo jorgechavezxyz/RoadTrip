@@ -905,14 +905,14 @@ static void draw_title(int cx, int y)
 {
     /* each letter its own block colour, bobbing in a wave */
     static const char title[] = "Blockburst";
-    int width = label_width(3, title), x = cx - width / 2;
+    int width = plain_label_width(3, title), x = cx - width / 2;
     for (int i = 0; title[i]; ++i) {
         char letter[2] = {title[i], 0};
         int drop = setup_age < 20 + i * 3 ? (20 + i * 3 - setup_age) * 6 : 0;
         int bob = (int)(sinf(frame * .1f + i * .6f) * 2.5f);
-        label(x + 2, y + bob - drop + 2, 3, RGB(16, 10, 30), letter);
-        label(x, y + bob - drop, 3, tones[i % TONE_COUNT][1], letter);
-        x += label_width(3, letter);
+        label_face(UI_FONT_NORMAL, x + 2, y + bob - drop + 2, 3, RGB(16, 10, 30), letter);
+        label_face(UI_FONT_NORMAL, x, y + bob - drop, 3, tones[i % TONE_COUNT][1], letter);
+        x += plain_label_width(3, letter);
     }
 }
 
