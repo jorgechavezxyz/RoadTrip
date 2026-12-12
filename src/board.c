@@ -2459,23 +2459,9 @@ void board_panel_header(const char *game, unsigned level)
 
 void board_panel_detail(int y, Color color, const char *text)
 {
-    char first[40];
-    if (label_width(1, text) <= BOARD_PANEL_INNER) {
+    if (label_width(1, text) <= BOARD_PANEL_INNER)
         label(BOARD_PANEL_TEXT, y, 1, color, text);
-        return;
-    }
-
-    size_t split = 0;
-    for (size_t i = 0; text[i] && i < sizeof(first) - 1; ++i) {
-        first[i] = text[i];
-        first[i + 1] = 0;
-        if (label_width(1, first) > BOARD_PANEL_INNER) break;
-        if (text[i] == ' ') split = i;
-    }
-    if (!split) return;
-    first[split] = 0;
-    label(BOARD_PANEL_TEXT, y, 1, color, first);
-    label(BOARD_PANEL_TEXT, y + 12, 1, color, text + split + 1);
+    else ui_wrap(BOARD_PANEL_TEXT, y, BOARD_PANEL_INNER, 2, color, text);
 }
 
 void board_panel_hints(const ControlHint *hints, unsigned count)

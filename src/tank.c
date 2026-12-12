@@ -1194,6 +1194,8 @@ static void navigate_refit(Input input)
 {
     unsigned pressed = menu_direction(input);
     unsigned count = option_count();
+    if (!count) { selection = 0; return; }
+    if (selection > count) selection = count;
     if (pressed & PSP_CTRL_UP) {
         if (selection >= 2 || selection == count) {
             unsigned row = selection == count ? (count - 1) / 2 : selection / 2 - 1;
@@ -1495,11 +1497,12 @@ static DrawTriangle *fan(DrawTriangle *out, const Point *points, unsigned n, Col
 /* Draw a polygon, then optionally a second one on top, in one GPU call. */
 static void polygons(const Point *a, unsigned an, Color ac, const Point *b, unsigned bn, Color bc)
 {
+    if (an < 3 || (b && bn < 3)) return;
     unsigned need = (an - 2) + (b ? bn - 2 : 0);
     if (triangles_used + need > FIELD_TRIANGLES) return;
     DrawTriangle *first = &field_triangles[triangle_buffer][triangles_used];
     DrawTriangle *end = fan(first, a, an, ac);
-    if (b) end = fan(end, b, bn, bc);
+    if (b) fan(end, b, bn, bc);
     triangles_used += need;
     gpu_triangles(&(DrawTriangleBatch){first, need, BATCH_SOLID}, 1);
 }
@@ -1774,7 +1777,9 @@ static void draw_build_info(unsigned build, int bottom)
 
 static void draw_refit(void)
 {
-    unsigned count = option_count();
+    const unsigned count = option_count();
+    BuildId selected_build = option_build(selection);
+    bool keep = selected_build >= BUILD_COUNT;
     int footer = 49 + (int)((count + 1) / 2) * 51;
     half_tint_rect(0, 0, WIDTH, HEIGHT, UI_BG);
     ui_panel(12, 13, 210, footer + 44);
@@ -1792,11 +1797,11 @@ static void draw_refit(void)
         tank_icon(x + 45, y + 17, -0.27f, build, RGB(107, 188, 187));
         ui_center(x + 47, y + 36, 1, i == selection ? UI_TEXT : UI_MUTED, name);
     }
-    ui_card(65, footer, 104, 19, selection == count);
-    ui_center(117, footer + 5, 1, selection == count ? UI_TEXT : UI_MUTED, "Keep current");
-    const char *note = selection == count ? "Refit later with " SQUARE_NAME : builds[option_build(selection)].note;
+    ui_card(65, footer, 104, 19, keep);
+    ui_center(117, footer + 5, 1, keep ? UI_TEXT : UI_MUTED, "Keep current");
+    const char *note = keep ? "Refit later with " SQUARE_NAME : builds[selected_build].note;
     ui_center(117, footer + 26, 1, UI_MUTED, note);
-    draw_build_info(selection == count ? tanks[0].build : option_build(selection), footer + 57);
+    draw_build_info(keep ? tanks[0].build : selected_build, footer + 57);
     button_icon(20, footer + 38, BUTTON_STICK, white);
     prompt(37, footer + 38, BUTTON_DPAD, UI_MUTED, "Choose");
     prompt(104, footer + 38, BUTTON_CONFIRM, UI_TEXT, "Apply");

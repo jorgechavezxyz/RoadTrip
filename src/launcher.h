@@ -4,7 +4,8 @@
 #include "board.h"
 #include "cards.h"
 
-typedef enum { TITLE_SLITHER, TITLE_AGAR, TITLE_DIEP, TITLE_BOARDS, TITLE_CARDS, TITLE_BLOCKS, TITLE_RUNNER, TITLE_SLANT, TITLE_GAME_COUNT } TitleGame;
+typedef enum { TITLE_SLITHER, TITLE_AGAR, TITLE_DIEP, TITLE_BOARDS, TITLE_CARDS, TITLE_BLOCKS, TITLE_RUNNER, TITLE_SLANT, TITLE_COLOR_PATHS, TITLE_MAHJONG, TITLE_CRATE_SHIFT, TITLE_GAME_COUNT } TitleGame;
+enum { LAUNCHER_PUZZLE_TAB = 3, LAUNCHER_TAB_COUNT };
 /* Settings holds only what applies everywhere; each game's own options are on its setup screen. */
 typedef enum { TITLE_OPTIONS_CLOSED = -1, TITLE_MUSIC, TITLE_EFFECTS, TITLE_FONT, TITLE_LANGUAGE, TITLE_OPTION_COUNT } TitleOption;
 void launcher_draw_initial_settings(bool font_focused);

@@ -7,6 +7,7 @@
 #ifdef __3DS__
 #include "platform_3ds.h"
 #endif
+#include <stdio.h>
 #include <string.h>
 
 /* Only the mask sizes and ids are used here; the coverage is drawn by the back end. */
@@ -141,15 +142,16 @@ void prompt(int x, int y, Button button, Color color, const char *action)
 void ui_label_fit(int x, int y, int width, Color color, const char *text)
 {
     if (width <= 0) return;
-    if (label_width(1, text) <= width) {
-        label(x, y, 1, color, text);
-        return;
-    }
     LocalGlyph glyphs[LOCAL_TEXT_MAX];
     unsigned count;
     int natural = locale_layout(text, glyphs, &count);
-    if (natural > 0) {
-        locale_draw_layout(x, y, 1, color, (float)(width * 16) / natural, glyphs, count);
+    if (natural >= 0) {
+        float squeeze = natural > width * 16 ? (float)(width * 16) / natural : 1;
+        locale_draw_layout(x, y, 1, color, squeeze, glyphs, count);
+        return;
+    }
+    if (label_width(1, text) <= width) {
+        label_face(ui_font_preference, x, y, 1, color, text);
         return;
     }
     char shortened[64];
@@ -159,7 +161,7 @@ void ui_label_fit(int x, int y, int width, Color color, const char *text)
     while (length > 2) {
         shortened[length - 2] = shortened[length - 1] = '.';
         shortened[length] = 0;
-        if (plain_label_width(1, shortened) <= width) {
+        if (label_width(1, shortened) <= width) {
             label_face(ui_font_preference, x, y, 1, color, shortened);
             return;
         }
@@ -189,18 +191,23 @@ void control_guide(int y, const ControlHint *hints, unsigned count)
     return;
 #endif
     if (!count) return;
-    int fixed = (GUIDE_GAP + GUIDE_SPACING) * (int)count - GUIDE_SPACING;
-    float scale = guide_text_scale(hints, count, WIDTH - 32, fixed);
+    int spacing = GUIDE_SPACING;
+    int fixed = GUIDE_GAP * (int)count + spacing * (int)(count - 1);
+    if (guide_text_scale(hints, count, WIDTH - 20, fixed) < 1) {
+        spacing = 8;
+        fixed = GUIDE_GAP * (int)count + spacing * (int)(count - 1);
+    }
+    float scale = guide_text_scale(hints, count, WIDTH - 20, fixed);
     int width = fixed;
     for (unsigned i = 0; i < count; ++i)
         width += button_width(hints[i].button) + (int)(label_width(1, hints[i].action) * scale);
     int x = (WIDTH - width) / 2;
-    rect(16, y - 7, WIDTH - 32, 1, UI_BORDER);
+    rect(10, y - 7, WIDTH - 20, 1, UI_BORDER);
     for (unsigned i = 0; i < count; ++i) {
         int icon = button_icon(x, y, hints[i].button, UI_TEXT);
         int text = (int)(label_width(1, hints[i].action) * scale);
         ui_label_fit(x + icon + GUIDE_GAP, y + 3, text, UI_TEXT, hints[i].action);
-        x += icon + GUIDE_GAP + text + GUIDE_SPACING;
+        x += icon + GUIDE_GAP + text + spacing;
     }
 }
 
@@ -243,16 +250,50 @@ void ui_tabs(int y, int tab_width, const char *const *names, unsigned count, uns
         } else if (i && i != active + 1) {
             rect(x, y + 6, 1, h - 12, RGB(72, 98, 123));
         }
-        ui_center(x + tab_width / 2, y + 6, 1, i == active ? UI_TEXT : UI_MUTED, names[i]);
+        ui_center_fit(x + tab_width / 2, y + 6, tab_width - 12, i == active ? UI_TEXT : UI_MUTED, names[i]);
     }
     button_icon(x0 - 25, y + 3, BUTTON_L, UI_MUTED);
     button_icon(x0 + tab_width * (int)count + 6, y + 3, BUTTON_R, UI_MUTED);
+}
+
+/* Draw text wrapped to `width`, at most `lines` lines; returns the lines used. */
+int ui_wrap(int x, int y, int width, int lines, Color color, const char *text)
+{
+    int localized = locale_wrapped(x, y, width, lines, color, text);
+    if (localized >= 0) return localized;
+    char text_line[96];
+    int used = 0;
+    while (*text && used < lines) {
+        int length = 0, fit = 0;
+        while (text[length] && length < (int)sizeof(text_line) - 1) {
+            text_line[length] = text[length];
+            text_line[length + 1] = 0;
+            if (label_width(1, text_line) > width) break;
+            ++length;
+            if (!text[length] || text[length] == ' ') fit = length;
+        }
+        if (!fit) fit = length ? length : 1;
+        snprintf(text_line, sizeof(text_line), "%.*s", fit, text);
+        label(x, y + used * 12, 1, color, text_line);
+        text += fit;
+        while (*text == ' ') ++text;
+        ++used;
+    }
+    return used;
 }
 
 void ui_center(int x, int y, int scale, Color color, const char *text)
 {
     int width = label_width(scale, text);
     label(x - width / 2, y, scale, color, text);
+}
+
+void ui_center_fit(int x, int y, int width, Color color, const char *text)
+{
+    int localized = locale_layout(text, NULL, NULL);
+    int natural = localized >= 0 ? (localized + 15) / 16 : label_width(1, text);
+    if (natural > width) natural = width;
+    ui_label_fit(x - natural / 2, y, natural, color, text);
 }
 
 /* A raised panel: a soft shadow below, a fine frame and a lit top edge. */

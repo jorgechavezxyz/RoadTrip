@@ -22,7 +22,7 @@ typedef enum {
 
 /* The 17 games, for "play every game": arenas 0-2, boards 3-8, cards 9-14,
  * Blockburst 15, Voidrun 16, Slant 17. */
-enum { ACH_GAME_SLOTS = 18, ACH_SLANT_SLOT = 17, ACH_BOARD_SLOT = 3, ACH_CARD_SLOT = 9, ACH_BLOCKS_SLOT = 15, ACH_RUNNER_SLOT = 16 };
+enum { ACH_GAME_SLOTS = 21, ACH_PUZZLE_SLOT = 18, ACH_SLANT_SLOT = 17, ACH_BOARD_SLOT = 3, ACH_CARD_SLOT = 9, ACH_BLOCKS_SLOT = 15, ACH_RUNNER_SLOT = 16 };
 
 typedef struct {
     const char *name, *detail, *game;

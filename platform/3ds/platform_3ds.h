@@ -32,6 +32,8 @@ void bottom_screen_set_game(const Game *game);
 const char *launcher_blurb(const Game *game);
 /* The controls of this frame's screen: shown as touch buttons below. */
 void bottom_screen_hints(const ControlHint *hints, unsigned count);
+void bottom_screen_compact_hints(const ControlHint *hints, unsigned count);
+void bottom_screen_caption(const char *caption);
 /* A pause or end menu is up this frame (ui_game_menu); panels drawn after
  * it in the same frame read it, and so does the next frame's input. */
 void bottom_screen_menu_shown(void);
@@ -57,6 +59,8 @@ unsigned bottom_touch_held_buttons(void);
  * stylus landed on this frame, or -1. Ids are the panel's own. */
 void bottom_touch_zone(int x, int y, int w, int h, int id);
 int bottom_touch_tap(void);
+/* The current stylus point, after a panel has accepted its initial tap. */
+bool bottom_touch_position(int *x, int *y);
 /* A touch stick: a drag that starts in this area steers like the Circle
  * Pad, measured from where the stylus landed. Marked while drawing, like a
  * zone. bottom_touch_stick_read() gives the direction, -1..1 each way. */

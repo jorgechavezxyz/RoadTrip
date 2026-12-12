@@ -356,7 +356,7 @@ static void place(void)
     score += s->count;
     hand[selected] = -1;
 
-    bool row[MAXN], column[MAXN];
+    bool row[MAXN] = {0}, column[MAXN] = {0};
     int lines = 0;
     for (int i = 0; i < n; ++i) {
         row[i] = column[i] = true;
@@ -1056,6 +1056,8 @@ static void save_after_load(void)
 {
     if (opts.mode >= MODE_COUNT) opts.mode = MODE_CLASSIC;
     opts.big &= 1;
+    n = opts.big ? 10 : 8;
+    cell = opts.big ? 20 : 26;
     best = bests[opts.mode][opts.big];
     banner[sizeof(banner) - 1] = 0;
     audio_music(MUSIC_PARTY);

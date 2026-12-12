@@ -759,15 +759,12 @@ void locale_draw_layout(int x, int y, int scale, Color color, float squeeze,
 
 int plain_label_width(int scale, const char *text)
 {
-    const UiFont font = ui_fonts[0][font_size_index(scale)];
-    int width = 0;
-    for (; *text; ++text) width += font.glyphs[glyph_index((unsigned char)*text)].advance;
-    return width;
+    return label_face_width(UI_FONT_NORMAL, scale, text);
 }
 
 int label_width(int scale, const char *text)
 {
-    int width = plain_label_width(scale, text);
+    int width = label_face_width(ui_font_preference, scale, text);
     int localized = locale_layout(text, NULL, NULL);
     if (localized < 0) return width;
     return (int)(localized * locale_scale(scale) * locale_squeeze(scale, width, localized) / 16 + .5f);
@@ -783,7 +780,7 @@ void label(int x, int y, int scale, Color color, const char *text)
         return;
     }
     locale_draw_layout(x, y, scale, color,
-                       locale_squeeze(scale, plain_label_width(scale, text), width), glyphs, count);
+                       locale_squeeze(scale, label_face_width(ui_font_preference, scale, text), width), glyphs, count);
 }
 
 void label_face(UiFontFace face, int x, int y, int scale, Color color, const char *text)

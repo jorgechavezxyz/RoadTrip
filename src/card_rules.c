@@ -21,8 +21,9 @@ static int top(const CardPile *pile) { return pile->cards[pile->count - 1]; }
 static void shuffle(CardRound *round)
 {
     CardPile *deck = &round->deck;
-    for (unsigned i = deck->count - 1; i > 0; --i) {
-        unsigned j = random_index(round, i + 1);
+    for (unsigned remaining = deck->count; remaining > 1; --remaining) {
+        unsigned i = remaining - 1;
+        unsigned j = random_index(round, remaining);
         uint8_t save = deck->cards[j];
         deck->cards[j] = deck->cards[i];
         deck->cards[i] = save;
@@ -528,6 +529,7 @@ bool card_cheat_challenge(CardRound *round)
 
 void card_cheat_bot(CardRound *round)
 {
+    if (round->finished) return;
     const CardPile *hand = &round->hands[round->turn];
     unsigned seen = 0;
     for (unsigned i = 0; i < hand->count; ++i)
@@ -538,6 +540,7 @@ void card_cheat_bot(CardRound *round)
         return;
     }
     if (card_cheat_pending_win(round)) { card_cheat_play(round,0); return; }
+    if (!hand->count) return;
     uint64_t marked = 0;
     for (unsigned i = 0; i < hand->count; ++i)
         if (card_rank(hand->cards[i]) == (int)round->claim_rank)

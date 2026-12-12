@@ -27,4 +27,12 @@ static const UiFont ui_fonts[FONT_FACES][FONT_SIZES] = {
 static inline unsigned font_size_index(int scale) { return scale <= 1 ? 0 : scale == 2 ? 1 : 2; }
 static inline unsigned glyph_index(unsigned char c) { return (c >= 32 && c <= 126 ? c : '?') - 32; }
 
+static inline int label_face_width(UiFontFace face, int scale, const char *text)
+{
+    const UiGlyph *glyphs = ui_fonts[face == UI_FONT_DYSLEXIC][font_size_index(scale)].glyphs;
+    int width = 0;
+    for (; *text; ++text) width += glyphs[glyph_index((unsigned char)*text)].advance;
+    return width;
+}
+
 #endif

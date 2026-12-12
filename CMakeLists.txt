@@ -11,7 +11,7 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
-add_executable(pocket_arcade src/main.c src/launcher.c src/achievements.c src/celebrate.c src/blocks.c src/runner.c src/voidrun_world.c src/voidrun_levels.c src/slant.c src/savestate.c src/save_panel.c src/sol_run.c src/draw.c src/ui.c src/locale.c src/audio.c src/audio_data.S src/rivals.c src/coil.c src/mote.c
+add_executable(pocket_arcade src/main.c src/launcher.c src/puzzles.c src/puzzle_rules.c src/mahjong_view.c src/mahjong_modes.c src/flow_modes.c src/flow_view.c src/warehouse_modes.c src/warehouse_view.c src/achievements.c src/celebrate.c src/blocks.c src/runner.c src/voidrun_world.c src/voidrun_levels.c src/slant.c src/savestate.c src/save_panel.c src/sol_run.c src/draw.c src/ui.c src/locale.c src/audio.c src/audio_data.S src/rivals.c src/coil.c src/mote.c
     src/mote_skins.c src/tank.c src/board.c src/board_rules.c src/chess_match.c src/board_bot.c
     src/table_rules.c src/table_bot.c src/table_match.c src/cards.c src/card_rules.c src/card_table.c src/card_art.S src/bench.c)
 target_compile_features(pocket_arcade PRIVATE c_std_99)
