@@ -750,6 +750,8 @@ static int lighter_first(const void *a, const void *b)
 {
     const LiveCell *x = a, *y = b;
     if (x->cell->mass != y->cell->mass) return x->cell->mass < y->cell->mass ? -1 : 1;
+    /* Relational pointer comparisons are defined only within one swimmer's array. */
+    if (x->owner != y->owner) return x->owner < y->owner ? -1 : 1;
     return x->cell < y->cell ? -1 : x->cell > y->cell;
 }
 

@@ -5,10 +5,9 @@
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 src="$here/../../src"
-out="${TMPDIR:-/tmp}/savestate_test"
-cc -O2 -std=c99 -Wall -Wextra -I"$src" "$here/test.c" "$src/savestate.c" -o "$out"
 work=$(mktemp -d "${TMPDIR:-/tmp}/savestate.XXXXXX")
-cd "$work" && "$out"
-status=$?
-rm -rf "$work"
-exit $status
+trap 'rm -rf "$work"' EXIT
+cc -O2 -std=c99 -Wall -Wextra -I"$src" -Drename=test_slot_rename -c "$src/savestate.c" -o "$work/savestate.o"
+cc -O2 -std=c99 -Wall -Wextra -I"$src" "$here/test.c" "$work/savestate.o" -o "$work/test"
+cd "$work"
+./test

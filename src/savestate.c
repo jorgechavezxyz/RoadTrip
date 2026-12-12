@@ -96,13 +96,44 @@ static bool read_header(FILE *file, SlotHeader *header)
     return fread(header, sizeof(*header), 1, file) == 1 && header->magic == SLOT_MAGIC;
 }
 
+static bool read_payload(FILE *file, const SlotHeader *header, uint8_t *payload)
+{
+    uint8_t chunk[4096];
+    uint32_t sum = 2166136261u, left = header->payload;
+    while (left) {
+        uint32_t n = left < sizeof(chunk) ? left : (uint32_t)sizeof(chunk);
+        uint8_t *dest = payload ? payload + (header->payload - left) : chunk;
+        if (fread(dest, 1, n, file) != n) return false;
+        sum = fnv(sum, dest, n);
+        left -= n;
+    }
+    return sum == header->checksum && fgetc(file) == EOF && !ferror(file);
+}
+
+static bool intact_slot_file(const char *path)
+{
+    FILE *file = fopen(path, "rb");
+    if (!file) return false;
+    SlotHeader header;
+    bool ok = read_header(file, &header) && header.format == SAVE_FORMAT &&
+              read_payload(file, &header, NULL);
+    fclose(file);
+    return ok;
+}
+
 void save_slots_scan(SlotInfo slots[SAVE_SLOTS])
 {
     for (unsigned i = 0; i < SAVE_SLOTS; ++i) {
         SlotInfo *info = &slots[i];
         memset(info, 0, sizeof(*info));
         FILE *file = open_slot(i);
-        if (!file) continue;
+        if (!file) {
+            if (errno != ENOENT) {
+                info->status = SLOT_DAMAGED;
+                snprintf(info->name, sizeof(info->name), "Damaged save");
+            }
+            continue;
+        }
         SlotHeader header;
         if (!read_header(file, &header)) {
             info->status = SLOT_DAMAGED;
@@ -122,6 +153,12 @@ void save_slots_scan(SlotInfo slots[SAVE_SLOTS])
             info->game_version = header.game_version;
             info->layout = header.layout;
             info->payload = header.payload;
+            if (info->status == SLOT_OK) {
+                long length = fseek(file, 0, SEEK_END) == 0 ? ftell(file) : -1;
+                if (length < (long)sizeof(header) ||
+                    (uint64_t)(length - (long)sizeof(header)) != header.payload)
+                    info->status = SLOT_DAMAGED;
+            }
         }
         fclose(file);
     }
@@ -135,9 +172,46 @@ void save_slot_check(SlotInfo *slot, const SaveHooks *hooks)
         slot->status = SLOT_OUTDATED;
 }
 
+/* Install a completed temporary file. PSP filesystems may require moving
+ * the old primary out of the way first. */
+static bool replace_file(const char *path, const char *temp, const char *backup, bool primary_valid)
+{
+    bool replaced = rename(temp, path) == 0;
+    if (!replaced) {
+        struct stat st;
+        if (stat(path, &st) == 0 && S_ISREG(st.st_mode)) {
+            if (primary_valid) {
+                if ((remove(backup) == 0 || errno == ENOENT) && rename(path, backup) == 0) {
+                    replaced = rename(temp, path) == 0;
+                    if (!replaced) rename(backup, path);
+                }
+            } else if (remove(path) == 0) {
+                /* A recovered backup may be the only good copy. */
+                replaced = rename(temp, path) == 0;
+            }
+        }
+    }
+    remove(replaced ? backup : temp);
+    return replaced;
+}
+
+bool save_write_record(const char *path, const char *temp, const char *backup,
+                       const void *record, size_t size, bool primary_valid)
+{
+    FILE *file = fopen(temp, "wb");
+    if (!file) return false;
+    bool ok = fwrite(record, 1, size, file) == size;
+    ok = fclose(file) == 0 && ok;
+    if (!ok) {
+        remove(temp);
+        return false;
+    }
+    return replace_file(path, temp, backup, primary_valid);
+}
+
 bool save_slot_write(unsigned slot, unsigned game_index, const SaveHooks *hooks)
 {
-    if (slot >= SAVE_SLOTS || !hooks) return false;
+    if (slot >= SAVE_SLOTS || game_index > UINT8_MAX || !hooks) return false;
     if (hooks->before_save) hooks->before_save();
     SlotInfo slots[SAVE_SLOTS];
     save_slots_scan(slots);
@@ -181,26 +255,10 @@ bool save_slot_write(unsigned slot, unsigned game_index, const SaveHooks *hooks)
     }
     char backup[16];
     slot_backup_path(slot, backup);
-    if (rename(temp, path) == 0) {
-        remove(backup);
-        return true;
-    }
-
-    /* The PSP may reject overwriting an existing file. Keep that file until
-     * the replacement is in place. */
-    struct stat st;
-    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode) ||
-        (remove(backup) != 0 && errno != ENOENT) || rename(path, backup) != 0) {
-        remove(temp);
-        return false;
-    }
-    if (rename(temp, path) != 0) {
-        rename(backup, path);
-        remove(temp);
-        return false;
-    }
-    remove(backup);
-    return true;
+    /* A backup left by an interrupted replacement may be the only good copy.
+     * Check checksums independently if a backup is present. */
+    bool primary_valid = !intact_slot_file(backup) || intact_slot_file(path);
+    return replace_file(path, temp, backup, primary_valid);
 }
 
 /* Open a slot and check everything that can be checked without touching
@@ -221,18 +279,7 @@ static FILE *open_checked(unsigned slot, const SaveHooks *hooks, unsigned *count
         *payload = malloc(header.payload ? header.payload : 1);
         ok = *payload != NULL;
     }
-    if (ok) {
-        uint8_t chunk[4096];
-        uint32_t sum = 2166136261u, left = header.payload;
-        while (ok && left) {
-            uint32_t n = left < sizeof(chunk) ? left : (uint32_t)sizeof(chunk);
-            uint8_t *dest = payload ? *payload + (header.payload - left) : chunk;
-            ok = fread(dest, 1, n, file) == n;
-            if (ok) sum = fnv(sum, dest, n);
-            left -= n;
-        }
-        ok = ok && sum == header.checksum && fgetc(file) == EOF && !ferror(file);
-    }
+    if (ok) ok = read_payload(file, &header, payload ? *payload : NULL);
     if (!ok) {
         fclose(file);
         return NULL;
@@ -281,14 +328,14 @@ bool save_slot_read(unsigned slot, const SaveHooks *hooks)
     return save_slot_restore(slot, -1, hooks, NULL, NULL);
 }
 
-void save_slot_delete(unsigned slot)
+bool save_slot_delete(unsigned slot)
 {
-    if (slot >= SAVE_SLOTS) return;
+    if (slot >= SAVE_SLOTS) return false;
     char path[16];
     slot_backup_path(slot, path);
-    if (remove(path) != 0 && errno != ENOENT) return;
+    if (remove(path) != 0 && errno != ENOENT) return false;
     slot_path(slot, path);
-    remove(path);
+    return remove(path) == 0 || errno == ENOENT;
 }
 
 void save_slot_date(const SlotInfo *slot, char *text, unsigned size)

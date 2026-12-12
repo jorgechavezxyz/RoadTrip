@@ -16,7 +16,7 @@ typedef enum {
 } BoardSetup;
 /* Solitaire's mode on its setup screen: the Ladder run (true) or a classic deal. */
 #ifdef __3DS__
-enum { LAUNCHER_TOUCH_TAB = 10, LAUNCHER_TUTORIAL_TAB = 20 }; /* touch zones of the lower screen's tabs */
+enum { LAUNCHER_TOUCH_TAB = 10, LAUNCHER_TUTORIAL_TAB = 20, LAUNCHER_TOUCH_OPTION = 30 }; /* touch zones of the lower screen's tabs */
 #endif
 extern ChessControl launcher_chess_control;
 extern uint8_t launcher_sol_mode; /* SolMode, cards.h */

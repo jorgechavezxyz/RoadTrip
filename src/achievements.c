@@ -1,6 +1,8 @@
 #include "achievements.h"
 #include "arcade.h"
 #include "audio.h"
+#include "savestate.h"
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -60,26 +62,30 @@ enum { BANNER_FRAMES = 170, QUEUE = 4 };
 static uint8_t queue[QUEUE];
 static unsigned queued, banner_age;
 
+static bool read_progress(const char *path, Progress *out)
+{
+    FILE *file = fopen(path, "rb");
+    if (!file) return false;
+    Progress loaded = {0};
+    size_t got = fread(&loaded, 1, sizeof(loaded), file);
+    bool ok = !ferror(file) && loaded.magic == SAVE_MAGIC &&
+              (got == sizeof(loaded) || got == offsetof(Progress, unlocked_hi));
+    fclose(file);
+    if (ok) *out = loaded;
+    return ok;
+}
+
 static void save(void)
 {
-    FILE *file = fopen("achievements.dat", "wb");
-    if (!file) return;
-    fwrite(&progress, sizeof(progress), 1, file);
-    fclose(file);
+    const char *path = "achievements.dat", *temp = "achievements.tmp", *backup = "achievements.bak";
+    Progress primary;
+    save_write_record(path, temp, backup, &progress, sizeof(progress), read_progress(path, &primary));
 }
 
 void achievements_load(void)
 {
-    memset(&progress, 0, sizeof(progress));
-    FILE *file = fopen("achievements.dat", "rb");
-    if (file) {
-        Progress loaded;
-        memset(&loaded, 0, sizeof(loaded));
-        size_t got = fread(&loaded, 1, sizeof(loaded), file);
-        if (got >= 4 * sizeof(uint32_t) && loaded.magic == SAVE_MAGIC) progress = loaded;
-        fclose(file);
-    }
-    progress.magic = SAVE_MAGIC;
+    if (!read_progress("achievements.dat", &progress) && !read_progress("achievements.bak", &progress))
+        progress = (Progress){.magic = SAVE_MAGIC};
 }
 
 bool achievement_unlocked(Achievement id)

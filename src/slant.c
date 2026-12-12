@@ -48,16 +48,16 @@ static const struct {
     float land_window, fall_depth;
     float crest_margin, crest_slope, bounce, bounce_min, bounce_max;
 } P = {
-    .radius = 0.5f, .gravity = 20,
-    .v_start = 8, .v_max = 90, .base_accel = 0.4f, .base_accel_max = 0.8f, .slope_accel = 0.12f,
-    .lat_accel = 25, .lat_max = 10, .ground_damp = 3.2f, .air_damp = 0.5f, .air_control = 0.7f, .bank_pull = 0.75f,
+    .radius = 0.5f, .gravity = 24,
+    .v_start = 10, .v_max = 90, .base_accel = 0.55f, .base_accel_max = 1.0f, .slope_accel = 0.17f,
+    .lat_accel = 33, .lat_max = 10, .ground_damp = 5.0f, .air_damp = 0.8f, .air_control = 0.62f, .bank_pull = 0.75f,
     .land_window = 1.2f, .fall_depth = 18,
     /* airtime: the ball leaves the track over a real crest, where the slope
      * falls away by more than crest_slope (rise over run, about 6 degrees)
      * and faster than gravity can follow by crest_margin (units/s); a
      * landing faster than bounce_min into the track bounces back at bounce
      * of it, at most bounce_max: a small hop that still steers */
-    .crest_margin = 1.5f, .crest_slope = .1f, .bounce = .25f, .bounce_min = 8, .bounce_max = 3,
+    .crest_margin = 1.5f, .crest_slope = .1f, .bounce = .18f, .bounce_min = 9, .bounce_max = 2.6f,
 };
 
 /* rows are row_len long; a standard platform is width across; a red
@@ -82,23 +82,12 @@ typedef struct {
     float amp, rate, phase;
 } Hazard;
 
-/* Tunnels are long, low, hollow arches over a platform widened to TUN_W.
- * Inside either kind is a half circle TUN_IN in radius (5 ball widths
- * across, 2.5 high) over a floor three cells wide.
- *
- *   green: an ordinary tunnel, safe all over. Its outside flares out to
- *          GREEN_E at the foot, about 52 degrees there and flat on top, so
- *          a ball steering into the foot from the flat margin beside it
- *          climbs the curve under its own push, and slides back down when
- *          it stops. The roof is a surface like any other.
- *   red:   a speed tunnel. The arch is red bricks inside and out, RED_OUT
- *          across, and touching it ends the run. Its floor carries green
- *          chevrons: the first time the ball rolls in, the run speeds up
- *          (see fire_boost). Near the exit the floor rises into a ramp
- *          that throws the ball over a gap. Beside the arch, green side
- *          ramps climb gently along its length: the way round it. */
+/* Green tunnels are safe hollow arches with a rideable curved roof.
+ * Speed tunnels have an open ceiling and a red barrier on each side.
+ * The central lane boosts the ball, and green ramps bypass the barriers. */
 enum { TUN_NONE, TUN_GREEN, TUN_RED };
-static const float TUN_IN = 2.5f, RED_OUT = 2.85f, GREEN_E = 3.6f, GREEN_H = 2.9f, TUN_W = 8.6f;
+static const float TUN_IN = 2.5f, RED_OUT = 2.85f, RED_TOP_IN = 2.18f, RED_HEIGHT = 2.45f;
+static const float GREEN_E = 3.6f, GREEN_H = 2.9f, TUN_W = 8.6f;
 static const float LANE_DEG = 6, LANE_TOP = 2, T_SLOPE_DEG = 7;
 /* how far from the middle a ball on the floor inside can roll before its
  * side meets the curved wall */
@@ -316,25 +305,25 @@ static bool surface_at(float x, float d, float yref, Surface *s)
     if (row->tunnel) {
         /* the ball's centre above the floor; a ball below the floor counts as on it */
         float c = fmaxf(yref - y, 0) + P.radius;
-        if (fabsf(dx) < TUN_IN && dx * dx + c * c < TUN_IN * TUN_IN) {
-            s->tunnel = true;
-            s->head = y + TUN_IN - 2 * P.radius - .05f;
-        } else if (row->tunnel == TUN_GREEN) {
-            if (fabsf(dx) < GREEN_E) {
+        float side = fabsf(dx);
+        if (row->tunnel == TUN_GREEN) {
+            if (dx * dx + c * c < TUN_IN * TUN_IN) {
+                s->tunnel = true;
+                s->head = y + TUN_IN - 2 * P.radius - .05f;
+            } else if (side < GREEN_E) {
                 s->y = y + green_top(dx);
                 s->bank = atanf(green_slope(dx));
                 s->roof = true;
             }
-        } else if (fabsf(dx) < RED_OUT) {
-            /* a red arch's outside, a half circle: anything landing on it is lost */
-            float root = sqrtf(RED_OUT * RED_OUT - dx * dx);
-            s->y = y + root;
-            s->bank = -atanf(dx / fmaxf(root, .15f));
-            s->roof = s->red = true;
-        } else {
+        } else if (side >= RED_OUT) {
             s->y = y + lerp(row->ln0, row->ln1, f);
             s->slope = (row->y1 + row->ln1 - row->y0 - row->ln0) / GEN.row_len;
             s->lane = true;
+        } else if (side >= RED_TOP_IN && (side >= TUN_IN || yref >= y + RED_HEIGHT)) {
+            s->y = y + RED_HEIGHT;
+            s->roof = s->red = true;
+        } else {
+            s->tunnel = true;
         }
     }
     return true;
@@ -369,15 +358,19 @@ static Row *new_row(void)
     return row;
 }
 
-/* The fastest a ball doing v can leave a row of the given slope (rise over
- * run), rolling down it (ground) or flying over it, with the steady push
- * base: the same forward push as physics_step, one row at a time. */
-static float row_gain(float v, float slope, bool ground, float base)
+/* The live ball and the generator use the same downhill acceleration. */
+static float forward_accel(float v, float slope, bool ground, float base)
 {
     float a = base;
     if (ground) a -= P.gravity * slope / sqrtf(1 + slope * slope) * P.slope_accel;
-    if (a > 0) a *= powf(1 - clampf(v / P.v_max, 0, 1), .7f);
-    return clampf(v + GEN.row_len * a / v, P.v_start * .6f, P.v_max); /* dv/dd = a / v */
+    return a > 0 ? a * powf(1 - clampf(v / P.v_max, 0, 1), .7f) : a;
+}
+
+/* Estimate the change over one row: dv/dd = acceleration / speed. */
+static float row_gain(float v, float slope, bool ground, float base)
+{
+    return clampf(v + GEN.row_len * forward_accel(v, slope, ground, base) / v,
+                  P.v_start * .6f, P.v_max);
 }
 
 /* A platform row from the current end state to the given one. */
@@ -1017,17 +1010,22 @@ static void shatter(Color a, Color b, int count, float power)
     }
 }
 
-static void finish_run(void)
+static void record_run(void)
 {
-    over = true;
-    end_timer = 0;
-    char text[32];
-    snprintf(text, sizeof(text), "Score %u", score);
     if (score > best && !SLANT_DEV) {
         best = score;
         new_best = true;
         save();
     }
+}
+
+static void finish_run(void)
+{
+    over = true;
+    end_timer = 0;
+    record_run();
+    char text[32];
+    snprintf(text, sizeof(text), "Score %u", score);
     if (new_best && score >= 5) celebrate_start("New best!", text, 20);
     else celebrate_lose("You lose!", text, 10); /* the horn is the loss sound */
 }
@@ -1113,27 +1111,62 @@ static void fire_boost(unsigned tid)
     audio_play(SFX_BOOST);
 }
 
-/* The ball against the tunnel it is in, if any: its sphere against the
- * arch's cross-section at the ball. Arriving at a mouth (or over an arch
- * from the air) decides which side of the arch the ball is on. Red ends
- * the run wherever the ball touches it, so this returns true. A green
- * arch is safe: its inner wall knocks the ball back, its outside is a
- * surface (surface_at), and a ball running into the front of the arch
- * is moved the shortest way clear of it: into the passage, out to the
- * margin, or up onto the curve where only a low foot stands in the way. */
-static bool tunnel_contact(void)
+/* Distance from the ball centre to the mirrored red wall cross-section. */
+static bool red_wall_contact(float x, float h, float radius)
+{
+    const float wall_x[] = {TUN_IN, RED_TOP_IN, RED_OUT, RED_OUT};
+    const float wall_y[] = {0, RED_HEIGHT, RED_HEIGHT, 0};
+    x = fabsf(x);
+    if (x < RED_TOP_IN - radius || x > RED_OUT + radius ||
+        h < -radius || h > RED_HEIGHT + radius) return false;
+    if (h >= 0 && h <= RED_HEIGHT && x <= RED_OUT &&
+        x >= lerp(TUN_IN, RED_TOP_IN, h / RED_HEIGHT)) return true;
+    for (int i = 0; i < 4; ++i) {
+        int next = (i + 1) % 4;
+        float dx = wall_x[next] - wall_x[i], dy = wall_y[next] - wall_y[i];
+        float px = x - wall_x[i], py = h - wall_y[i];
+        float f = clampf((px * dx + py * dy) / (dx * dx + dy * dy), 0, 1);
+        px -= f * dx;
+        py -= f * dy;
+        if (px * px + py * py <= radius * radius) return true;
+    }
+    return false;
+}
+
+/* A spherical ball can hit the exposed end of a wall before its centre
+ * reaches that row. Test the ball's slice at each overlapped cross-section. */
+static bool red_tunnel_contact(Vec3 centre)
+{
+    float z = -centre.z, r = P.radius;
+    int first = (int)floorf((z - r) / GEN.row_len);
+    int last = (int)floorf((z + r) / GEN.row_len);
+    for (int index = first; index <= last; ++index) {
+        Row *row = row_at(index);
+        if (!row || row->kind != ROW_TRACK || row->tunnel != TUN_RED) continue;
+        float f = clampf(z / GEN.row_len - index, 0, 1);
+        float dz = z - (index + f) * GEN.row_len;
+        float cx, w, y, bank;
+        row_shape(row, f, &cx, &w, &y, &bank);
+        float slice = sqrtf(fmaxf(r * r - dz * dz, 0));
+        if (red_wall_contact(centre.x - cx, centre.y - y, slice)) return true;
+    }
+    return false;
+}
+
+static void green_tunnel_contact(void)
 {
     Row *row = row_at((int)floorf(dist / GEN.row_len));
-    if (!row || row->kind == ROW_GAP || !row->tunnel) { tun_region = 0; return false; }
+    if (!row || row->kind != ROW_TRACK || row->tunnel != TUN_GREEN) {
+        tun_region = 0;
+        return;
+    }
     float f = dist / GEN.row_len - row->index, cx, w, y, bank;
     row_shape(row, f, &cx, &w, &y, &bank);
     Vec3 c = ball_centre();
-    float r = P.radius, dx = c.x - cx, h = c.y - y, len = sqrtf(dx * dx + h * h), in = TUN_IN - r;
-    bool red = row->tunnel == TUN_RED;
+    float r = P.radius, dx = c.x - cx, h = c.y - y;
+    float len = sqrtf(dx * dx + h * h), in = TUN_IN - r;
     if (!tun_region) {
-        if (red) {
-            if (len > in && len < RED_OUT + r) return true;
-        } else if (len > in && fabsf(dx) < GREEN_E && h - r < green_top(dx) - .1f) {
+        if (len > in && fabsf(dx) < GREEN_E && h - r < green_top(dx) - .1f) {
             float side = dx < 0 ? -1 : 1;
             /* into the passage, out to the margin, or up the foot */
             float ix = side * fminf(fabsf(dx) * in / len, TUN_ROOM), iy = fmaxf(h * in / len, r);
@@ -1141,25 +1174,22 @@ static bool tunnel_contact(void)
             if (d_in <= d_out && d_in <= d_up) {
                 bx = cx + ix; by = y + iy - r; vx = 0;
                 tun_region = 1;
-                return false;
+                return;
             }
             if (d_out <= d_up) { bx = cx + side * (GREEN_E + .02f); vx = 0; }
             else by = y + green_top(dx);
             tun_region = 2;
-            return false;
+            return;
         }
         tun_region = len < TUN_IN ? 1 : 2;
-        return false;
+        return;
     }
     if (tun_region == 1 && len > in) {
-        if (red) return true;
         /* the green wall: back in, bouncing off a little */
         float room = sqrtf(fmaxf(in * in - h * h, 0));
         bx = cx + copysignf(fminf(room, TUN_ROOM), dx);
         vx = -vx * .3f;
     }
-    if (tun_region == 2 && red && len < RED_OUT + r - .02f) return true;
-    return false;
 }
 
 static void physics_step(float steer, float dt)
@@ -1168,17 +1198,15 @@ static void physics_step(float steer, float dt)
     bool floor_here = surface_at(bx, dist, by, &s);
     in_tunnel = floor_here && s.tunnel;
 
-    if (in_tunnel && s.arch == TUN_RED) {
+    if (in_tunnel && s.arch == TUN_RED && by < s.floor + RED_HEIGHT) {
         Row *row = row_at((int)floorf(dist / GEN.row_len));
         if (row && row->tid != boost_tid) fire_boost(row->tid);
     }
 
     /* forward: a steady push that grows with each speed tunnel taken,
      * gravity along the slope, and any boost still feeding in */
-    float accel = base_accel_for(boosts);
-    if (grounded && floor_here) accel += -P.gravity * s.slope / sqrtf(1 + s.slope * s.slope) * P.slope_accel; /* sin of the slope angle */
-    /* the closer to top speed, the slower it builds */
-    if (accel > 0) accel *= powf(1 - clampf(speed / P.v_max, 0, 1), .7f);
+    float accel = forward_accel(speed, floor_here ? s.slope : 0, grounded && floor_here,
+                                base_accel_for(boosts));
     float fed = fminf(boost_pool, boost_rate * dt);
     boost_pool -= fed;
     speed = clampf(speed + accel * dt + fed, picking ? 0 : P.v_start * .6f, P.v_max);
@@ -1189,12 +1217,14 @@ static void physics_step(float steer, float dt)
     float ax = steer * P.lat_accel * control;
     if (grounded && floor_here) ax -= P.gravity * sinf(s.bank) * P.bank_pull;
     vx += ax * dt;
-    if (fabsf(steer) < .1f) vx -= vx * (grounded ? P.ground_damp : P.air_damp) * dt;
+    float damping = grounded ? P.ground_damp : P.air_damp;
+    vx -= vx * damping * (1 - fabsf(steer)) * dt;
     vx = clampf(vx, -P.lat_max, P.lat_max);
 
     bx += vx * dt;
     dist += speed * dt;
-    if (tunnel_contact()) hit_red = true;
+    green_tunnel_contact();
+    if (red_tunnel_contact(ball_centre())) hit_red = true;
     floor_here = surface_at(bx, dist, by, &s);
 
     if (grounded) {
@@ -1216,12 +1246,13 @@ static void physics_step(float steer, float dt)
     if (!grounded) {
         vy -= P.gravity * dt;
         by += vy * dt;
+        if (!hit_red && red_tunnel_contact(ball_centre())) hit_red = true;
         floor_here = surface_at(bx, dist, by, &s);
         /* inside a tunnel the ceiling stops a bounce; the hollow stays hollow */
         if (floor_here && by > s.head) { by = s.head; vy = fminf(vy, 0); }
         /* land on whatever is under the ball once it comes down to it */
         if (floor_here && by <= s.y && by > s.y - fmaxf(P.land_window, -vy * dt * 3)) {
-            if (s.red) hit_red = true; /* onto a red arch */
+            if (s.red) hit_red = true; /* onto a red wall */
             float along = s.slope * speed, into = along - vy; /* how fast it meets the track */
             if (into > 9) audio_play(SFX_HIT);
             by = s.y;
@@ -1254,8 +1285,9 @@ static void reach_section(void)
 
 static void update_ball(Input input)
 {
-    float steer = (input.held & PSP_CTRL_LEFT) ? -1 : (input.held & PSP_CTRL_RIGHT) ? 1
-                : fabsf(input.analog_x) > .15f ? input.analog_x : 0;
+    int digital = !!(input.held & PSP_CTRL_RIGHT) - !!(input.held & PSP_CTRL_LEFT);
+    float amount = clampf((fabsf(input.analog_x) - .15f) / .85f, 0, 1);
+    float steer = input.held & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT) ? digital : copysignf(amount, input.analog_x);
     /* fixed substeps, 120 Hz and more when fast: under 0.4 units each */
     int steps = speed > 72 ? 4 : speed > 48 ? 3 : 2;
     for (int i = 0; i < steps; ++i) {
@@ -1312,10 +1344,15 @@ static void step_game(Input input)
     if (over) {
         ++end_timer;
         animate();
-        if (end_timer > 20 && (input.pressed & PSP_CTRL_CROSS)) begin_run();
+        if (input.pressed & PSP_CTRL_CROSS) begin_run();
         return;
     }
     if (dead) {
+        if (input.pressed & PSP_CTRL_CROSS) {
+            record_run();
+            begin_run();
+            return;
+        }
         ++end_timer;
         animate();
         if (!crashed) { vy -= P.gravity / 60; by += vy / 60; dist += speed / 60; bx += vx / 60; spin_ball(1 / 60.0f); }
@@ -1423,7 +1460,7 @@ static void quad(int tex, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float u1, float v1, ui
 
 /* The palette: neon green, black and red, nothing else. */
 static const uint8_t C_GREEN[3] = {0x39, 0xff, 0x00}, C_RED[3] = {0xff, 0x00, 0x00};
-static const uint8_t C_CITY[3] = {0x00, 0xaa, 0x00}, C_CITY_FAR[3] = {0x00, 0x55, 0x00};
+static const uint8_t C_CITY[3] = {0x16, 0x92, 0x19}, C_CITY_FAR[3] = {0x0b, 0x47, 0x17};
 #define C_TRACK C_GREEN
 #define C_SIDE C_GREEN
 #define C_HAZARD C_RED
@@ -1503,23 +1540,22 @@ static void draw_hazard(const Row *row, const Hazard *h, float fog)
              C_HAZARD, C_HAZARD, fog, h->w, h->h);
 }
 
-/* Arch cross-sections, from the right foot over the top to the left: the
- * inside, and a red or a green outside. Each has ARCH_SEGS panels round
+/* Green arch cross-sections, from the right foot over the top to the left: the
+ * inside and outside. Each has ARCH_SEGS panels round
  * and the outward normal of each panel. */
 enum { ARCH_SEGS = 10 };
 typedef struct { float x[ARCH_SEGS + 1], y[ARCH_SEGS + 1], nx[ARCH_SEGS], ny[ARCH_SEGS]; } Profile;
-static Profile inner_profile, red_profile, green_profile;
+static Profile inner_profile, green_profile;
 
 static void make_profiles(void)
 {
     for (int i = 0; i <= ARCH_SEGS; ++i) {
         float c = cosf(pi * i / ARCH_SEGS), sn = sinf(pi * i / ARCH_SEGS);
         inner_profile.x[i] = TUN_IN * c; inner_profile.y[i] = TUN_IN * sn;
-        red_profile.x[i] = RED_OUT * c; red_profile.y[i] = RED_OUT * sn;
         green_profile.x[i] = GREEN_E * c; green_profile.y[i] = green_top(GREEN_E * c);
     }
-    Profile *all[3] = {&inner_profile, &red_profile, &green_profile};
-    for (int k = 0; k < 3; ++k)
+    Profile *all[] = {&inner_profile, &green_profile};
+    for (int k = 0; k < 2; ++k)
         for (int i = 0; i < ARCH_SEGS; ++i) {
             Profile *p = all[k];
             float dx = p->x[i + 1] - p->x[i], dy = p->y[i + 1] - p->y[i], l = sqrtf(dx * dx + dy * dy);
@@ -1530,19 +1566,17 @@ static void make_profiles(void)
 /* One row of an arch: its inside and outside as bands of panels and, on
  * its first row, the front of the arch between them. Whichever side faces
  * away from the camera goes first, so the near one covers it: from inside
- * the passage that is the outside, from anywhere else the inside. Red
- * panels are laid like bricks, every other row shifted half a panel. */
+ * the passage that is the outside, from anywhere else the inside. */
 static void draw_arch(const Row *row, float f0, float fog)
 {
-    bool red = row->tunnel == TUN_RED;
-    const Profile *outside = red ? &red_profile : &green_profile;
+    const Profile *outside = &green_profile;
     float cn, wn, yn, bn, cf_, wf, yf, bf;
     row_shape(row, f0, &cn, &wn, &yn, &bn);
     row_shape(row, 1, &cf_, &wf, &yf, &bf);
     float zn = -(row->index + f0) * GEN.row_len, zf = -(row->index + 1) * GEN.row_len, vlen = 1 - f0;
-    uint32_t c = red ? shade(C_RED, fmaxf(fog, .7f)) : shade(C_GREEN, fmaxf(fog, .6f));
+    uint32_t c = shade(C_GREEN, fmaxf(fog, .6f));
     int tex = TEX_GRID; /* the same lines as the track, red or green */
-    float u0 = red && (row->index & 1) ? .5f : 0;
+    float u0 = 0;
     float ex = eye.x - cn, ey = eye.y - yn;
     bool under = ey > 0 && ex * ex + ey * ey < TUN_IN * TUN_IN;
     for (int pass = 0; pass < 2; ++pass) {
@@ -1591,6 +1625,31 @@ static void draw_tunnel_side(const Row *row, float f0, int side, float fog)
         quad(TEX_GRID, top_in_n, top_in_f, v3(xi_f, yf, zf), v3(xi_n, yn, zn), vlen, fmaxf(1, roundf(lane_f / 2)), shade(C_SIDE, fog * .8f));
 }
 
+/* Draw one red barrier as broad wireframe panels with an exposed top. */
+static void draw_speed_wall(const Row *row, float f0, int side, float fog)
+{
+    float cn, wn, yn, bn, cf_, wf, yf, bf;
+    row_shape(row, f0, &cn, &wn, &yn, &bn);
+    row_shape(row, 1, &cf_, &wf, &yf, &bf);
+    float zn = -(row->index + f0) * GEN.row_len, zf = -(row->index + 1) * GEN.row_len;
+    float depth = 1 - f0;
+    uint32_t red = shade(C_RED, fmaxf(fog, .7f));
+    Vec3 in_near = v3(cn + side * TUN_IN, yn, zn), in_far = v3(cf_ + side * TUN_IN, yf, zf);
+    Vec3 top_near = v3(cn + side * RED_TOP_IN, yn + RED_HEIGHT, zn);
+    Vec3 top_far = v3(cf_ + side * RED_TOP_IN, yf + RED_HEIGHT, zf);
+    Vec3 outer_near = v3(cn + side * RED_OUT, yn + RED_HEIGHT, zn);
+    Vec3 outer_far = v3(cf_ + side * RED_OUT, yf + RED_HEIGHT, zf);
+    if (side * (eye.x - cn) < RED_OUT)
+        quad(TEX_GRID, top_far, in_far, in_near, top_near, 2, depth, red);
+    else
+        quad(TEX_GRID, outer_far, v3(outer_far.x, yf, zf), v3(outer_near.x, yn, zn), outer_near, 2, depth, red);
+    if (eye.y > yn + RED_HEIGHT)
+        quad(TEX_GRID, top_far, outer_far, outer_near, top_near, 1, depth, red);
+    const Row *before = row_at(row->index - 1);
+    if (f0 == 0 && eye.z > zn && (!before || before->tunnel != TUN_RED))
+        quad(TEX_GRID, top_near, outer_near, v3(outer_near.x, yn, zn), in_near, 1, 2, red);
+}
+
 /* A tunnel row: the floor inside (with chevrons in a red one), what lies
  * either side, and the arch. The side the camera is out beyond goes last,
  * over the arch; the other goes first, under it. */
@@ -1613,7 +1672,11 @@ static void draw_tunnel_row(const Row *row, float f0, float fog)
     int near_side = fabsf(ex) > out ? (ex > 0 ? 1 : -1) : 0;
     for (int side = -1; side <= 1; side += 2)
         if (side != near_side) draw_tunnel_side(row, f0, side, fog);
-    draw_arch(row, f0, fog);
+    if (red) {
+        int far_side = ex > 0 ? -1 : 1;
+        draw_speed_wall(row, f0, far_side, fog);
+        draw_speed_wall(row, f0, -far_side, fog);
+    } else draw_arch(row, f0, fog);
     if (near_side) draw_tunnel_side(row, f0, near_side, fog);
 }
 
@@ -1746,7 +1809,7 @@ static void update_camera(void)
     for (int k = 0; k < 6; ++k) {
         if (!surface_at(cam_x, cam_d + k, by, &s)) continue;
         if (k == 0) floor_limit = s.y + (s.tunnel ? .3f : .9f);
-        if (!s.tunnel) continue;
+        if (!s.tunnel || s.arch != TUN_GREEN) continue;
         float dx = cam_x - s.cx;
         float ceiling = s.floor + sqrtf(TUN_IN * TUN_IN - dx * dx) - .18f;
         height = fminf(height, ceiling + k * .45f);
@@ -1754,7 +1817,8 @@ static void update_camera(void)
     /* Keep the constrained height in the follow state so it eases back
      * after the camera leaves a platform or a tunnel. */
     cam_y = fmaxf(height, floor_limit) - camera_above;
-    float want_fov = 72 + clampf((speed - P.v_start) / (P.v_max - P.v_start), 0, 1) * 12;
+    float pace = clampf((speed - P.v_start) / (P.v_max - P.v_start), 0, 1);
+    float want_fov = 72 + sqrtf(pace) * 14;
     cam_fov += (want_fov - cam_fov) * .05f;
     set_camera_view();
 }
@@ -1823,7 +1887,6 @@ static void draw_dev(void)
 /* The 3DS's lower screen: the score, large, with the best and the speed-ups. */
 static void slant_bottom_panel(int top, int bottom)
 {
-    (void)bottom;
     char text[24];
     ui_center(BOTTOM_W / 2, top + 10, 1, UI_MUTED, "Score");
     snprintf(text, sizeof(text), "%u", score);
@@ -1836,6 +1899,12 @@ static void slant_bottom_panel(int top, int bottom)
     ui_center(236, top + 84, 1, UI_MUTED, "Speed-ups");
     snprintf(text, sizeof(text), "%u", boosts);
     ui_center(236, top + 98, 2, C_TEXT, text);
+    int steer_top = top + 126;
+    if (!dead && !paused && bottom - steer_top >= 22) {
+        bottom_box(16, steer_top, BOTTOM_W - 32, bottom - steer_top - 2);
+        ui_center(BOTTOM_W / 2, (steer_top + bottom) / 2 - 6, 1, UI_TEXT, "Steer");
+        bottom_touch_stick(16, steer_top, BOTTOM_W - 32, bottom - steer_top);
+    }
 }
 #endif
 

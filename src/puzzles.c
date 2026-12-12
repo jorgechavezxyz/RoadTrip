@@ -676,15 +676,25 @@ static unsigned mahjong_menu_count(void)
     return 0;
 }
 
+/* Wrapped vertical movement stays in the selected column on short last rows. */
+static unsigned move_menu_choice(unsigned choice, unsigned total, unsigned direction, bool list)
+{
+    int stride = list ? 1 : 2;
+    int delta = direction == PSP_CTRL_LEFT ? -1 : direction == PSP_CTRL_RIGHT ? 1 :
+                direction == PSP_CTRL_UP ? -stride : direction == PSP_CTRL_DOWN ? stride : 0;
+    if (total < 2 || !delta) return choice;
+    unsigned next = (unsigned)((int)choice + (int)total + delta) % total;
+    if (!list && (direction & (PSP_CTRL_UP | PSP_CTRL_DOWN)) && next % 2 != choice % 2)
+        next = (next + (delta < 0 ? total - 1 : 1)) % total;
+    return next;
+}
+
 static void step_mahjong_menu(Input input, int tapped)
 {
     unsigned keys = input.pressed;
     unsigned total = mahjong_menu_count();
     unsigned direction = menu_dpad_press(input);
     bool list = mahjong_page == MJ_STAGES || mahjong_page == MJ_RECORDS;
-    int stride = list ? 1 : 2;
-    int offset = direction == PSP_CTRL_LEFT ? -1 : direction == PSP_CTRL_RIGHT ? 1 :
-                 direction == PSP_CTRL_UP ? -stride : direction == PSP_CTRL_DOWN ? stride : 0;
     int page_delta = 0;
     if (mahjong_page == MJ_LAYOUTS) {
         if (tapped == MJ_PAGE_BACK || (keys & PSP_CTRL_LTRIGGER)) page_delta = -1;
@@ -695,12 +705,10 @@ static void step_mahjong_menu(Input input, int tapped)
         int current = (int)menu_choice / MJ_LAYOUT_PAGE_SIZE;
         menu_choice = (unsigned)((current + pages + page_delta) % pages) * MJ_LAYOUT_PAGE_SIZE;
         audio_play(SFX_MENU);
-    } else if (offset) {
-        unsigned next = (unsigned)((int)menu_choice + (int)total + offset) % total;
-        if (!list && (direction & (PSP_CTRL_UP | PSP_CTRL_DOWN)) && next % 2 != menu_choice % 2)
-            next = (next + (offset < 0 ? total - 1 : 1)) % total;
+    } else {
+        unsigned next = move_menu_choice(menu_choice, total, direction, list);
+        if (next != menu_choice) audio_play(SFX_MENU);
         menu_choice = next;
-        audio_play(SFX_MENU);
     }
     if (tapped >= MJ_MENU_TAP && (unsigned)(tapped - MJ_MENU_TAP) < total) {
         menu_choice = (unsigned)(tapped - MJ_MENU_TAP);
@@ -830,13 +838,9 @@ static void step_flow_menu(Input input, int tapped)
     unsigned key = input.pressed;
     unsigned direction = menu_dpad_press(input);
     unsigned total = flow_menu_count();
-    int stride = flow_page == FLOW_STAGE_MENU ? 1 : 2;
-    int delta = direction == PSP_CTRL_LEFT ? -1 : direction == PSP_CTRL_RIGHT ? 1 :
-                direction == PSP_CTRL_UP ? -stride : direction == PSP_CTRL_DOWN ? stride : 0;
-    if (delta) {
-        flow_choice = (unsigned)(((int)flow_choice + (int)total + delta) % (int)total);
-        audio_play(SFX_MENU);
-    }
+    unsigned next = move_menu_choice(flow_choice, total, direction, flow_page == FLOW_STAGE_MENU);
+    if (next != flow_choice) audio_play(SFX_MENU);
+    flow_choice = next;
     if (tapped >= FLOW_MENU_TAP && (unsigned)(tapped - FLOW_MENU_TAP) < total) {
         flow_choice = (unsigned)(tapped - FLOW_MENU_TAP);
         key |= PSP_CTRL_CROSS;
@@ -977,13 +981,9 @@ static void step_crate_menu(Input input, int tapped)
 {
     unsigned key = input.pressed, direction = menu_dpad_press(input);
     unsigned total = crate_menu_count();
-    int stride = crate_page == CRATE_STAGE_MENU ? 1 : 2;
-    int delta = direction == PSP_CTRL_LEFT ? -1 : direction == PSP_CTRL_RIGHT ? 1 :
-                direction == PSP_CTRL_UP ? -stride : direction == PSP_CTRL_DOWN ? stride : 0;
-    if (delta) {
-        crate_choice = (unsigned)(((int)crate_choice + (int)total + delta) % (int)total);
-        audio_play(SFX_MENU);
-    }
+    unsigned next = move_menu_choice(crate_choice, total, direction, crate_page == CRATE_STAGE_MENU);
+    if (next != crate_choice) audio_play(SFX_MENU);
+    crate_choice = next;
     if (tapped >= CRATE_MENU_TAP && (unsigned)(tapped - CRATE_MENU_TAP) < total) {
         crate_choice = (unsigned)(tapped - CRATE_MENU_TAP);
         key |= PSP_CTRL_CROSS;
@@ -1571,7 +1571,8 @@ static void draw_crate_menu(int guide_y)
     bottom_screen_panel(crate_bottom_menu);
 #endif
     control_guide(guide_y, (const ControlHint[]){
-        {BUTTON_DPAD_VERTICAL, "Choose"}, {BUTTON_CONFIRM, crate_page == CRATE_RECORDS_MENU ? "Equip" : "Select"},
+        {crate_page == CRATE_STAGE_MENU ? BUTTON_DPAD_VERTICAL : BUTTON_DPAD, "Choose"},
+        {BUTTON_CONFIRM, crate_page == CRATE_RECORDS_MENU ? "Equip" : "Select"},
         {BUTTON_BACK, "Back"}
     }, 3);
 }
@@ -1712,7 +1713,8 @@ static void draw_flow_menu(int guide_y)
     bottom_screen_panel(flow_bottom_menu);
 #endif
     control_guide(guide_y, (const ControlHint[]){
-        {BUTTON_DPAD_VERTICAL, "Choose"}, {BUTTON_CONFIRM, flow_page == FLOW_RECORDS_MENU ? "Equip" : "Select"},
+        {flow_page == FLOW_STAGE_MENU ? BUTTON_DPAD_VERTICAL : BUTTON_DPAD, "Choose"},
+        {BUTTON_CONFIRM, flow_page == FLOW_RECORDS_MENU ? "Equip" : "Select"},
         {BUTTON_BACK, "Back"}
     }, 3);
 }

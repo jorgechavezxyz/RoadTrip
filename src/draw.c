@@ -23,7 +23,8 @@ static unsigned page;
  * records each frame while the GPU is still drawing the one before. */
 enum {
     MASK_SIZE = 64, GLOW_SIZE = 32, WHITE_SIZE = 8, ATLAS_W = 512, ATLAS_H = 256,
-    LIST_BYTES = 256 * 1024, MAX_VERTICES = 12288, VRAM_BYTES = 2 * 1024 * 1024
+    LIST_BYTES = 256 * 1024, MAX_VERTICES = 12288, VRAM_BYTES = 2 * 1024 * 1024,
+    MAX_TRANSIENT_TRIANGLES = 5500 /* the Mahjong mesh is the largest transient mesh */
 };
 
 typedef struct { float u, v; uint32_t color; float x, y, z; } GpuVertex;
@@ -39,7 +40,8 @@ typedef struct { float u, v; uint32_t color; float x, y, z; } GpuVertex;
 static unsigned gpu_lists[2][LIST_BYTES / 4] __attribute__((aligned(16)));
 static GpuVertex gpu_pools[2][MAX_VERTICES] __attribute__((aligned(16)));
 static unsigned gpu_direct[1024] __attribute__((aligned(16)));
-static unsigned gpu_buffer, gpu_used, gpu_drawn;
+static DrawTriangle gpu_triangle_pools[2][MAX_TRANSIENT_TRIANGLES] __attribute__((aligned(16)));
+static unsigned gpu_buffer, gpu_used, gpu_drawn, gpu_triangles_used;
 static GpuVertex *gpu_vertices;
 /* gpu_pending: a frame has gone to the GPU but is not on screen yet. */
 static bool gpu_open, gpu_pending;
@@ -295,7 +297,7 @@ void gpu_begin(void)
     sceGuStart(GU_CALL, gpu_lists[gpu_buffer]);
     gpu_target();
     gpu_vertices = gpu_pools[gpu_buffer];
-    gpu_used = gpu_drawn = 0;
+    gpu_used = gpu_drawn = gpu_triangles_used = 0;
     gpu_texture.texels = 0;
     gpu_mode = MODE_UNSET;
     filter_disks = false;
@@ -348,17 +350,61 @@ static void gpu_sprite(float x0, float y0, float x1, float y1,
     gpu_used += 2;
 }
 
-void gpu_triangles(const DrawTriangleBatch *batches, unsigned count)
+/* The PSP launcher also draws opaque, flat-color triangle meshes into its CPU frame. */
+static void cpu_solid_triangles(const DrawTriangleBatch *batches, unsigned count)
+{
+    for (unsigned i = 0; i < count; ++i) {
+        if (batches[i].blend != BATCH_SOLID) continue;
+        for (unsigned t = 0; t < batches[i].count; ++t) {
+            const DrawVertex *v = batches[i].triangles[t].vertices;
+            uint32_t rgba = v[0].color;
+            Color color = RGB(rgba & 255, rgba >> 8 & 255, rgba >> 16 & 255);
+            int x0 = (int)fmaxf(0, floorf(fminf(v[0].x, fminf(v[1].x, v[2].x))));
+            int y0 = (int)fmaxf(0, floorf(fminf(v[0].y, fminf(v[1].y, v[2].y))));
+            int x1 = (int)fminf(WIDTH, ceilf(fmaxf(v[0].x, fmaxf(v[1].x, v[2].x))));
+            int y1 = (int)fminf(HEIGHT, ceilf(fmaxf(v[0].y, fmaxf(v[1].y, v[2].y))));
+            float ax = v[1].x - v[0].x, ay = v[1].y - v[0].y;
+            float bx = v[2].x - v[0].x, by = v[2].y - v[0].y;
+            float area = ax * by - ay * bx;
+            if (area == 0) continue;
+            float sign = area > 0 ? 1 : -1;
+            for (int y = y0; y < y1; ++y)
+                for (int x = x0; x < x1; ++x) {
+                    float dx = x + .5f - v[0].x, dy = y + .5f - v[0].y;
+                    float a = sign * (ax * dy - ay * dx);
+                    float b = sign * (dx * by - dy * bx);
+                    if (a >= 0 && b >= 0 && a + b <= sign * area)
+                        pixels[y * STRIDE + x] = color;
+                }
+        }
+    }
+}
+
+static void submit_triangles(const DrawTriangleBatch *batches, unsigned count, bool persistent)
 {
     /* Each batch adds a few commands: stop short of overflowing the list. */
-    if (!gpu_open || !count || sceGuCheckList() > LIST_BYTES - 1024 - 64 * (int)count) return;
+    if (!gpu_open) {
+        cpu_solid_triangles(batches, count);
+        return;
+    }
+    if (!count || count > (LIST_BYTES - 1024) / 64 ||
+        sceGuCheckList() > LIST_BYTES - 1024 - 64 * (int)count) return;
     gpu_use((GpuTexture){white, GU_PSM_4444, WHITE_SIZE, WHITE_SIZE, false, NULL}, MODE_SOLID);
     gpu_flush();
     sceGuDisable(GU_TEXTURE_2D);
     sceGuShadeModel(GU_SMOOTH);
     unsigned blend = BATCH_SOLID;
     for (unsigned i = 0; i < count; ++i) {
-        if (!batches[i].count) continue;
+        unsigned triangles = batches[i].count;
+        if (!triangles || triangles > UINT16_MAX / 3) continue;
+        const DrawTriangle *vertices = batches[i].triangles;
+        if (!persistent) {
+            if (triangles > MAX_TRANSIENT_TRIANGLES - gpu_triangles_used) continue;
+            DrawTriangle *copy = &gpu_triangle_pools[gpu_buffer][gpu_triangles_used];
+            memcpy(copy, vertices, triangles * sizeof(*copy));
+            vertices = copy;
+            gpu_triangles_used += triangles;
+        }
         if (batches[i].blend != blend) {
             blend = batches[i].blend;
             if (blend == BATCH_SOLID) {
@@ -372,7 +418,7 @@ void gpu_triangles(const DrawTriangleBatch *batches, unsigned count)
             }
         }
         sceGuDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D,
-                       (int)(batches[i].count * 3), 0, batches[i].triangles);
+                       (int)(triangles * 3), 0, vertices);
     }
     if (blend != BATCH_SOLID) {
         /* leave the state as gpu_use() set it for solid drawing */
@@ -381,6 +427,16 @@ void gpu_triangles(const DrawTriangleBatch *batches, unsigned count)
     }
     sceGuEnable(GU_TEXTURE_2D);
     sceGuShadeModel(GU_FLAT);
+}
+
+void gpu_triangles(const DrawTriangleBatch *batches, unsigned count)
+{
+    submit_triangles(batches, count, false);
+}
+
+void gpu_triangles_persistent(const DrawTriangleBatch *batches, unsigned count)
+{
+    submit_triangles(batches, count, true);
 }
 
 void gpu_textured_quads(const void *texture, int width, int height,

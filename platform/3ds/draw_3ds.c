@@ -250,7 +250,7 @@ static inline void ensure_frame(void)
     if (!frame_open) frame_begin();
 }
 
-static bool room(unsigned vertices) { return pool_used + vertices <= POOL_VERTICES; }
+static bool room(unsigned vertices) { return vertices <= POOL_VERTICES - pool_used; }
 
 /* Draw [x0, x1) x [y0, y1) with texture coordinates from (u0, v0) to (u1, v1)
  * in texels of the bound texture, clipped to the current screen. */
@@ -744,7 +744,7 @@ void gpu_triangles(const DrawTriangleBatch *batches, unsigned count)
     use(white, MODE_SOLID, false);
     for (unsigned i = 0; i < count; ++i) {
         const DrawTriangleBatch *batch = &batches[i];
-        if (!batch->count || !room(batch->count * 3)) continue;
+        if (!batch->count || batch->count > (POOL_VERTICES - pool_used) / 3) continue;
         set_mode(batch->blend == BATCH_SOLID ? MODE_SOLID : batch->blend == BATCH_ADD ? MODE_GLOW : MODE_BLEND);
         GpuVertex *out = &pool[pool_used];
         for (unsigned t = 0; t < batch->count; ++t)
@@ -757,12 +757,17 @@ void gpu_triangles(const DrawTriangleBatch *batches, unsigned count)
     set_mode(MODE_SOLID);
 }
 
+void gpu_triangles_persistent(const DrawTriangleBatch *batches, unsigned count)
+{
+    gpu_triangles(batches, count);
+}
+
 void gpu_textured_quads(const void *texture, int width, int height, const DrawTexturedQuad *quads, unsigned count)
 {
     ensure_frame();
     (void)width;
     (void)height;
-    if (!texture || !count || !room(count * 6)) return;
+    if (!texture || !count || count > (POOL_VERTICES - pool_used) / 6) return;
     Tex3 *t = (Tex3 *)texture;
     use(t, MODE_SOLID, true);
     static const uint8_t corners[] = {0, 1, 2, 0, 2, 3};

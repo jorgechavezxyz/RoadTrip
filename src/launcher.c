@@ -342,7 +342,7 @@ static void draw_quit_confirmation(bool back_focused)
     ui_panel(96, 83, 288, 105);
     ui_center(WIDTH / 2, 99, 2, UI_TEXT, "Close Roadtrip?");
     ui_center(WIDTH / 2, 123, 1, UI_MUTED, "Your settings are saved.");
-    ui_action(108, 145, 130, 30, "Close app", BUTTON_START, !back_focused);
+    ui_action(108, 145, 130, 30, "Close app", BUTTON_CONFIRM, !back_focused);
     ui_action(244, 145, 128, 30, "Back", BUTTON_BACK, back_focused);
     if (HINT_STRIP_SHOWN) rect(0, 240, WIDTH, HEIGHT - 240, RGB(14, 20, 28));
     control_guide(246, (const ControlHint[]){
@@ -371,22 +371,55 @@ void launcher_draw_initial_settings(bool font_focused)
     }, 3);
 }
 
+static const char *const option_names[] = {"Music", "Sound effects", "Reading font", "Language"};
+
+static const char *option_value(TitleOption option)
+{
+    switch (option) {
+    case TITLE_MUSIC: return audio_music_enabled() ? "On" : "Off";
+    case TITLE_EFFECTS: return audio_effects_enabled() ? "On" : "Off";
+    case TITLE_FONT: return ui_font_preference == UI_FONT_DYSLEXIC ? "OpenDyslexic" : "Normal";
+    default: return language_names[ui_language];
+    }
+}
+
+#ifdef __3DS__
+static TitleOption bottom_option;
+
+static void options_bottom_panel(int top, int bottom)
+{
+    int row_height = (bottom - top - 8) / TITLE_OPTION_COUNT;
+    for (int i = 0; i < TITLE_OPTION_COUNT; ++i) {
+        int y = top + 4 + i * row_height;
+        ui_card(10, y, BOTTOM_W - 20, row_height - 4, i == (int)bottom_option);
+        int text_y = y + (row_height - 16) / 2;
+        ui_label_fit(20, text_y, 130, UI_TEXT, option_names[i]);
+        ui_center_fit(232, text_y, 97, sky, option_value((TitleOption)i));
+        button_icon(159, text_y - 2, BUTTON_DPAD_LEFT, UI_MUTED);
+        button_icon(282, text_y - 2, BUTTON_DPAD_RIGHT, UI_MUTED);
+        bottom_touch_zone(10, y, 142, row_height - 4, LAUNCHER_TOUCH_OPTION + i * 3);
+        bottom_touch_zone(152, y, 32, row_height - 4, LAUNCHER_TOUCH_OPTION + i * 3 + 1);
+        bottom_touch_zone(184, y, 126, row_height - 4, LAUNCHER_TOUCH_OPTION + i * 3 + 2);
+    }
+}
+#endif
+
 static void draw_options(TitleOption option)
 {
-    static const char *const names[] = {"Music", "Sound effects", "Reading font", "Language"};
     static const char *const about[] = {
         "Background music in menus and games", "Sounds for moves, hits and menus",
         "OpenDyslexic uses heavier bottoms and distinct letter shapes", "Choose your language",
     };
-    const char *const values[] = {
-        audio_music_enabled() ? "On" : "Off", audio_effects_enabled() ? "On" : "Off",
-        ui_font_preference == UI_FONT_DYSLEXIC ? "OpenDyslexic" : "Normal", language_names[ui_language],
-    };
-    ui_panel(64, 56, 352, 177);
-    label(92, 66, 2, UI_TEXT, "Settings");
-    label(92, 88, 1, sky, about[option]);
+    ui_panel(64, 42, 352, 190);
+    label(92, 55, 2, UI_TEXT, "Settings");
+    ui_wrap(92, 79, 294, 2, sky, about[option]);
     for (int i = 0; i < TITLE_OPTION_COUNT; ++i)
-        draw_setting(88, 106 + i * 30, 304, names[i], values[i], i == (int)option);
+        draw_setting(88, 105 + i * 30, 304, option_names[i], option_value((TitleOption)i), i == (int)option);
+#ifdef __3DS__
+    bottom_option = option;
+    bottom_screen_caption("Settings");
+    bottom_screen_panel(options_bottom_panel);
+#endif
 }
 
 /* ---- Corner buttons: settings and trophies ---- */
@@ -565,7 +598,7 @@ void launcher_draw(TitleGame game, BoardTitle board, CardTitle card, unsigned se
     label(16, 6, 2, UI_TEXT, "Roadtrip");
     draw_status();
     draw_header_buttons(option != TITLE_OPTIONS_CLOSED);
-    draw_tabs(tab);
+    if (option == TITLE_OPTIONS_CLOSED && setup == BOARD_SETUP_CLOSED) draw_tabs(tab);
     if (trophy_cursor >= 0) {
         draw_trophies((unsigned)trophy_cursor);
         return;
@@ -579,8 +612,8 @@ void launcher_draw(TitleGame game, BoardTitle board, CardTitle card, unsigned se
         draw_options(option);
         control_guide(246, (const ControlHint[]){
             {BUTTON_DPAD_VERTICAL, "Choose"}, {BUTTON_DPAD_HORIZONTAL, "Adjust"},
-            {BUTTON_BACK, "Close"}
-        }, 3);
+            {BUTTON_CONFIRM, "Change"}, {BUTTON_BACK, "Close"}
+        }, 4);
         return;
     }
 #ifdef __3DS__

@@ -75,10 +75,16 @@ ctr_create_3dsx(roadtrip SMDH roadtrip.smdh OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/$
 # (github.com/3DSGuy/Project_CTR) and bannertool (github.com/diasurgical/
 # bannertool) on the PATH or in ~/.local/ctr-tools; without them only the
 # .3dsx is built. The banner art and chime come from tools/make_banner_3ds.py.
-set(CIA_VERSION "0.12.0" CACHE STRING "Version written into the .cia (major.minor.micro)")
+set(CIA_VERSION "0.12.1" CACHE STRING "Version written into the .cia (major.minor.micro)")
 find_program(MAKEROM makerom HINTS $ENV{HOME}/.local/ctr-tools)
 find_program(BANNERTOOL bannertool HINTS $ENV{HOME}/.local/ctr-tools)
 if(MAKEROM AND BANNERTOOL AND NOT BENCH AND WIDE_TOP)
+    if(NOT CIA_VERSION MATCHES "^[0-9]+[.][0-9]+[.][0-9]+$")
+        message(FATAL_ERROR "CIA_VERSION must have the form major.minor.micro")
+    endif()
+    # A tool recipe changing is not enough for Make to rebuild an existing CIA.
+    set(cia_version_file ${CMAKE_CURRENT_BINARY_DIR}/cia-version.txt)
+    file(GENERATE OUTPUT "${cia_version_file}" CONTENT "${CIA_VERSION}\n")
     string(REPLACE "." ";" cia_parts "${CIA_VERSION}")
     list(GET cia_parts 0 cia_major)
     list(GET cia_parts 1 cia_minor)
@@ -92,7 +98,7 @@ if(MAKEROM AND BANNERTOOL AND NOT BENCH AND WIDE_TOP)
                 -elf $<TARGET_FILE:roadtrip> -rsf ${CMAKE_CURRENT_SOURCE_DIR}/roadtrip.rsf
                 -icon ${CMAKE_CURRENT_BINARY_DIR}/roadtrip.smdh -banner ${cia_banner}
                 -major ${cia_major} -minor ${cia_minor} -micro ${cia_micro}
-        DEPENDS roadtrip ${CMAKE_CURRENT_BINARY_DIR}/roadtrip.smdh ${cia_banner} ${CMAKE_CURRENT_SOURCE_DIR}/roadtrip.rsf
+        DEPENDS roadtrip ${CMAKE_CURRENT_BINARY_DIR}/roadtrip.smdh ${cia_banner} ${CMAKE_CURRENT_SOURCE_DIR}/roadtrip.rsf ${cia_version_file}
         VERBATIM)
     add_custom_target(cia ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/Roadtrip.cia)
     message(STATUS "Roadtrip.cia will be built (makerom and bannertool found)")

@@ -3,6 +3,10 @@
 #include <pspctrl.h>
 #include <stdio.h>
 #include <string.h>
+#ifdef __3DS__
+#include "platform_3ds.h"
+enum { SAVE_SLOT_TOUCH = 700 };
+#endif
 
 typedef enum { ASK_NONE, ASK_OVERWRITE, ASK_LOAD, ASK_DELETE } Ask;
 
@@ -90,7 +94,7 @@ static void save_here(void)
         say(text, true);
         audio_play(SFX_CONFIRM);
     } else {
-        say("Could not write to the " STORAGE_NAME, false);
+        say("Could not save progress", false);
         audio_play(SFX_DENIED);
     }
     rescan();
@@ -119,9 +123,9 @@ PanelResult save_panel_step(Input input, unsigned direction, unsigned *slot, uns
             ask = ASK_NONE;
             if (was == ASK_OVERWRITE) save_here();
             else if (was == ASK_DELETE) {
-                save_slot_delete(cursor);
-                say("Save deleted", true);
-                audio_play(SFX_CANCEL);
+                bool deleted = save_slot_delete(cursor);
+                say(deleted ? "Save deleted" : "Could not delete save", deleted);
+                audio_play(deleted ? SFX_CANCEL : SFX_DENIED);
                 rescan();
             } else if (was == ASK_LOAD) {
                 *slot = cursor;
@@ -136,6 +140,14 @@ PanelResult save_panel_step(Input input, unsigned direction, unsigned *slot, uns
         audio_play(SFX_CANCEL);
         return PANEL_CLOSED;
     }
+#ifdef __3DS__
+    int touched_slot = bottom_touch_tap() - SAVE_SLOT_TOUCH;
+    if (touched_slot >= 0 && touched_slot < SAVE_SLOTS) {
+        if ((unsigned)touched_slot != cursor) audio_play(SFX_MENU);
+        cursor = (unsigned)touched_slot;
+        return PANEL_STAY;
+    }
+#endif
     if (direction & (PSP_CTRL_UP | PSP_CTRL_DOWN)) {
         unsigned next = direction & PSP_CTRL_UP ? (cursor + SAVE_SLOTS - 1) % SAVE_SLOTS : (cursor + 1) % SAVE_SLOTS;
         if (next != cursor) audio_play(SFX_MENU);
@@ -150,7 +162,7 @@ PanelResult save_panel_step(Input input, unsigned direction, unsigned *slot, uns
     } else if (load_button) {
         if (!loadable) {
             say(at->status == SLOT_EMPTY ? "This slot is empty" :
-                at->status == SLOT_OUTDATED ? "Made by an older version: can't load" : "This save is damaged", false);
+                at->status == SLOT_OUTDATED ? "This version can't load the save" : "This save is damaged", false);
             audio_play(SFX_DENIED);
         } else if (playing >= 0) {
             ask = ASK_LOAD; /* leaving a game in progress: ask first */
@@ -186,18 +198,48 @@ static void draw_slot(int x, int y, int w, int h, unsigned index, bool focused)
         label(tx, y + (h - 8) / 2, 1, UI_MUTED, "Empty slot");
         return;
     }
-    label(tx, y + 9, 1, slot->status == SLOT_OK ? UI_TEXT : UI_MUTED, slot->name);
-    const char *detail = slot->status == SLOT_OUTDATED ? "Older version: overwrite or delete" :
-                         slot->status == SLOT_DAMAGED ? "Can't be read" : slot->detail;
-    label(tx, y + 24, 1, slot->status == SLOT_OK ? UI_MUTED : soft_red, detail);
     char date[24];
     save_slot_date(slot, date, sizeof(date));
-    if (*date) label(x + w - 12 - label_width(1, date), y + 9, 1, gold, date);
+    int dx = x + w - 12;
+    if (*date) {
+        dx -= label_width(1, date);
+        label(dx, y + 9, 1, gold, date);
+        dx -= 8;
+    }
+    ui_label_fit(tx, y + 9, dx - tx, slot->status == SLOT_OK ? UI_TEXT : UI_MUTED, slot->name);
+    const char *detail = slot->status == SLOT_OUTDATED ? "Incompatible save version" :
+                         slot->status == SLOT_DAMAGED ? "Can't be read" : slot->detail;
+    ui_label_fit(tx, y + 24, x + w - tx - 12, slot->status == SLOT_OK ? UI_MUTED : soft_red, detail);
 }
+
+#ifdef __3DS__
+static void draw_bottom_slots(int top, int bottom)
+{
+    if (*notice_heading) {
+        for (unsigned i = 0; i < 3; ++i)
+            ui_label_fit(12, top + 18 + (int)i * 16, BOTTOM_W - 24, UI_MUTED, notice_lines[i]);
+        return;
+    }
+
+    /* The shortest footer has one row and the four actions have two. */
+    int y = top + 4;
+    for (unsigned i = 0; i < SAVE_SLOTS; ++i, y += 44) {
+        draw_slot(8, y, BOTTOM_W - 16, 40, i, i == cursor);
+        if (ask == ASK_NONE)
+            bottom_touch_zone(8, y, BOTTOM_W - 16, 40, SAVE_SLOT_TOUCH + (int)i);
+    }
+    if (message_frames && ask == ASK_NONE && y + 12 <= bottom)
+        ui_label_fit(12, y, BOTTOM_W - 24, message_good ? UI_ACCENT : soft_red, message);
+}
+#endif
 
 void save_panel_draw(void)
 {
     if (!open) return;
+#ifdef __3DS__
+    bottom_screen_panel(draw_bottom_slots);
+    bottom_screen_caption(*notice_heading ? notice_heading : playing >= 0 ? "Save or load" : "Saved games");
+#endif
     half_tint_rect(0, 0, WIDTH, HEIGHT, RGB(4, 6, 9));
     half_tint_rect(0, 0, WIDTH, HEIGHT, RGB(4, 6, 9));
     if (*notice_heading) {

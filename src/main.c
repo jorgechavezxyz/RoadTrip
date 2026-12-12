@@ -113,8 +113,9 @@ static unsigned launcher_direction(Input input, bool *stick_held, unsigned *dpad
     if (!held) *dpad_latched = 0;
     if (held) {
         if (deflection >= 0.32f) *stick_held = true;
-        /* Wait for a clean direction, then require a release before another move. */
-        if ((held & (held - 1)) != 0 || *dpad_latched) return 0;
+        /* A diagonal has no action. A different cardinal direction can
+         * take over once the previous direction is released. */
+        if ((held & (held - 1)) != 0 || held == *dpad_latched) return 0;
         *dpad_latched = held;
         return held;
     }
@@ -339,14 +340,16 @@ ArcadeOptions arcade_options = {.fast_cards = false, .board_warnings = true, .ki
 UiFontFace ui_font_preference = UI_FONT_NORMAL;
 #define SETTINGS_MAGIC 0x50415331u /* "PAS1" */
 
-static bool load_settings(Settings *settings)
+static bool read_settings(const char *path, Settings *settings, bool *damaged)
 {
-    FILE *file = fopen("settings.dat", "rb");
+    FILE *file = fopen(path, "rb");
     if (!file) return false;
     Settings loaded;
     memset(&loaded, 0, sizeof(loaded));
     size_t got = fread(&loaded, 1, sizeof(loaded), file);
-    bool ok = got >= offsetof(Settings, fast_cards) && loaded.magic == SETTINGS_MAGIC;
+    bool complete = !ferror(file);
+    bool ok = complete && got >= offsetof(Settings, fast_cards) && loaded.magic == SETTINGS_MAGIC;
+    if (damaged) *damaged = complete && !ok;
     if (got <= offsetof(Settings, extras_present)) loaded.extras_present = 0;
     if (got <= offsetof(Settings, theme_present)) loaded.theme_present = 0;
     if (got <= offsetof(Settings, ladder_present)) loaded.ladder_present = 0;
@@ -355,7 +358,7 @@ static bool load_settings(Settings *settings)
     if (got <= offsetof(Settings, language) || loaded.language >= LANG_COUNT)
         loaded.language = LANG_UNSET;
     fclose(file);
-    if (ok) *settings = loaded;
+    if (ok && settings) *settings = loaded;
     return ok;
 }
 
@@ -363,10 +366,10 @@ static void save_settings(const Settings *settings)
 {
     static Settings saved;
     if (!memcmp(&saved, settings, sizeof(saved))) return;
-    FILE *file = fopen("settings.dat", "wb");
-    if (!file) return;
-    if (fwrite(settings, sizeof(*settings), 1, file) == 1) saved = *settings;
-    fclose(file);
+    bool damaged = false;
+    read_settings("settings.dat", NULL, &damaged);
+    if (save_write_record("settings.dat", "settings.tmp", "settings.bak", settings, sizeof(*settings), !damaged))
+        saved = *settings;
 }
 
 static BoardTitle move_board_focus(BoardTitle board, unsigned direction)
@@ -495,7 +498,7 @@ int main(void)
     ChessControl chess_control = {0};
     Settings settings;
     memset(&settings, 0, sizeof(settings));
-    if (load_settings(&settings)) {
+    if (read_settings("settings.dat", &settings, NULL) || read_settings("settings.bak", &settings, NULL)) {
         if (settings.font) ui_font_preference = (UiFontFace)settings.font;
         if (settings.language) ui_language = (Language)settings.language;
         chess_control = chess_control_valid(settings.chess_control);
@@ -604,7 +607,8 @@ int main(void)
             input.analog_x = input.analog_y = 0;
         }
         bool launched = false;
-        if (save_panel_is_open()) {
+        bool save_panel_had_input = save_panel_is_open();
+        if (save_panel_had_input) {
             unsigned slot = 0, index = 0;
             PanelResult panel = save_panel_step(input, launcher_direction(input, &stick_held, &dpad_latched),
                                                 &slot, &index);
@@ -635,10 +639,7 @@ int main(void)
                 }
             }
             /* the panel has the buttons to itself, this frame included */
-            input.pressed = 0;
-            input.held &= ~(unsigned)(PSP_CTRL_CROSS | PSP_CTRL_CIRCLE | PSP_CTRL_SQUARE | PSP_CTRL_TRIANGLE |
-                                       PSP_CTRL_START | PSP_CTRL_SELECT);
-            if (current) input.held = 0, input.x = input.y = input.analog_x = input.analog_y = 0;
+            input = (Input){0};
         }
         bool paused = current && current->pause_menu_open();
         bool ended = current && current->run_ended();
@@ -666,7 +667,7 @@ int main(void)
                 else if (menu_focus == MENU_RESTART) input.pressed = PSP_CTRL_SQUARE;
                 else if (paused) input.pressed = PSP_CTRL_START;
             }
-            if (open_saves) {
+            if (open_saves && !returned_to_launcher) {
                 unsigned index = 0;
                 while (index < TITLE_GAME_COUNT && games[index] != current) ++index;
                 save_panel_open(games, TITLE_GAME_COUNT, (int)index);
@@ -685,7 +686,7 @@ int main(void)
             stick_held = fabsf(input.analog_x) >= 0.32f || fabsf(input.analog_y) >= 0.32f;
             /* Directions still held from gameplay must not move the pickers. */
             dpad_latched = input.held & dpad;
-        } else if (!current && !BENCH_RESULTS_OPEN()) {
+        } else if (!current && !save_panel_had_input && !BENCH_RESULTS_OPEN()) {
             unsigned direction = launcher_direction(input, &stick_held, &dpad_latched);
             const Game *launch = NULL;
             if (tutorial >= 0) {
@@ -724,7 +725,7 @@ int main(void)
                            ((input.pressed & PSP_CTRL_CROSS) && quit == QUIT_FOCUS_BACK)) {
                     quit = QUIT_CLOSED;
                     audio_play(SFX_CANCEL);
-                } else if (input.pressed & (PSP_CTRL_CROSS | PSP_CTRL_START)) {
+                } else if (input.pressed & PSP_CTRL_CROSS) {
                     SAVE_SETTINGS();
 #ifdef PERF_LOG
                     perf_save();
@@ -830,28 +831,42 @@ int main(void)
                         }
                     }
                 }
-            } else if (options == TITLE_OPTIONS_CLOSED && (input.pressed & PSP_CTRL_CIRCLE)) {
-                quit = QUIT_FOCUS_BACK; /* a stray second press must not close the app */
-                audio_play(SFX_MENU);
-            } else if (input.pressed & PSP_CTRL_TRIANGLE) {
-                if (options != TITLE_OPTIONS_CLOSED) SAVE_SETTINGS();
-                options = options == TITLE_OPTIONS_CLOSED ? TITLE_MUSIC : TITLE_OPTIONS_CLOSED;
-                audio_play(SFX_MENU);
             } else if (options != TITLE_OPTIONS_CLOSED) {
-                if (input.pressed & PSP_CTRL_CIRCLE) {
+                if (input.pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_TRIANGLE)) {
                     SAVE_SETTINGS();
                     options = TITLE_OPTIONS_CLOSED;
                     audio_play(SFX_CANCEL);
-                } else if (direction & (PSP_CTRL_UP | PSP_CTRL_DOWN)) {
-                    int offset = direction & PSP_CTRL_UP ? -1 : 1;
-                    options = (options + TITLE_OPTION_COUNT + offset) % TITLE_OPTION_COUNT;
-                    audio_play(SFX_MENU);
-                } else if ((direction & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)) ||
-                           (input.pressed & PSP_CTRL_CROSS)) {
-                    adjust_title_option(options, direction);
-                    if (options == TITLE_FONT || options == TITLE_LANGUAGE) SAVE_SETTINGS();
-                    audio_play(SFX_MENU);
+                } else {
+                    bool change = false;
+#ifdef __3DS__
+                    int tapped = bottom_touch_tap() - LAUNCHER_TOUCH_OPTION;
+                    if (tapped >= 0 && tapped < TITLE_OPTION_COUNT * 3) {
+                        options = (TitleOption)(tapped / 3);
+                        direction = tapped % 3 == 1 ? PSP_CTRL_LEFT : tapped % 3 == 2 ? PSP_CTRL_RIGHT : 0;
+                        change = direction != 0;
+                        if (!change) audio_play(SFX_MENU);
+                    } else
+#endif
+                    if (direction == PSP_CTRL_UP || direction == PSP_CTRL_DOWN) {
+                        int offset = direction == PSP_CTRL_UP ? -1 : 1;
+                        options = (TitleOption)((options + TITLE_OPTION_COUNT + offset) % TITLE_OPTION_COUNT);
+                        audio_play(SFX_MENU);
+                    } else {
+                        change = direction == PSP_CTRL_LEFT || direction == PSP_CTRL_RIGHT ||
+                                 (input.pressed & PSP_CTRL_CROSS);
+                    }
+                    if (change) {
+                        adjust_title_option(options, direction);
+                        SAVE_SETTINGS();
+                        audio_play(SFX_MENU);
+                    }
                 }
+            } else if (input.pressed & PSP_CTRL_CIRCLE) {
+                quit = QUIT_FOCUS_BACK;
+                audio_play(SFX_MENU);
+            } else if (input.pressed & PSP_CTRL_TRIANGLE) {
+                options = TITLE_MUSIC;
+                audio_play(SFX_MENU);
             } else {
                 unsigned previous_tab = tab;
                 TitleGame previous_arena = arena;
@@ -875,8 +890,9 @@ int main(void)
                     input.pressed |= PSP_CTRL_CROSS;
                 }
 #endif
-                if (input.pressed & PSP_CTRL_LTRIGGER) { if (tab) --tab; }
-                else if (input.pressed & PSP_CTRL_RTRIGGER) { if (tab + 1 < LAUNCHER_TAB_COUNT) ++tab; }
+                unsigned shoulders = input.pressed & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER);
+                if (shoulders == PSP_CTRL_LTRIGGER && tab) { --tab; header_focus = -1; }
+                else if (shoulders == PSP_CTRL_RTRIGGER && tab + 1 < LAUNCHER_TAB_COUNT) { ++tab; header_focus = -1; }
                 else if (header_focus >= 0) {
                     /* the corner buttons: left and right between them, down back to the games */
                     if (direction == PSP_CTRL_LEFT && header_focus > 0) { --header_focus; audio_play(SFX_MENU); }
@@ -971,7 +987,7 @@ int main(void)
 #ifdef BENCH
         bench_mark(0);
 #endif
-        if (current && !launched) current->step(input);
+        if (current && !launched && !save_panel_had_input && !save_panel_is_open()) current->step(input);
 #ifdef BENCH
         bench_mark(1);
 #endif

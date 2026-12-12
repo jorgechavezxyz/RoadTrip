@@ -1,6 +1,6 @@
 #include "warehouse_modes.h"
 
-#include <errno.h>
+#include "savestate.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -105,7 +105,7 @@ void crate_record(CrateProfile *profile, const CrateRun *run, unsigned level, ui
 
 enum { CRATE_PROFILE_MAGIC = 0x43520001u };
 
-static bool read_profile(const char *path, CrateProfile *profile)
+static bool read_profile(const char *path, CrateProfile *profile, bool *damaged)
 {
     FILE *file = fopen(path, "rb");
     if (!file) return false;
@@ -113,32 +113,27 @@ static bool read_profile(const char *path, CrateProfile *profile)
     CrateProfile data;
     bool ok = fread(&magic, sizeof(magic), 1, file) == 1 && magic == CRATE_PROFILE_MAGIC &&
               fread(&data, sizeof(data), 1, file) == 1;
+    if (damaged) *damaged = !ok && !ferror(file);
     fclose(file);
-    if (ok) *profile = data;
+    if (ok && profile) *profile = data;
     return ok;
 }
 
 void crate_profile_load(CrateProfile *profile)
 {
     memset(profile, 0, sizeof(*profile));
-    if (!read_profile("crate.dat", profile)) read_profile("crate.bak", profile);
+    if (!read_profile("crate.dat", profile, NULL)) read_profile("crate.bak", profile, NULL);
     if (profile->theme >= crate_themes(profile)) profile->theme = 0;
     if (profile->next_recent >= sizeof(profile->recent) / sizeof(profile->recent[0])) profile->next_recent = 0;
 }
 
 bool crate_profile_save(const CrateProfile *profile)
 {
-    const char *path = "crate.dat", *backup = "crate.bak", *temp = "crate.tmp";
-    FILE *file = fopen(temp, "wb");
-    if (!file) return false;
     const uint32_t magic = CRATE_PROFILE_MAGIC;
-    bool ok = fwrite(&magic, sizeof(magic), 1, file) == 1 && fwrite(profile, sizeof(*profile), 1, file) == 1;
-    ok = fclose(file) == 0 && ok;
-    if (ok && rename(temp, path) == 0) { remove(backup); return true; }
-    if (ok && (remove(backup) == 0 || errno == ENOENT) && rename(path, backup) == 0) {
-        if (rename(temp, path) == 0) { remove(backup); return true; }
-        rename(backup, path);
-    }
-    remove(temp);
-    return false;
+    uint8_t record[sizeof(magic) + sizeof(*profile)];
+    memcpy(record, &magic, sizeof(magic));
+    memcpy(record + sizeof(magic), profile, sizeof(*profile));
+    bool damaged = false;
+    read_profile("crate.dat", NULL, &damaged);
+    return save_write_record("crate.dat", "crate.tmp", "crate.bak", record, sizeof(record), !damaged);
 }

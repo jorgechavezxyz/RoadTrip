@@ -1,6 +1,6 @@
 #include "flow_modes.h"
 
-#include <errno.h>
+#include "savestate.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -121,7 +121,7 @@ void flow_record(FlowProfile *profile, const FlowRun *run, unsigned cells, unsig
 
 enum { FLOW_PROFILE_MAGIC = 0x46500001u };
 
-static bool read_profile(const char *path, FlowProfile *profile)
+static bool read_profile(const char *path, FlowProfile *profile, bool *damaged)
 {
     FILE *file = fopen(path, "rb");
     if (!file) return false;
@@ -129,32 +129,27 @@ static bool read_profile(const char *path, FlowProfile *profile)
     FlowProfile data;
     bool ok = fread(&magic, sizeof(magic), 1, file) == 1 && magic == FLOW_PROFILE_MAGIC &&
               fread(&data, sizeof(data), 1, file) == 1;
+    if (damaged) *damaged = !ok && !ferror(file);
     fclose(file);
-    if (ok) *profile = data;
+    if (ok && profile) *profile = data;
     return ok;
 }
 
 void flow_load(FlowProfile *profile)
 {
     memset(profile, 0, sizeof(*profile));
-    if (!read_profile("paths.dat", profile)) read_profile("paths.bak", profile);
+    if (!read_profile("paths.dat", profile, NULL)) read_profile("paths.bak", profile, NULL);
     if (profile->palette >= flow_unlocked_palettes(profile)) profile->palette = 0;
     if (profile->next_recent >= sizeof(profile->recent) / sizeof(profile->recent[0])) profile->next_recent = 0;
 }
 
 bool flow_save(const FlowProfile *profile)
 {
-    const char *path = "paths.dat", *backup = "paths.bak", *temp = "paths.tmp";
-    FILE *file = fopen(temp, "wb");
-    if (!file) return false;
     const uint32_t magic = FLOW_PROFILE_MAGIC;
-    bool ok = fwrite(&magic, sizeof(magic), 1, file) == 1 && fwrite(profile, sizeof(*profile), 1, file) == 1;
-    ok = fclose(file) == 0 && ok;
-    if (ok && rename(temp, path) == 0) { remove(backup); return true; }
-    if (ok && (remove(backup) == 0 || errno == ENOENT) && rename(path, backup) == 0) {
-        if (rename(temp, path) == 0) { remove(backup); return true; }
-        rename(backup, path);
-    }
-    remove(temp);
-    return false;
+    uint8_t record[sizeof(magic) + sizeof(*profile)];
+    memcpy(record, &magic, sizeof(magic));
+    memcpy(record + sizeof(magic), profile, sizeof(*profile));
+    bool damaged = false;
+    read_profile("paths.dat", NULL, &damaged);
+    return save_write_record("paths.dat", "paths.tmp", "paths.bak", record, sizeof(record), !damaged);
 }

@@ -391,7 +391,7 @@ static void render_music(void)
     if (song == MUSIC_MENU || song == MUSIC_VOIDRUN) {
         const uint8_t *start = song == MUSIC_MENU ? audio_clip_title : audio_clip_voidrun;
         const uint8_t *end = song == MUSIC_MENU ? audio_clip_title_end : audio_clip_voidrun_end;
-        if (title_sample < start || title_sample >= end) title_sample = start;
+        if (!title_sample || title_sample == end) title_sample = start;
         for (unsigned i = 0; i < MIX_SAMPLES; ++i) {
             if (title_sample == end) title_sample = start;
             music_mix[i] = sample_values[*title_sample++];
@@ -421,7 +421,7 @@ static void mix_block(int16_t *output)
         else {
             song = wanted;
             step = until_note = 0;
-            title_sample = audio_clip_title;
+            title_sample = NULL;
             memset(music, 0, sizeof(music));
         }
     }
@@ -525,19 +525,26 @@ void audio_init(void)
     audio_thread = threadCreate(worker, NULL, 16 * 1024, priority - 1, -2, false);
     if (!audio_thread) {
         audio_running = ready = false;
+        ndspSetCallback(NULL, NULL);
         ndspExit();
+        linearFree(wave_pcm);
+        wave_pcm = NULL;
     }
 }
 
 void audio_exit(void)
 {
     if (!audio_thread) return;
+    ready = false;
     audio_running = false;
     LightEvent_Signal(&block_done);
     threadJoin(audio_thread, U64_MAX);
     threadFree(audio_thread);
     audio_thread = NULL;
+    ndspSetCallback(NULL, NULL);
     ndspExit();
+    linearFree(wave_pcm);
+    wave_pcm = NULL;
 }
 #else
 static int worker(SceSize args, void *argument)

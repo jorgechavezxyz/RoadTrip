@@ -3095,6 +3095,12 @@
     "Cortana",
     "كورتانا"
   ],
+  "Could not delete save": [
+    "无法删除存档",
+    "सेव मिटाया नहीं जा सका",
+    "No se pudo borrar la partida",
+    "تعذر حذف الحفظ"
+  ],
   "Could not save collection": [
     "无法保存收藏",
     "संग्रह सहेजा नहीं गया",
@@ -5128,6 +5134,12 @@
     "हवा में, अपने आप को टुकड़ों में आगे की ओर खींचता है",
     "En el aire, se hace pedazos por delante",
     "في الهواء، يسحب نفسه إلى شظايا للأمام"
+  ],
+  "Incompatible save version": [
+    "存档版本不兼容",
+    "सेव का संस्करण संगत नहीं है",
+    "Versión de guardado incompatible",
+    "إصدار الحفظ غير متوافق"
   ],
   "Increment": [
     "每步加时",
@@ -9892,6 +9904,12 @@
     "यह सेव क्षतिग्रस्त है",
     "Este guardado está dañado.",
     "هذا الحفظ معطوب"
+  ],
+  "This version can't load the save": [
+    "此版本无法加载该存档",
+    "इस संस्करण में यह सेव नहीं खुल सकता",
+    "Esta versión no puede cargar la partida",
+    "لا يمكن لهذا الإصدار تحميل الحفظ"
   ],
   "This slot is empty": [
     "该槽位为空",

@@ -2960,7 +2960,7 @@ static void draw_view(MenuAction focus)
         {glow_mesh.buffers[glow_mesh.slot], glow_mesh.count, BATCH_ADD},
         {piece_mesh.buffers[piece_mesh.slot], piece_mesh.count, BATCH_SOLID},
     };
-    gpu_triangles(layers, sizeof(layers) / sizeof(*layers));
+    gpu_triangles_persistent(layers, sizeof(layers) / sizeof(*layers));
     draw_sparks();
     draw_board_labels();
     if (!reviewing) draw_captures();

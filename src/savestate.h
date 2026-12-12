@@ -3,13 +3,14 @@
 
 #include "arcade.h"
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 /* Save states: three slots shared by every game, one file each next to the
  * EBOOT (state1.sav to state3.sav). A slot holds a header that the slot
  * list shows (game, progress, date) and the game's regions (see SaveHooks
  * in arcade.h), checked by size, layout and checksum before anything is
- * read back, so a save from an older build is refused, never loaded. */
+ * read back. Earlier versions can load through compatible layouts or migrations. */
 enum { SAVE_SLOTS = 3, SAVE_FORMAT = 1 };
 
 typedef enum {
@@ -35,7 +36,11 @@ void save_slots_scan(SlotInfo slots[SAVE_SLOTS]);
 /* A loadable slot made with another version of that game's state becomes
  * SLOT_OUTDATED (header only; save_slot_read checks the rest). */
 void save_slot_check(SlotInfo *slot, const SaveHooks *hooks);
-/* Write the game's state into a slot. False if the memory stick refused. */
+/* Write a complete small record and preserve the original during replacement.
+ * If the primary failed validation, leave an existing backup in place until success. */
+bool save_write_record(const char *path, const char *temp, const char *backup,
+                       const void *record, size_t size, bool primary_valid);
+/* Write the game's state into a slot. False if storage refused the write. */
 bool save_slot_write(unsigned slot, unsigned game_index, const SaveHooks *hooks);
 /* Check a slot against the game's hooks, then read its regions back.
  * Nothing is changed unless the whole file checks out. */
@@ -45,7 +50,7 @@ bool save_slot_read(unsigned slot, const SaveHooks *hooks);
  * A negative expected_game lets callers inspect independent test layouts. */
 bool save_slot_restore(unsigned slot, int expected_game, const SaveHooks *hooks,
                        void (*prepare)(void *), void *context);
-void save_slot_delete(unsigned slot);
+bool save_slot_delete(unsigned slot);
 /* "9 Dec 14:31", or "" without a date. */
 void save_slot_date(const SlotInfo *slot, char *text, unsigned size);
 

@@ -17,6 +17,8 @@ int main(void)
         "Choose a language and reading font", "Settings", "Language", "Slant",
         "Game over", "Score 47  Best 59", "Level 8 / 10", "High score  128",
         "Tutorials", "Next", "Rematch", "Rapid 10+5", "Clock preset",
+        "Could not delete save", "Incompatible save version", "This version can't load the save",
+        "score 7  seed deadbeef", "score 7  seed 0000cafe",
         "Select a piece, then a legal destination. Checkmate wins. Set a clock preset before play and use Rematch to play again with the same settings.",
     };
     const uint8_t *coverage;
@@ -26,6 +28,7 @@ int main(void)
     assert(locale_layout("Settings", NULL, NULL) == -1);
     for (Language language = LANG_CHINESE; language < LANG_COUNT; ++language) {
         ui_language = language;
+        assert(locale_layout("score +  seed 0000cafe", NULL, NULL) == -1);
         for (unsigned i = 0; i < sizeof(samples) / sizeof(*samples); ++i) {
             if (i == 3) continue; /* Slant keeps its original name. */
             LocalGlyph run[LOCAL_TEXT_MAX];

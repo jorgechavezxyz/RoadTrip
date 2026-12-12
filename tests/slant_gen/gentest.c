@@ -177,6 +177,59 @@ static void determinism(void)
     }
 }
 
+static void check_tunnel_profiles(void)
+{
+    reset_track(42);
+    const int index = 2;
+    const float d = (index + .5f) * GEN.row_len;
+    Row *test = &rows[index];
+    *test = (Row){.index = index, .kind = ROW_TRACK, .tunnel = TUN_RED,
+                  .w0 = TUN_W, .w1 = TUN_W, .ln0 = .5f, .ln1 = .5f};
+    Surface surface;
+    if (!surface_at(0, d, 0, &surface) || !surface.tunnel || surface.head < RED_HEIGHT)
+        fail("speed corridor has an obstructed centre", 42, index);
+    if (red_wall_contact(0, RED_HEIGHT, P.radius) ||
+        red_wall_contact(RED_OUT + P.radius + .1f, .5f + P.radius, P.radius) ||
+        red_wall_contact(RED_OUT, RED_HEIGHT + P.radius + .1f, P.radius))
+        fail("speed corridor collides outside the red walls", 42, index);
+    if (!red_wall_contact(TUN_IN, P.radius, P.radius) ||
+        !red_wall_contact(-RED_TOP_IN, RED_HEIGHT, P.radius))
+        fail("speed corridor allows contact with a red wall", 42, index);
+    if (!surface_at(3.6f, d, .5f, &surface) || !surface.lane || fabsf(surface.y - .5f) > .01f)
+        fail("speed corridor lost its bypass ramp", 42, index);
+
+    float entry = index * GEN.row_len;
+    float exit = (index + 1) * GEN.row_len;
+    if (!red_tunnel_contact(v3(TUN_IN + .1f, 1, -(entry - .25f))) ||
+        !red_tunnel_contact(v3(-TUN_IN - .1f, 1, -(exit + .25f))))
+        fail("the ball clipped through a speed wall's open end", 42, index);
+    if (red_tunnel_contact(v3(TUN_IN + .1f, 1, -(entry - .6f))) ||
+        red_tunnel_contact(v3(0, 1, -(entry - .25f))))
+        fail("a speed wall collided with a ball that missed its end", 42, index);
+
+    test->tunnel = TUN_GREEN;
+    if (!surface_at(0, d, 0, &surface) || !surface.tunnel || surface.head >= TUN_IN ||
+        !surface_at(0, d, GREEN_H, &surface) || !surface.roof || surface.red)
+        fail("green tunnel lost its passage or safe roof", 42, index);
+}
+
+static void check_downhill_controls(void)
+{
+    float flat = forward_accel(P.v_start, 0, true, P.base_accel);
+    float downhill = forward_accel(P.v_start, -.25f, true, P.base_accel);
+    float uphill = forward_accel(P.v_start, .25f, true, P.base_accel);
+    if (!(uphill < flat && flat < downhill) || forward_accel(P.v_max, -.25f, true, P.base_accel) != 0)
+        fail("incorrect acceleration on slopes or at top speed", 42, 0);
+
+    start(42, DIFFICULTY_NORMAL);
+    begin_run();
+    dead = crashed = true;
+    dist = 100;
+    step_game((Input){.pressed = PSP_CTRL_CROSS});
+    if (dead || crashed || dist >= 100 || score != SLANT_START_SCORE)
+        fail("confirm did not retry during the crash animation", 42, 0);
+}
+
 static void check_camera(void)
 {
     start(42, DIFFICULTY_NORMAL);
@@ -229,6 +282,8 @@ int main(void)
     /* from 49 and 50 points: the pool changes for the next section built */
     for (int s = 1; s <= 50; ++s) { check_seed(1000 + s, 49, 40); check_seed(2000 + s, 50, 40); check_seed(3000 + s, 100, 40); }
     determinism();
+    check_tunnel_profiles();
+    check_downhill_controls();
     check_camera();
     printf("groups by family, before %u points / from then:\n", POOL_CHANGE);
     for (int f = 0; f < F_SPEED; ++f) {

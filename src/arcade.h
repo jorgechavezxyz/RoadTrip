@@ -146,7 +146,7 @@ void light_disk(int x, int y, int radius, Color light);
 void gpu_begin(void);
 enum { MAX_BOARD_TRIANGLES = 16000 };
 typedef struct { float x, y; } DrawPoint;
-/* Packed GU_TRANSFORM_2D triangles. Keep their data alive until the GPU frame completes. */
+/* Packed GU_TRANSFORM_2D triangles. */
 typedef struct { uint32_t color; float x, y, z; } DrawVertex;
 typedef struct { DrawVertex vertices[3]; } DrawTriangle;
 static inline DrawVertex draw_vertex(DrawPoint point, Color color)
@@ -165,7 +165,10 @@ static inline DrawVertex draw_vertex_alpha(DrawPoint point, Color color, float a
 /* blend: 0 draws solid, BATCH_ALPHA blends by vertex alpha, BATCH_ADD adds light. */
 enum { BATCH_SOLID, BATCH_ALPHA, BATCH_ADD };
 typedef struct { const DrawTriangle *triangles; unsigned count; unsigned blend; } DrawTriangleBatch;
+/* Transient mesh data can be reused as soon as the call returns. */
 void gpu_triangles(const DrawTriangleBatch *batches, unsigned count);
+/* For callers that keep their own mesh buffers alive through the GPU frame. */
+void gpu_triangles_persistent(const DrawTriangleBatch *batches, unsigned count);
 typedef struct {
     DrawPoint corners[4];
     uint16_t u, v, width, height;

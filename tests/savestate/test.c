@@ -1,10 +1,25 @@
 /* The save state slots, run in a scratch folder: tests/savestate/run.sh. */
 #include "savestate.h"
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 
 static int failures, checks;
 #define CHECK(cond) do { ++checks; if (!(cond)) { ++failures; printf("FAIL line %d: %s\n", __LINE__, #cond); } } while (0)
+
+static bool block_replacement;
+static unsigned attempted_replacements;
+
+/* Simulate a PSP-style overwrite refusal followed by a failed installation. */
+int test_slot_rename(const char *from, const char *to)
+{
+    if (block_replacement && !strcmp(from, "state3.tmp") && !strcmp(to, "state3.sav")) {
+        errno = ++attempted_replacements == 1 ? EEXIST : EIO;
+        return -1;
+    }
+    return rename(from, to);
+}
 
 bool save_clock(uint16_t *year, uint8_t *month, uint8_t *day, uint8_t *hour, uint8_t *minute)
 {
@@ -164,9 +179,23 @@ int main(void)
     CHECK(save_slot_read(2, &hooks) && score == 300);
     CHECK(save_slot_write(2, 5, &hooks));
     CHECK(rename("state3.sav", "state3.bak") == 0);
-    save_slot_delete(2);
+    CHECK(save_slot_delete(2));
     save_slots_scan(slots);
     CHECK(slots[2].status == SLOT_EMPTY);
+    CHECK(save_slot_write(2, 5, &hooks));
+
+    /* A same-length corrupted primary must not be moved over a valid backup. */
+    fill(8);
+    CHECK(save_slot_write(2, 5, &hooks));
+    CHECK(rename("state3.sav", "held.sav") == 0);
+    fill(9);
+    CHECK(save_slot_write(2, 5, &hooks));
+    CHECK(rename("held.sav", "state3.bak") == 0);
+    corrupt("state3.sav", 200);
+    block_replacement = true;
+    CHECK(!save_slot_write(2, 5, &hooks) && attempted_replacements == 2);
+    block_replacement = false;
+    CHECK(save_slot_read(2, &hooks) && score == 800);
     CHECK(save_slot_write(2, 5, &hooks));
 
     /* a flipped byte in the payload fails the checksum; state untouched */
@@ -178,6 +207,8 @@ int main(void)
     /* cut short: refused */
     CHECK(save_slot_write(2, 5, &hooks));
     truncate_file("state3.sav", 150);
+    save_slots_scan(slots);
+    CHECK(slots[2].status == SLOT_DAMAGED);
     CHECK(!save_slot_read(2, &hooks));
     truncate_file("state3.sav", 20); /* not even a header: damaged */
     save_slots_scan(slots);
@@ -191,11 +222,20 @@ int main(void)
     CHECK(!save_slot_read(2, &hooks));
 
     /* delete */
-    save_slot_delete(2);
-    save_slot_delete(0);
+    CHECK(save_slot_delete(2));
+    CHECK(save_slot_delete(0));
     save_slots_scan(slots);
     CHECK(slots[0].status == SLOT_EMPTY && slots[2].status == SLOT_EMPTY && slots[1].status == SLOT_OK);
     CHECK(!save_slot_write(3, 0, &hooks)); /* only three slots */
+    CHECK(!save_slot_write(0, 256, &hooks));
+    CHECK(!save_slot_delete(3));
+    /* A directory that cannot be removed must not report a deletion. */
+    CHECK(mkdir("state1.sav", 0700) == 0);
+    FILE *blocked = fopen("state1.sav/entry", "wb");
+    CHECK(blocked != NULL);
+    if (blocked) fclose(blocked);
+    CHECK(!save_slot_delete(0));
+    CHECK(remove("state1.sav/entry") == 0 && save_slot_delete(0));
 
     /* An incompatible save stays on disk and can still load with its original layout. */
     fill(5);
@@ -224,6 +264,29 @@ int main(void)
     corrupt("state1.sav", 140);
     big_board[0] = 99;
     CHECK(!save_slot_restore(0, 5, &current, prepare, &prepared) && prepared == 1 && big_board[0] == 99);
+
+    /* Transactional writes for settings and other small records. */
+    const char *path = "record.dat", *temp = "record.tmp", *backup = "record.bak";
+    CHECK(save_write_record(path, temp, backup, "abc", 3, false));
+    CHECK(mkdir(temp, 0700) == 0);
+    CHECK(!save_write_record(path, temp, backup, "xyz", 3, true));
+    FILE *record = fopen(path, "rb");
+    char saved[3];
+    CHECK(record && fread(saved, 1, sizeof(saved), record) == sizeof(saved) &&
+          !memcmp(saved, "abc", sizeof(saved)));
+    if (record) fclose(record);
+    CHECK(remove(temp) == 0);
+    CHECK(rename(path, backup) == 0 && mkdir(path, 0700) == 0);
+    CHECK(!save_write_record(path, temp, backup, "xyz", 3, false));
+    record = fopen(backup, "rb");
+    CHECK(record && fread(saved, 1, sizeof(saved), record) == sizeof(saved) &&
+          !memcmp(saved, "abc", sizeof(saved)));
+    if (record) fclose(record);
+    CHECK(remove(path) == 0);
+    CHECK(save_write_record(path, temp, backup, "xyz", 3, false));
+    record = fopen(backup, "rb");
+    CHECK(!record);
+    if (record) fclose(record);
 
     printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

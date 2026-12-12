@@ -424,6 +424,9 @@ void bottom_screen_draw(void)
     stick_area.set = false;
     if (panel) panel(BOTTOM_PANEL_TOP, panel_bottom);
     else draw_default_panel(BOTTOM_PANEL_TOP, panel_bottom);
+    /* An in-progress drag belongs to its gameplay panel. Close it as
+     * soon as that panel stops offering a stick. */
+    if (!stick_area.set) stick_active = false;
     draw_translate(0, 0);
     last_rows = hint_rows(hint_count);
     if (hint_count) rect(0, panel_bottom + 3, BOTTOM_W, BOTTOM_H - panel_bottom - 3, UI_BG);

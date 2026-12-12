@@ -2,7 +2,7 @@
 
 #include "audio.h"
 #include "gem_rules.h"
-#include <errno.h>
+#include "savestate.h"
 #include <math.h>
 #include <pspctrl.h>
 #include <pspkernel.h>
@@ -45,7 +45,7 @@ static Records records;
 static const uint32_t records_magic = 0x47450001u;
 static unsigned mode_choice;
 static uint32_t seed_stream, tick, picker_date;
-static bool picking, paused, perspective = true;
+static bool picking, has_run, paused, perspective = true;
 static int cursor, selected, hint_a, hint_b;
 static unsigned hint_frames;
 
@@ -56,20 +56,21 @@ static uint32_t local_date(void)
     return (uint32_t)clock.year * 10000u + clock.month * 100u + clock.day;
 }
 
-static bool read_record_file(const char *path, Records *out)
+static bool read_record_file(const char *path, Records *out, bool *damaged)
 {
     FILE *file = fopen(path, "rb");
     if (!file) return false;
     Records loaded;
     bool ok = fread(&loaded, sizeof(loaded), 1, file) == 1 && loaded.magic == records_magic;
-    if (ok) *out = loaded;
+    if (damaged) *damaged = !ok && !ferror(file);
+    if (ok && out) *out = loaded;
     fclose(file);
     return ok;
 }
 
 static void read_records(void)
 {
-    if (!read_record_file("gems.dat", &records) && !read_record_file("gems.bak", &records))
+    if (!read_record_file("gems.dat", &records, NULL) && !read_record_file("gems.bak", &records, NULL))
         memset(&records, 0, sizeof(records));
     records.magic = records_magic;
 }
@@ -87,32 +88,11 @@ static void set_record(void)
         best = &next.daily_best;
     }
     if (run.score <= *best) return;
-    FILE *file = fopen("gems.tmp", "wb");
-    if (!file) return;
     *best = run.score;
-    bool ok = fwrite(&next, sizeof(next), 1, file) == 1;
-    ok = fclose(file) == 0 && ok;
-    if (ok) {
-        bool replaced = rename("gems.tmp", "gems.dat") == 0;
-        if (!replaced) {
-            Records primary;
-            if (read_record_file("gems.dat", &primary)) {
-                if ((remove("gems.bak") == 0 || errno == ENOENT) && rename("gems.dat", "gems.bak") == 0) {
-                    replaced = rename("gems.tmp", "gems.dat") == 0;
-                    if (!replaced) rename("gems.bak", "gems.dat");
-                }
-            } else if (remove("gems.dat") == 0 || errno == ENOENT) {
-                /* Keep a valid backup until the replacement is safely installed. */
-                replaced = rename("gems.tmp", "gems.dat") == 0;
-            }
-        }
-        if (replaced) {
-            records = next;
-            remove("gems.bak");
-            return;
-        }
-    }
-    remove("gems.tmp");
+    bool damaged = false;
+    read_record_file("gems.dat", NULL, &damaged);
+    if (save_write_record("gems.dat", "gems.tmp", "gems.bak", &next, sizeof(next), !damaged))
+        records = next;
 }
 
 static unsigned target(void)
@@ -136,6 +116,7 @@ static void begin(unsigned mode, unsigned stage, uint32_t date)
     hint_frames = 0;
     tick = sceKernelGetSystemTimeLow();
     picking = paused = false;
+    has_run = true;
     audio_music(MUSIC_PATHS);
 }
 
@@ -145,6 +126,7 @@ static void start(uint32_t seed, Difficulty difficulty)
     seed_stream = seed;
     read_records();
     picking = true;
+    has_run = false;
     picker_date = local_date();
     paused = false;
     audio_music(MUSIC_PATHS);
@@ -152,7 +134,7 @@ static void start(uint32_t seed, Difficulty difficulty)
 
 static bool is_paused(void) { return paused; }
 static bool is_ended(void) { return !picking && run.phase == FINISHED; }
-static bool is_picking(void) { return picking; }
+static bool is_picking(void) { return picking && !has_run; }
 
 static bool goal_met(void) { return run.mode == SURVEY && run.score >= target(); }
 
@@ -246,6 +228,10 @@ static void step(Input input)
     int tapped = bottom_touch_tap();
 #endif
     if (picking) {
+        if (key & PSP_CTRL_CIRCLE) {
+            picking = false;
+            return;
+        }
 #ifdef __3DS__
         if (tapped >= MODE_TAP && tapped < MODE_TAP + MODE_COUNT) {
             begin((unsigned)(tapped - MODE_TAP), 0, 0);
@@ -605,6 +591,7 @@ static void after_load(void)
     selected = hint_a = hint_b = -1;
     hint_frames = 0;
     picking = false;
+    has_run = true;
     paused = run.phase != FINISHED;
     tick = sceKernelGetSystemTimeLow();
     audio_music(MUSIC_PATHS);

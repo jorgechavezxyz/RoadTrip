@@ -84,6 +84,7 @@ static SolUndo undo_ring[UNDO_MAX];
 static uint8_t undo_count, undo_next;
 static uint16_t sol_moves, hint_t, combo_t, combo_pop_t;
 static uint32_t sol_time; /* frames played this deal */
+static uint32_t sol_deal_day; /* calendar date that seeded a Daily Deal */
 static int8_t hint_from = -1, hint_to = -1, hint_index;
 static uint8_t combo;
 typedef struct { Vec3 at; uint8_t t; } Flash;
@@ -223,13 +224,14 @@ static bool look_around;
 static bool gathering;
 static CardPose stock_pose(void);
 
-static void new_round(bool next)
+static void new_round(bool next, bool record_play)
 {
+    sol_deal_day = 0;
     seed = seed * 1664525u + 1013904223u;
     if (next && title == CARD_COLOR && !match_winners) card_color_next_round(&match,seed);
     else if (title == CARD_SOLITAIRE && sol_mode == SOL_MODE_DAILY) {
-        uint32_t day = sol_today();
-        card_round_start(&match, title, humans, bots, (day ? day : 1) * 2654435761u ^ 0x7f4a7c15u);
+        sol_deal_day = sol_today();
+        card_round_start(&match, title, humans, bots, (sol_deal_day ? sol_deal_day : 1) * 2654435761u ^ 0x7f4a7c15u);
     } else card_round_start(&match,title,ladder_on() || sol_timed() ? 1 : humans,bots,seed);
     undo_count = undo_next = 0;
     sol_moves = hint_t = combo_t = combo_pop_t = 0;
@@ -238,7 +240,7 @@ static void new_round(bool next)
     combo = 0;
     memset(flashes, 0, sizeof(flashes));
     stuck_said = stats_recorded = false;
-    if (title == CARD_SOLITAIRE && stat_slot() >= 0) {
+    if (record_play && title == CARD_SOLITAIRE && stat_slot() >= 0) {
         sol_stats_load();
         ++sol_stats.played[stat_slot()];
         sol_stats_save();
@@ -283,7 +285,7 @@ static void start(uint32_t random_seed, Difficulty difficulty)
 {
     (void)difficulty;
     seed = random_seed;
-    new_round(false);
+    new_round(false, true);
 }
 
 static void fish_target(int direction)
@@ -406,9 +408,12 @@ static void sol_won_check(void)
             if (!sol_stats.best_moves[slot] || sol_moves < sol_stats.best_moves[slot]) sol_stats.best_moves[slot] = sol_moves;
         }
         ++sol_stats.won[slot];
-        if (slot == 2) {
-            uint32_t day = sol_today();
-            if (sol_stats.daily_day != day) { sol_stats.daily_day = day; sol_stats.daily_time = 0; sol_stats.daily_moves = 0; }
+        if (slot == 2 && sol_deal_day && sol_deal_day == sol_today()) {
+            if (sol_stats.daily_day != sol_deal_day) {
+                sol_stats.daily_day = sol_deal_day;
+                sol_stats.daily_time = 0;
+                sol_stats.daily_moves = 0;
+            }
             if (!sol_stats.daily_time || seconds < sol_stats.daily_time) sol_stats.daily_time = seconds ? seconds : 1;
             if (!sol_stats.daily_moves || sol_moves < sol_stats.daily_moves) sol_stats.daily_moves = sol_moves;
         }
@@ -974,7 +979,7 @@ static void finish_animation(void)
 static void step(Input input)
 {
     if (gathering) {
-        if (!table_gathering()) new_round(true);
+        if (!table_gathering()) new_round(true, true);
         return;
     }
     if (match.finished && !resolve_turn) {
@@ -2326,8 +2331,9 @@ static void draw_results(MenuAction focus)
             clock_text(clock, sizeof(clock), sol_time / 60);
             snprintf(line, sizeof(line), "Time %s   %u moves", clock, sol_moves);
             ui_center(240, 66 + dy, 1, gold, line);
-            uint32_t bt = slot == 2 && sol_stats.daily_day == sol_today() ? sol_stats.daily_time : sol_stats.best_time[slot];
-            unsigned bm = slot == 2 && sol_stats.daily_day == sol_today() ? sol_stats.daily_moves : sol_stats.best_moves[slot];
+            bool daily_record = sol_stats.daily_day == sol_today();
+            uint32_t bt = slot == 2 ? (daily_record ? sol_stats.daily_time : 0) : sol_stats.best_time[slot];
+            unsigned bm = slot == 2 ? (daily_record ? sol_stats.daily_moves : 0) : sol_stats.best_moves[slot];
             clock_text(best, sizeof(best), bt);
             snprintf(line, sizeof(line), "%s %s, %u moves   Won %u of %u", slot == 2 ? "Today's best" : "Best",
                      bt ? best : "-", bm, sol_stats.won[slot], sol_stats.played[slot]);
@@ -2498,9 +2504,10 @@ static void save_before_save(void)
 
 static void save_before_load(void)
 {
-    /* any valid game will do: the regions replace it all */
+    /* Set up the table without counting the placeholder as a played deal. */
     card_select_game(CARD_SOLITAIRE, 1, 0, 1, false);
-    start(1, DIFFICULTY_NORMAL);
+    seed = 1;
+    new_round(false, false);
 }
 
 static void save_after_load(void)
@@ -2542,10 +2549,13 @@ static void save_describe(char *name, char *detail)
     }
 }
 
+static const SaveRegion appended[] = {SAVE_REGION(sol_deal_day)};
+
 static const SaveHooks save_hooks = {
     .version = 2, .regions = save_regions, .count = sizeof(save_regions) / sizeof(save_regions[0]),
     .before_save = save_before_save, .before_load = save_before_load, .after_load = save_after_load,
     .describe = save_describe, .extra = card_table_save_regions, .extra_count = CARD_TABLE_SAVE_REGIONS,
+    .appended = appended, .appended_count = sizeof(appended) / sizeof(appended[0]),
 };
 
 const Game card_game = {"Card games", "Six card games", start, step, draw, pause_open, ended, NULL, &save_hooks};

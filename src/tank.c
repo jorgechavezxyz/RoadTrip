@@ -1504,7 +1504,7 @@ static void polygons(const Point *a, unsigned an, Color ac, const Point *b, unsi
     DrawTriangle *end = fan(first, a, an, ac);
     if (b) fan(end, b, bn, bc);
     triangles_used += need;
-    gpu_triangles(&(DrawTriangleBatch){first, need, BATCH_SOLID}, 1);
+    gpu_triangles_persistent(&(DrawTriangleBatch){first, need, BATCH_SOLID}, 1);
 }
 
 static void regular(float x, float y, float r, unsigned n, float angle, Color fill, Color rim)

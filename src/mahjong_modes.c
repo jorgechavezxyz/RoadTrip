@@ -1,6 +1,6 @@
 #include "mahjong_modes.h"
 
-#include <errno.h>
+#include "savestate.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -225,7 +225,7 @@ unsigned mahjong_reward(MahjongProfile *profile, const MahjongRun *run, uint32_t
 enum { PROFILE_V1_BYTES = 196 };
 typedef char MahjongProfilePrefix[offsetof(MahjongProfile, layout_stars) == PROFILE_V1_BYTES ? 1 : -1];
 
-static bool read_profile(const char *path, MahjongProfile *profile)
+static bool read_profile(const char *path, MahjongProfile *profile, bool *damaged)
 {
     FILE *file = fopen(path, "rb");
     if (!file) return false;
@@ -238,15 +238,16 @@ static bool read_profile(const char *path, MahjongProfile *profile)
         valid = fread(&data, PROFILE_V1_BYTES, 1, file) == 1;
         data.title = (uint8_t)(mahjong_titles_unlocked(&data) - 1);
     } else valid = false;
+    if (damaged) *damaged = !valid && !ferror(file);
     fclose(file);
-    if (valid) *profile = data;
+    if (valid && profile) *profile = data;
     return valid;
 }
 
 void mahjong_profile_load(MahjongProfile *profile)
 {
     memset(profile, 0, sizeof(*profile));
-    if (!read_profile("mahjong.dat", profile)) read_profile("mahjong.bak", profile);
+    if (!read_profile("mahjong.dat", profile, NULL)) read_profile("mahjong.bak", profile, NULL);
     profile->sets |= 1;
     profile->backgrounds |= 1;
     if (profile->next_reward >= sizeof(profile->rewarded) / sizeof(profile->rewarded[0])) profile->next_reward = 0;
@@ -258,18 +259,11 @@ void mahjong_profile_load(MahjongProfile *profile)
 
 bool mahjong_profile_save(const MahjongProfile *profile)
 {
-    const char *path = "mahjong.dat", *backup = "mahjong.bak", *temp = "mahjong.tmp";
-    FILE *file = fopen(temp, "wb");
-    if (!file) return false;
-    const uint32_t version = PROFILE_VERSION;
-    bool valid = fwrite(&version, sizeof(version), 1, file) == 1 &&
-                 fwrite(profile, sizeof(*profile), 1, file) == 1;
-    valid = fclose(file) == 0 && valid;
-    if (valid && rename(temp, path) == 0) { remove(backup); return true; }
-    if (valid && (remove(backup) == 0 || errno == ENOENT) && rename(path, backup) == 0) {
-        if (rename(temp, path) == 0) { remove(backup); return true; }
-        rename(backup, path);
-    }
-    remove(temp);
-    return false;
+    const uint32_t magic = PROFILE_VERSION;
+    uint8_t record[sizeof(magic) + sizeof(*profile)];
+    memcpy(record, &magic, sizeof(magic));
+    memcpy(record + sizeof(magic), profile, sizeof(*profile));
+    bool damaged = false;
+    read_profile("mahjong.dat", NULL, &damaged);
+    return save_write_record("mahjong.dat", "mahjong.tmp", "mahjong.bak", record, sizeof(record), !damaged);
 }

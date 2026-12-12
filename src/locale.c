@@ -71,11 +71,19 @@ static bool match(const char *pattern, const char *text, Argument *args, unsigne
         min = max = 1;
     }
     else if (*pattern != 's') {
-        max = strspn(text, "+-0123456789");
-        if (strchr("xX", *pattern)) max = strspn(text, "0123456789abcdefABCDEF");
-        if (strchr("fFeEgGaA", *pattern)) max = strspn(text, "+-0123456789.eE");
-        if (max == 0 || !strpbrk(text, "0123456789")) return false;
-        min = 1;
+        const char *digits = "0123456789";
+        if (strchr("xX", *pattern)) {
+            digits = "0123456789abcdefABCDEF";
+            max = strspn(text, digits);
+        } else if (strchr("fFeEgGaA", *pattern)) {
+            max = strspn(text, "+-0123456789.eE");
+        } else {
+            size_t sign = *text == '+' || *text == '-' ? 1 : 0;
+            max = sign + strspn(text + sign, digits);
+        }
+        /* Look for a digit inside this argument, not later in the line. */
+        min = strcspn(text, digits) + 1;
+        if (min > max) return false;
     }
     ++pattern;
     if (!*pattern && text[max]) return false;
