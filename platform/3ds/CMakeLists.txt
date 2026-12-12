@@ -75,7 +75,7 @@ ctr_create_3dsx(roadtrip SMDH roadtrip.smdh OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/$
 # (github.com/3DSGuy/Project_CTR) and bannertool (github.com/diasurgical/
 # bannertool) on the PATH or in ~/.local/ctr-tools; without them only the
 # .3dsx is built. The banner art and chime come from tools/make_banner_3ds.py.
-set(CIA_VERSION "0.10.0" CACHE STRING "Version written into the .cia (major.minor.micro)")
+set(CIA_VERSION "0.11.0" CACHE STRING "Version written into the .cia (major.minor.micro)")
 find_program(MAKEROM makerom HINTS $ENV{HOME}/.local/ctr-tools)
 find_program(BANNERTOOL bannertool HINTS $ENV{HOME}/.local/ctr-tools)
 if(MAKEROM AND BANNERTOOL AND NOT BENCH AND WIDE_TOP)
