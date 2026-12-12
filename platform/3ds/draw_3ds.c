@@ -18,6 +18,8 @@
 #include "roadtrip_shaders_shbin.h"
 
 #include "ui_font.h"
+#include "ui_font_wide_data.h"
+#include "ui_font_dyslexic_wide_data.h"
 #include "locale.h"
 #include "ui_icon_data.h"
 
@@ -62,7 +64,18 @@ static Tex3 textures[MAX_TEXTURES];
 static unsigned texture_count;
 static Tex3 *locale_atlas[LOCAL_ATLAS_MAX_PAGES];
 static Tex3 *disk_mask, *glow_mask, *white, *icon_atlas;
-typedef struct { uint16_t u, v; uint8_t w, h; } GlyphSprite;
+typedef struct { uint16_t u, v; uint8_t w, h; int8_t top; } GlyphSprite;
+/* In wide mode the top screen's text comes from these tables, rasterized on
+ * the 800x240 pixel grid (tops in device rows), so it gains real detail
+ * rather than stretching the layout-sized glyphs. */
+static const UiFont wide_fonts[FONT_FACES][FONT_SIZES] = {
+    {{wide_small_glyphs, wide_small_coverage}, {wide_medium_glyphs, wide_medium_coverage},
+     {wide_large_glyphs, wide_large_coverage}},
+    {{wide_dyslexic_small_glyphs, wide_dyslexic_small_coverage},
+     {wide_dyslexic_medium_glyphs, wide_dyslexic_medium_coverage},
+     {wide_dyslexic_large_glyphs, wide_dyslexic_large_coverage}},
+};
+static bool wide_text; /* the top atlases hold wide_fonts */
 typedef struct {
     Tex3 *texture;
     GlyphSprite glyph[FONT_SIZES][FONT_GLYPHS];
@@ -327,25 +340,26 @@ static unsigned resample_glyph(const uint8_t *mask, int sw, int sh, int w, int h
 
 static void build_atlas(FontAtlas *atlas, unsigned face, bool native)
 {
-    int height = native && top_columns > TOP_W ? 512 : ATLAS_H;
+    bool wide = native && top_columns > TOP_W;
+    int height = wide ? 512 : ATLAS_H;
     Tex3 *t = new_texture(ATLAS_W, height, GPU_RGBA4);
     if (!t) return;
     clear_mask_atlas(t);
     int x = 1, y = 1, shelf = 0;
     for (unsigned scale = 0; scale < FONT_SIZES; ++scale) {
-        UiFont font = ui_fonts[face][scale];
+        UiFont font = wide ? wide_fonts[face][scale] : ui_fonts[face][scale];
         for (unsigned g = 0; g < FONT_GLYPHS; ++g) {
             const UiGlyph *glyph = &font.glyphs[g];
             if (!glyph->width || !glyph->height) continue;
             const uint8_t *mask = font.coverage + glyph->offset;
-            int w = native ? (glyph->width * top_columns + WIDTH / 2) / WIDTH : glyph->width;
-            int h = native ? (glyph->height * TOP_H + HEIGHT / 2) / HEIGHT : glyph->height;
+            int w = native && !wide ? (glyph->width * top_columns + WIDTH / 2) / WIDTH : glyph->width;
+            int h = native && !wide ? (glyph->height * TOP_H + HEIGHT / 2) / HEIGHT : glyph->height;
             if (x + w >= t->width) { x = 1; y += shelf; shelf = 0; }
             if (y + h >= t->height) return;
-            atlas->glyph[scale][g] = (GlyphSprite){x, y, w, h};
+            atlas->glyph[scale][g] = (GlyphSprite){x, y, w, h, glyph->top};
             for (int row = 0; row < h; ++row)
                 for (int col = 0; col < w; ++col) {
-                    unsigned alpha = native ? resample_glyph(mask, glyph->width, glyph->height, w, h, col, row) :
+                    unsigned alpha = native && !wide ? resample_glyph(mask, glyph->width, glyph->height, w, h, col, row) :
                                      mask_alpha(mask, (unsigned)(row * w + col));
                     put16(t, x + col, y + row, (uint16_t)(0xfff0 | alpha));
                 }
@@ -355,6 +369,7 @@ static void build_atlas(FontAtlas *atlas, unsigned face, bool native)
     }
     finish_texture(t);
     atlas->texture = t;
+    if (wide) wide_text = true;
 }
 
 static unsigned icon_alpha(const UiIconMask *m, unsigned i)
@@ -882,7 +897,8 @@ void label_face(UiFontFace face, int x, int y, int scale, Color color, const cha
         if (m.w && m.h) {
             if (native) {
                 float left = roundf((x + offset_x) / dx) * dx - offset_x;
-                float top = roundf((y + glyph->top + offset_y) / dy) * dy - offset_y;
+                float top = wide_text ? roundf((y + offset_y) / dy) * dy - offset_y + m.top * dy :
+                                        roundf((y + glyph->top + offset_y) / dy) * dy - offset_y;
                 sprite(left, top, left + m.w * dx, top + m.h * dy,
                        m.u, m.v, m.u + m.w, m.v + m.h, tint);
             } else {
