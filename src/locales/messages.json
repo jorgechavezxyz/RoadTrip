@@ -1133,6 +1133,12 @@
     "21 juegos para el camino",
     "٢١ لعبة للطريق"
   ],
+  "22 games for the road": [
+    "旅途中的 22 款游戏",
+    "सफ़र के लिए 22 खेल",
+    "22 juegos para el camino",
+    "22 لعبة للطريق"
+  ],
   "3 slots, shared by every game": [
     "3 个插槽，每个游戏共享",
     "प्रत्येक गेम द्वारा साझा किए गए 3 स्लॉट",
@@ -1493,6 +1499,12 @@
     "Pregunte a qz00zq por qz01zq |   conjuntos qz02zq",
     "اسأل qz00zq عن qz01zq |   مجموعات qz02zq"
   ],
+  "Ask another player for a rank you hold. Collect four cards of a rank to score a book. If the player has none, draw a card.": [
+    "向别的玩家索要你手中已有的点数。集齐同点数四张可得一组。对方没有就摸牌。",
+    "किसी खिलाड़ी से वह अंक माँगें जिसका पत्ता आपके पास है। चार समान अंक का सेट बनता है। उसके पास न हो तो पत्ता खींचें।",
+    "Pide a otro jugador un valor que tengas. Reúne cuatro cartas de ese valor para completar un grupo. Si no tiene ninguna, roba una carta.",
+    "اطلب من لاعب آخر رتبة تحملها. اجمع أربع بطاقات من الرتبة نفسها لتكوين مجموعة. إن لم تكن لديه بطاقة منها فاسحب بطاقة."
+  ],
   "Ask for ranks and collect sets of four": [
     "询问排名并收集四组",
     "रैंक के लिए पूछें और चार के सेट इकट्ठा करें",
@@ -1733,6 +1745,12 @@
     "Escarabajo",
     "خنفساء"
   ],
+  "Bedazzled": [
+    "宝石炫彩",
+    "चमकते रत्न",
+    "Gemas deslumbrantes",
+    "جواهر مبهرة"
+  ],
   "Best": [
     "最高分",
     "सर्वश्रेष्ठ",
@@ -1768,6 +1786,12 @@
     "Qz00zq qz01zq में सर्वश्रेष्ठ: qz02zq",
     "Lo mejor en qz00zq qz01zq: qz02zq",
     "الأفضل في qz00zq qz01zq: qz02zq"
+  ],
+  "Best score: %u": [
+    "最高分：%u",
+    "सर्वश्रेष्ठ स्कोर: %u",
+    "Récord: %u",
+    "أفضل نتيجة: %u"
   ],
   "Best: %u:%02u": [
     "最佳：qz00zq:qz01zq",
@@ -1876,6 +1900,18 @@
     "बम बरसाना",
     "bombardeo",
     "الغارة"
+  ],
+  "Blitz 3+2": [
+    "快棋 3+2",
+    "ब्लिट्ज 3+2",
+    "Blitz 3+2",
+    "سريع 3+2"
+  ],
+  "Blitz 5+0": [
+    "快棋 5+0",
+    "ब्लिट्ज 5+0",
+    "Blitz 5+0",
+    "سريع 5+0"
   ],
   "Blitz over": [
     "闪电战结束",
@@ -2105,6 +2141,12 @@
     "Brasil",
     "البرازيل"
   ],
+  "Break shapes and defeat tanks to level up. Spend stat points and switch builds as you unlock upgrades.": [
+    "摧毁图形和坦克来升级。分配属性点，并在解锁升级后更换坦克配置。",
+    "स्तर बढ़ाने के लिए आकृतियाँ तोड़ें और टैंक हराएँ। गुण अंक खर्च करें और उन्नयन खुलने पर टैंक का विन्यास बदलें।",
+    "Rompe figuras y derrota tanques para subir de nivel. Gasta puntos de atributos y cambia de configuración al desbloquear mejoras.",
+    "حطّم الأشكال واهزم الدبابات لرفع مستواك. أنفق نقاط السمات وغيّر تجهيزات دبابتك عند فتح الترقيات."
+  ],
   "Break shapes and tanks, then upgrade your class.": [
     "打破形状和坦克，然后升级你的职业。",
     "आकृतियाँ और टैंक तोड़ें, फिर अपनी कक्षा उन्नत करें।",
@@ -2141,6 +2183,12 @@
     "Navegar",
     "تصفح"
   ],
+  "Build suit piles from ace to king. On the table, stack cards in descending order with alternating colors.": [
+    "按花色从 A 到 K 建牌堆。桌面上的牌按降序排列并交替颜色。",
+    "हर सूट की ढेरी इक्के से राजा तक बनाएँ। मेज पर पत्ते घटते क्रम में, बारी-बारी रंग बदलकर रखें।",
+    "Forma montones por palo del as al rey. En la mesa ordena las cartas de mayor a menor alternando colores.",
+    "كوّن رزمًا حسب النوع من الآس إلى الملك. رتّب البطاقات على الطاولة تنازليًا مع تبديل الألوان."
+  ],
   "Builds energy bridges over gaps": [
     "搭建跨越差距的能源桥梁",
     "अंतरालों पर ऊर्जा पुल बनाता है",
@@ -2158,6 +2206,18 @@
     "बुलबासौर",
     "bulbasaur",
     "بلباسور"
+  ],
+  "Bullet 1+0": [
+    "超快棋 1+0",
+    "बुलेट 1+0",
+    "Bala 1+0",
+    "خاطف 1+0"
+  ],
+  "Bullet 2+1": [
+    "超快棋 2+1",
+    "बुलेट 2+1",
+    "Bala 2+1",
+    "خاطف 2+1"
   ],
   "Bullet damage": [
     "子弹伤害",
@@ -2495,6 +2555,12 @@
     "Jaque mate",
     "كش ملك"
   ],
+  "Checkmate the opposing king. You can promote pieces near the far end and drop captured pieces back onto the board.": [
+    "将死对方玉将。棋子到达对方阵地附近时可以升变，也可把吃来的棋子放回盘上。",
+    "विरोधी राजा को मात दें। दूर वाले छोर के पास मोहरे उन्नत कर सकते हैं और पकड़े गए मोहरे फिर से रख सकते हैं।",
+    "Da jaque mate al rey rival. Puedes promocionar piezas cerca del extremo opuesto y volver a colocar las que captures.",
+    "حاصر ملك الخصم حتى كش مات. يمكنك ترقية القطع قرب الطرف البعيد وإسقاط القطع المأسورة مجددًا على اللوح."
+  ],
   "Chell": [
     "切尔",
     "चेल",
@@ -2591,6 +2657,12 @@
     "Elige un nivel",
     "اختر مستوى"
   ],
+  "Choose a preset or adjust the clock below": [
+    "选择预设或在下方自行设置时钟",
+    "समय विकल्प चुनें या नीचे घड़ी बदलें",
+    "Elige un ajuste o cambia el reloj abajo",
+    "اختر إعدادًا مسبقًا أو اضبط الساعة أدناه"
+  ],
   "Choose a reading font": [
     "选择阅读字体",
     "पढ़ने का फ़ॉन्ट चुनें",
@@ -2662,6 +2734,12 @@
     "क्लासिक",
     "Clásico",
     "كلاسيكي"
+  ],
+  "Classical 30+0": [
+    "慢棋 30+0",
+    "क्लासिकल 30+0",
+    "Clásica 30+0",
+    "كلاسيكي 30+0"
   ],
   "Clean sweep!": [
     "清扫干净！",
@@ -2813,6 +2891,12 @@
     "Reloj",
     "الساعة"
   ],
+  "Clock preset": [
+    "计时预设",
+    "समय विकल्प",
+    "Reloj predefinido",
+    "وقت محدد مسبقًا"
+  ],
   "Close": [
     "关闭",
     "बंद करें",
@@ -2945,6 +3029,12 @@
     "rey combinado",
     "ملك التحرير والسرد"
   ],
+  "Combo x%u": [
+    "连锁 ×%u",
+    "कॉम्बो ×%u",
+    "Combo ×%u",
+    "سلسلة ×%u"
+  ],
   "Combo x%u!": [
     "组合xqz00zq！",
     "कॉम्बो xqz00zq!",
@@ -2980,6 +3070,12 @@
     "आगे बढ़ें",
     "Continuar",
     "متابعة"
+  ],
+  "Controls": [
+    "操作",
+    "नियंत्रण",
+    "Controles",
+    "التحكم"
   ],
   "Cookie Monster": [
     "饼干怪兽",
@@ -3124,6 +3220,12 @@
     "कामदेव",
     "cabeza de copa",
     "رأس الكأس"
+  ],
+  "Custom": [
+    "自定义",
+    "कस्टम",
+    "Personalizado",
+    "مخصص"
   ],
   "Cyan": [
     "青色",
@@ -3557,6 +3659,12 @@
     "comer un rival",
     "أكل منافس"
   ],
+  "Eat orbs to grow. Cut off rival snakes and keep your head clear of their bodies.": [
+    "吃光球长大。截断对手的路线，同时让蛇头避开它们的身体。",
+    "बढ़ने के लिए गोले खाएँ। प्रतिद्वंद्वी का रास्ता काटें और उसके शरीर से सिर बचाएँ।",
+    "Come orbes para crecer. Corta el paso a las serpientes rivales y evita tocar sus cuerpos con la cabeza.",
+    "كُل الكرات لتكبر. اقطع طريق الثعابين المنافسة وأبعد رأسك عن أجسامها."
+  ],
   "Eat orbs to grow. Cut off rival snakes to make them crash.": [
     "吃球体来成长。砍掉对手的蛇，让它们崩溃。",
     "बढ़ने के लिए ऑर्ब खाएं. प्रतिद्वंद्वी साँपों को काट डालो ताकि वे दुर्घटनाग्रस्त हो जाएँ।",
@@ -3568,6 +3676,12 @@
     "गोला खाओ, लंबे हो जाओ, प्रतिद्वंद्वियों को काट दो।",
     "Come orbes, crece y elimina a tus rivales.",
     "أكل الأجرام السماوية، وتنمو طويلا، وقطع المنافسين."
+  ],
+  "Eat smaller cells and avoid bigger ones. Splitting helps you catch rivals. Ejected mass can feed blooms.": [
+    "吞掉较小的细胞，避开较大的细胞。分裂有助于追上对手；喷出的质量可以喂给花朵。",
+    "छोटी कोशिकाएँ खाएँ और बड़ी कोशिकाओं से बचें। बँटने से प्रतिद्वंद्वी पकड़ सकते हैं। छोड़ा गया द्रव्यमान फूलों को खिला सकता है।",
+    "Come células más pequeñas y evita las grandes. Divídete para alcanzar a tus rivales. La masa expulsada puede alimentar las flores.",
+    "التهِم الخلايا الأصغر وتجنّب الأكبر. يساعدك الانقسام في اللحاق بالمنافسين. يمكن للكتلة المقذوفة تغذية الأزهار."
   ],
   "Eat smaller cells, split to catch prey and avoid giants.": [
     "吃较小的细胞，分裂以捕捉猎物并避开巨型细胞。",
@@ -4140,10 +4254,10 @@
     "قلعة"
   ],
   "Foundry": [
-    "铸造厂",
-    "ढलाईघर",
-    "Fundición",
-    "المسبك"
+    "工坊",
+    "भट्ठी",
+    "gemas",
+    "الجواهر"
   ],
   "Four cards drawn": [
     "抽出四张牌",
@@ -4343,6 +4457,18 @@
     "Geco",
     "أبو بريص"
   ],
+  "Gem": [
+    "宝石",
+    "रत्न",
+    "Forja de",
+    "مسبك"
+  ],
+  "Gem Rush": [
+    "宝石冲刺",
+    "रत्न दौड़",
+    "Carrera de gemas",
+    "سباق الجواهر"
+  ],
   "General": [
     "一般",
     "सामान्य",
@@ -4384,6 +4510,12 @@
     "अपने पहले दो कार्डों से 21 प्राप्त करें",
     "Consigue 21 con tus dos primeras cartas",
     "احصل على 21 مع أول بطاقتين لك"
+  ],
+  "Get closer to 21 than the dealer without going over. Picture cards count as ten. An ace counts as one or eleven.": [
+    "在不超过 21 点时，比庄家更接近 21 点。人头牌算 10 点，A 算 1 或 11 点。",
+    "21 से ऊपर गए बिना डीलर से अधिक करीब पहुँचें। तस्वीर वाले पत्ते दस के हैं। इक्का एक या ग्यारह का है।",
+    "Acércate más a 21 que el crupier sin pasarte. Las figuras valen diez. El as vale uno u once.",
+    "اقترب من 21 أكثر من الموزّع دون تجاوزها. بطاقات الصور تساوي عشرًا. الآس يساوي واحدًا أو أحد عشر."
   ],
   "Ghostly Kid": [
     "幽灵小子",
@@ -4504,6 +4636,12 @@
     "ग्रेविटी टनल प्लेटफ़ॉर्मर",
     "Plataforma de túnel de gravedad",
     "منهاج نفق الجاذبية"
+  ],
+  "Gravity turns after each successful swap. Score as much as you can in 30 moves.": [
+    "每次成功交换后重力都会转向。在 30 步内尽量得高分。",
+    "हर सफल अदला-बदली के बाद गुरुत्व बदलता है। 30 चालों में अधिकतम अंक बनाएँ।",
+    "La gravedad gira tras cada cambio válido. Consigue la mayor puntuación en 30 movimientos.",
+    "يدور اتجاه الجاذبية بعد كل تبديل ناجح. اجمع أكبر عدد من النقاط في 30 حركة."
   ],
   "Great Union": [
     "大联盟",
@@ -5152,6 +5290,12 @@
     "जॉनी केज",
     "Johnny Jaula",
     "جوني كيج"
+  ],
+  "Join matching endpoints and fill every square without crossing paths. On 3DS, trace paths on the touch screen.": [
+    "连接相同的端点并填满所有格子，路线不能交叉。3DS 可在触屏上画路线。",
+    "समान सिरों को जोड़ें और सभी खाने भरें। रास्ते न काटें। 3DS पर टच स्क्रीन पर रास्ता बनाएँ।",
+    "Une los extremos iguales y llena todas las casillas sin cruzar caminos. En 3DS puedes trazar rutas en la pantalla táctil.",
+    "صِل النهايات المتطابقة واملأ كل المربعات دون تقاطع المسارات. في 3DS ارسم المسارات على شاشة اللمس."
   ],
   "Join pairs and fill the grid.": [
     "连接每一对，填满棋盘。",
@@ -5927,6 +6071,12 @@
     "Marcar muertas",
     "علّم الأحجار الميتة"
   ],
+  "Mark up to three cards to replace, then draw. The strongest five-card hand wins.": [
+    "标记最多三张要换的牌，再摸牌。最强的五张牌组合获胜。",
+    "बदलने के लिए अधिकतम तीन पत्ते चिह्नित करें, फिर नए पत्ते लें। पाँच पत्तों का सबसे मजबूत हाथ जीतता है।",
+    "Marca hasta tres cartas para cambiarlas y roba. Gana la mejor mano de cinco cartas.",
+    "علّم حتى ثلاث بطاقات لاستبدالها ثم اسحب. تفوز أقوى يد من خمس بطاقات."
+  ],
   "Marks": [
     "马克",
     "निशान",
@@ -5993,6 +6143,12 @@
     "Partido completo",
     "اكتملت المباراة"
   ],
+  "Match identical tiles. A tile is free when nothing covers it and at least one side is open.": [
+    "配对相同的牌。上面没有其他牌且至少一侧空着，才可以选择。",
+    "समान टाइलों की जोड़ी बनाएँ। ऊपर कुछ न हो और कम से कम एक तरफ खुली हो तो टाइल खाली है।",
+    "Empareja fichas idénticas. Una ficha está libre si no tiene otra encima y al menos un lado está abierto.",
+    "طابق القطع المتطابقة. تكون القطعة حرة حين لا يغطيها شيء ويكون أحد جانبيها مفتوحًا على الأقل."
+  ],
   "Match the active color, number, or symbol": [
     "匹配活动颜色、数字或符号",
     "सक्रिय रंग, संख्या या प्रतीक का मिलान करें",
@@ -6004,6 +6160,12 @@
     "अपना हाथ खाली करने के लिए रंग, संख्या या प्रतीक का मिलान करें",
     "Une el color, número o símbolo para vaciar tu mano",
     "قم بمطابقة اللون أو الرقم أو الرمز لتفريغ يدك"
+  ],
+  "Match the color, number, or symbol. Draw when you cannot play and call UNO as you go down to one card.": [
+    "按颜色、数字或符号出牌。不能出牌时摸牌，只剩一张时喊 UNO。",
+    "रंग, अंक या चिह्न मिलाएँ। चाल न हो तो पत्ता लें। एक पत्ता बचने पर UNO कहें।",
+    "Iguala el color, el número o el símbolo. Roba si no puedes jugar y canta UNO cuando te quede una carta.",
+    "طابق اللون أو الرقم أو الرمز. اسحب عندما لا تستطيع اللعب وقل UNO عندما تبقى لك بطاقة واحدة."
   ],
   "Match two identical tiles.": [
     "配对两张相同的牌。",
@@ -6166,6 +6328,18 @@
     "हटो",
     "Mover",
     "تحرك"
+  ],
+  "Move cursor": [
+    "移动光标",
+    "कर्सर चलाएँ",
+    "Mover cursor",
+    "تحريك المؤشر"
+  ],
+  "Move diagonally and jump enemy pieces. Continue a capture when another jump is available. Reach the far side to crown a king.": [
+    "沿对角线移动并跳吃对方棋子。有后续跳吃时继续。到达对面底线后升为王棋。",
+    "तिरछे चलें और विरोधी मोहरों को लाँघें। अगली छलाँग उपलब्ध हो तो चाल जारी रखें। अंतिम पंक्ति तक पहुँच कर राजा बनें।",
+    "Muévete en diagonal y salta fichas rivales. Sigue capturando si hay otro salto. Llega al extremo opuesto para coronar una dama.",
+    "تحرّك قطريًا واقفز فوق قطع الخصم. واصل الأسر إذا توفرت قفزة أخرى. صِل إلى الطرف المقابل لترقية القطعة."
   ],
   "Move faster": [
     "移动得更快",
@@ -6359,6 +6533,12 @@
     "Nueva carrera",
     "تشغيل جديد"
   ],
+  "Next": [
+    "下一页",
+    "अगला",
+    "Siguiente",
+    "التالي"
+  ],
   "Next board": [
     "下一盘",
     "अगली बिसात",
@@ -6388,6 +6568,12 @@
     "अगला दौर",
     "próxima ronda",
     "الجولة القادمة"
+  ],
+  "Next sector": [
+    "下一关",
+    "अगला क्षेत्र",
+    "Siguiente sector",
+    "القطاع التالي"
   ],
   "Next: tier %u, %s, target %s": [
     "下一页：层级 qz00zq、qz01zq、目标 qz02zq",
@@ -6682,6 +6868,12 @@
     "विकल्प",
     "Opciones",
     "خيارات"
+  ],
+  "Orbit": [
+    "轨道",
+    "कक्षा",
+    "Órbita",
+    "المدار"
   ],
   "Otacon": [
     "奥塔康",
@@ -7007,11 +7199,29 @@
     "Colocar",
     "ضع"
   ],
+  "Place a disc so it brackets an unbroken line of opposing discs. Those discs flip to your color. The most discs wins.": [
+    "落子夹住一整条对手棋子，这些棋子会变成你的颜色。棋子更多的一方获胜。",
+    "ऐसी गोटी रखें जो विरोधी गोटियों की लगातार कतार को घेर ले। वे आपके रंग में पलटेंगी। सबसे अधिक गोटियों वाला जीतता है।",
+    "Coloca un disco que encierre una línea continua de discos rivales para voltearlos. Gana quien tenga más discos.",
+    "ضع قرصًا يحصر صفًا متصلًا من أقراص الخصم لتقلبها إلى لونك. يفوز من يملك أكثر الأقراص."
+  ],
+  "Place pieces to fill complete rows or columns. The round ends when no remaining piece fits.": [
+    "摆放方块，填满整行或整列。没有剩余方块可以摆放时，回合结束。",
+    "पूरी पंक्तियाँ या स्तंभ भरने के लिए टुकड़े रखें। जब कोई बचा टुकड़ा नहीं समाता, तो दौर खत्म होता है।",
+    "Coloca piezas para completar filas o columnas. La ronda termina cuando ninguna pieza restante cabe.",
+    "ضع القطع لإكمال الصفوف أو الأعمدة. تنتهي الجولة عندما لا يتسع اللوح لأي قطعة متبقية."
+  ],
   "Place pieces until there is no more space": [
     "放置碎片直到没有更多空间",
     "टुकड़ों को तब तक रखें जब तक जगह न बचे",
     "Coloca piezas hasta que no quede más espacio.",
     "ضع القطع حتى لا يكون هناك مساحة إضافية"
+  ],
+  "Place stones on intersections and surround territory. A group with no empty adjacent points is captured. Two passes end the game.": [
+    "在交叉点落子并围地。没有相邻空点的棋块会被提走。双方连续停一手后结束。",
+    "चौराहों पर पत्थर रखें और क्षेत्र घेरें। खाली पड़ोसी बिंदु रहित समूह पकड़ा जाता है। लगातार दो पास से खेल समाप्त होता है।",
+    "Coloca piedras en intersecciones y rodea territorio. Se captura un grupo sin puntos libres adyacentes. Dos pases seguidos terminan la partida.",
+    "ضع الحجارة على التقاطعات وحاصر المناطق. تُؤسر المجموعة التي لا تجاور نقطة فارغة. ينتهي اللعب بعد تمريرين متتاليين."
   ],
   "Plankton": [
     "浮游生物",
@@ -7043,11 +7253,23 @@
     "Juega a los 21 juegos",
     "العب الألعاب الـ٢١ كلها"
   ],
+  "Play all 22 games": [
+    "玩遍全部 22 款游戏",
+    "सभी 22 खेल खेलें",
+    "Juega a los 22 juegos",
+    "العب الألعاب الـ22 كلها"
+  ],
   "Play black": [
     "玩黑",
     "काला खेलें",
     "jugar negro",
     "العب باللون الأسود"
+  ],
+  "Play cards face down and claim the required rank. Challenge a claim you think is false. The loser of the challenge takes the pile.": [
+    "面朝下出牌并声称是规定点数。怀疑报告不实可提出质疑。质疑失败的一方拿走整叠牌。",
+    "पत्ते उलटे रखें और तय अंक का दावा करें। दावा झूठा लगे तो चुनौती दें। चुनौती हारने वाला ढेरी लेता है।",
+    "Juega boca abajo y declara el valor requerido. Desafía las declaraciones falsas. Quien pierde el desafío recoge el montón.",
+    "العب البطاقات مقلوبة وادّعِ الرتبة المطلوبة. تحدَّ الادعاء الذي تظنه كاذبًا. يأخذ الخاسر الكومة."
   ],
   "Play dark": [
     "玩黑暗",
@@ -7079,6 +7301,12 @@
     "Juega las salas originales o prueba una entrega al azar.",
     "العب الغرف الأصلية أو جرّب تسليمًا عشوائيًا."
   ],
+  "Play the same starting board for today's date. You have 24 moves.": [
+    "同一天使用相同的初始棋盘。你有 24 步。",
+    "आज की तारीख के लिए वही शुरुआती बोर्ड खेलें। आपके पास 24 चालें हैं।",
+    "Juega el mismo tablero inicial para la fecha de hoy. Tienes 24 movimientos.",
+    "العب بلوح البداية نفسه لتاريخ اليوم. لديك 24 حركة."
+  ],
   "Play the three original boards or generate one.": [
     "游玩三个原始棋盘，或生成新棋盘。",
     "तीन मूल बिसातों में खेलें या नई बनाएँ।",
@@ -7090,6 +7318,12 @@
     "सफ़ेद खेलें",
     "jugar blanco",
     "العب باللون الأبيض"
+  ],
+  "Play without a clock or move limit.": [
+    "没有计时或步数限制。",
+    "समय या चाल की सीमा के बिना खेलें।",
+    "Juega sin reloj ni límite de movimientos.",
+    "العب دون مؤقت أو حد للحركات."
   ],
   "Player": [
     "玩家",
@@ -7235,6 +7469,12 @@
     "Depredador",
     "المفترس"
   ],
+  "Previous": [
+    "上一页",
+    "पिछला",
+    "Anterior",
+    "السابق"
+  ],
   "Princess Leia": [
     "莱娅公主",
     "राजकुमारी लीया",
@@ -7366,6 +7606,12 @@
     "बक्सों को निशान वाले खानों पर धकेलें।",
     "Empuja las cajas a las casillas marcadas.",
     "ادفع الصناديق إلى الخانات المحددة."
+  ],
+  "Push each crate onto a goal. You can push one crate at a time. Use Undo if you trap a crate against a wall.": [
+    "把每个箱子推到目标格。一次只能推一个。若把箱子困在墙边，用撤销返回。",
+    "हर बक्से को लक्ष्य पर धकेलें। एक बार में एक ही धकेल सकते हैं। बक्सा दीवार से फँसे तो चाल वापस लें।",
+    "Empuja cada caja hasta una meta. Solo puedes empujar una a la vez. Usa Deshacer si una queda atrapada contra la pared.",
+    "ادفع كل صندوق إلى هدف. يمكنك دفع صندوق واحد في كل مرة. استخدم التراجع إذا حشرت صندوقًا عند جدار."
   ],
   "Pushes left: %u": [
     "剩余推动：qz00zq",
@@ -7589,6 +7835,24 @@
     "Ocupa el primer lugar en el campo",
     "المركز الأول على أرض الملعب"
   ],
+  "Rapid 10+0": [
+    "快速棋 10+0",
+    "रैपिड 10+0",
+    "Rápida 10+0",
+    "سريع متوسط 10+0"
+  ],
+  "Rapid 10+5": [
+    "快速棋 10+5",
+    "रैपिड 10+5",
+    "Rápida 10+5",
+    "سريع متوسط 10+5"
+  ],
+  "Rapid 15+10": [
+    "快速棋 15+10",
+    "रैपिड 15+10",
+    "Rápida 15+10",
+    "سريع متوسط 15+10"
+  ],
   "Ratchet": [
     "棘轮",
     "शाफ़्ट",
@@ -7630,6 +7894,12 @@
     "300 के आकार तक पहुंचें",
     "Alcanza un tamaño de 300",
     "الوصول إلى حجم 300"
+  ],
+  "Reach the score target before you run out of moves. Continue to the next sector when you clear it.": [
+    "用完步数前达到目标分数。通关后进入下一区域。",
+    "चालें खत्म होने से पहले लक्ष्य तक पहुँचें। क्षेत्र पूरा करने पर अगले क्षेत्र में जाएँ।",
+    "Alcanza la puntuación objetivo antes de agotar los movimientos. Pasa al siguiente sector al superarlo.",
+    "بلغ النقاط المطلوبة قبل نفاد الحركات. انتقل إلى القطاع التالي عند اجتيازه."
   ],
   "Reach the top level": [
     "达到最高水平",
@@ -7696,6 +7966,12 @@
     "पुनः लोड करें",
     "recargar",
     "إعادة تحميل"
+  ],
+  "Rematch": [
+    "再赛",
+    "फिर खेलें",
+    "Revancha",
+    "إعادة المباراة"
   ],
   "Remy": [
     "雷米",
@@ -7996,6 +8272,12 @@
     "सुरंग चलाएं, किसी भी दीवार पर पलटें।",
     "Corre por el túnel, gira hacia cualquier pared.",
     "تشغيل النفق، والوجه على أي جدار."
+  ],
+  "Run through the tunnel, jump over gaps, and move onto the walls to avoid obstacles.": [
+    "穿过隧道，跳过缺口，并移到墙面躲避障碍。",
+    "सुरंग में दौड़ें, खाली जगहों पर कूदें और बाधाओं से बचने के लिए दीवारों पर जाएँ।",
+    "Corre por el túnel, salta los huecos y pasa a las paredes para esquivar obstáculos.",
+    "اركض عبر النفق واقفز فوق الفجوات وانتقل إلى الجدران لتفادي العوائق."
   ],
   "Run total %s   Best cash-in %s": [
     "跑总 qz00zq 最佳兑现 qz01zq",
@@ -8321,6 +8603,12 @@
     "Consigue 5000 en Clásico",
     "سجل 5000 في الكلاسيكو"
   ],
+  "Score as much as you can in 90 seconds. Cascades build a score multiplier.": [
+    "在 90 秒内尽量得高分。连锁消除会提高得分倍率。",
+    "90 सेकंड में अधिकतम अंक बनाएँ। लगातार मेल से अंक गुणक बढ़ता है।",
+    "Consigue la mayor puntuación en 90 segundos. Las cascadas aumentan el multiplicador.",
+    "اجمع أكبر عدد من النقاط في 90 ثانية. تزيد السلاسل مضاعف النقاط."
+  ],
   "Score: %u": [
     "分数：qz00zq",
     "स्कोर: qz00zq",
@@ -8369,6 +8657,18 @@
     "Segundos añadidos tras cada jugada",
     "الثواني المضافة بعد كل نقلة"
   ],
+  "Sector %u": [
+    "区域 %u",
+    "क्षेत्र %u",
+    "Sector %u",
+    "القطاع %u"
+  ],
+  "Sector cleared": [
+    "区域通关",
+    "क्षेत्र पूरा",
+    "Sector superado",
+    "تم اجتياز القطاع"
+  ],
   "See your progress and change colors.": [
     "查看进度并更换配色。",
     "प्रगति देखें और रंग बदलें।",
@@ -8381,11 +8681,35 @@
     "Seleccionar",
     "اختر"
   ],
+  "Select / finish": [
+    "选择或完成",
+    "चुनें या पूरा करें",
+    "Elegir o terminar",
+    "اختيار أو إنهاء"
+  ],
+  "Select / move": [
+    "选择或移动",
+    "चुनें या चलें",
+    "Elegir o mover",
+    "اختيار أو تحريك"
+  ],
+  "Select / swap": [
+    "选择或交换",
+    "चुनें या बदलें",
+    "Elegir o intercambiar",
+    "اختيار أو تبديل"
+  ],
   "Select a numbered end.": [
     "选择一个带数字的端点。",
     "अंक वाला सिरा चुनें।",
     "Elige un extremo numerado.",
     "اختر طرفًا مرقّمًا."
+  ],
+  "Select a piece, then a legal destination. Checkmate wins. Set a clock preset before play and use Rematch to play again with the same settings.": [
+    "先选棋子，再选合法落点。将死即可获胜。开局前可选计时预设，赛后可按再赛使用相同设置。",
+    "मोहरा चुनें, फिर वैध खाना चुनें। शह-मात से जीत होती है। खेल से पहले समय विकल्प चुनें और उन्हीं सेटिंग के साथ फिर खेलें।",
+    "Elige una pieza y luego una casilla válida. El jaque mate gana. Elige un reloj antes de jugar y usa Revancha para repetir con los mismos ajustes.",
+    "اختر قطعة ثم خانة قانونية. يفوز من يحقق كش مات. اختر إعداد الساعة قبل اللعب واستخدم إعادة المباراة للعب بالإعدادات نفسها."
   ],
   "Select again for a new deal": [
     "再次选择新优惠",
@@ -9077,6 +9401,12 @@
     "Dirigir",
     "وجّه"
   ],
+  "Steer down the slope. Stay on the track and line up with ramps to clear gaps.": [
+    "沿斜坡滑行。留在赛道上，对准斜坡跳台越过缺口。",
+    "ढलान पर दिशा संभालें। रास्ते पर रहें और खाली जगह पार करने के लिए रैंप की ओर बढ़ें।",
+    "Dirige el descenso. Mantente en la pista y alinéate con las rampas para cruzar los huecos.",
+    "وجّه حركتك على المنحدر. ابقَ على المسار واتجه نحو المنصات لتجاوز الفجوات."
+  ],
   "Steer down the track. Don't fall,": [
     "沿着赛道向下滚。别掉下去，",
     "गेंद को पटरी पर नीचे ले जाएँ। गिरने से बचें,",
@@ -9166,6 +9496,24 @@
     "क्षेत्र को घेरें और पत्थरों पर कब्ज़ा करें",
     "Rodear territorio y capturar piedras.",
     "محاصرة الأراضي والتقاط الحجارة"
+  ],
+  "Survey": [
+    "勘探",
+    "अभियान",
+    "Exploración",
+    "الاستكشاف"
+  ],
+  "Swap adjacent gems to make a line of three. Matches of four or more make powered gems.": [
+    "交换相邻宝石以连成三个。四个或更多相连会生成特殊宝石。",
+    "पास के रत्न बदलकर तीन की पंक्ति बनाएँ। चार या अधिक का मेल शक्तिशाली रत्न बनाता है।",
+    "Intercambia gemas adyacentes para formar una línea de tres. Las líneas de cuatro o más crean gemas con poderes.",
+    "بدّل الجواهر المتجاورة لتشكّل صفًا من ثلاث. تؤدي مطابقة أربع أو أكثر إلى جواهر ذات قدرات."
+  ],
+  "Swap gems, build chains, and change gravity.": [
+    "交换宝石，触发连锁并改变重力。",
+    "रत्न बदलें, मेल की श्रृंखला बनाएँ और गुरुत्व बदलें।",
+    "Intercambia gemas, encadena jugadas y cambia la gravedad.",
+    "بدّل الجواهر وكوّن سلاسل وغيّر اتجاه الجاذبية."
   ],
   "Sweden": [
     "瑞典",
@@ -9353,6 +9701,12 @@
     "Toca para caminar o empujar.",
     "المس للمشي أو الدفع."
   ],
+  "Tap two adjacent gems to swap.": [
+    "点击两个相邻宝石进行交换。",
+    "बदलने के लिए दो पास के रत्न टैप करें।",
+    "Toca dos gemas adyacentes para intercambiarlas.",
+    "المس جوهرتين متجاورتين لتبديلهما."
+  ],
   "Tap two matching tiles.": [
     "轻触两张相同的牌。",
     "दो एक जैसी टाइलों को छुएँ।",
@@ -9364,6 +9718,12 @@
     "लक्ष्य",
     "Objetivo",
     "الهدف"
+  ],
+  "Target: %u": [
+    "目标：%u",
+    "लक्ष्य: %u",
+    "Objetivo: %u",
+    "الهدف: %u"
   ],
   "Taylor Swift": [
     "泰勒·斯威夫特",
@@ -9544,6 +9904,12 @@
     "थोर",
     "Thor",
     "ثور"
+  ],
+  "Threaten the opposing general. Cannons need one piece between them and a capture. Generals cannot face each other along an open file.": [
+    "威胁对方的将帅。炮吃子时必须隔一个棋子。将帅不能在同一直线上无子相隔地对面。",
+    "विरोधी सेनापति को घेरें। तोप को मारने के लिए बीच में एक मोहरा चाहिए। दोनों सेनापति खाली स्तंभ में आमने-सामने नहीं रह सकते।",
+    "Amenaza al general rival. El cañón necesita una pieza intermedia para capturar. Los generales no pueden enfrentarse en una columna abierta.",
+    "هدّد قائد الخصم. يحتاج المدفع إلى قطعة بينه وبين هدفه ليأسره. لا يجوز للقائدين أن يتواجها على عمود مفتوح."
   ],
   "Three hints, one shuffle and two undos.": [
     "三次提示、一次洗牌、两次撤销。",
@@ -9934,6 +10300,12 @@
     "कछुआ",
     "Tortuga",
     "سلحفاة"
+  ],
+  "Tutorials": [
+    "教程",
+    "खेल मार्गदर्शिका",
+    "Tutoriales",
+    "دروس"
   ],
   "Twin": [
     "双床间",

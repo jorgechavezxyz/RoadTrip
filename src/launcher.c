@@ -13,6 +13,7 @@
 #include "runner.h"
 #include "slant.h"
 #include "puzzles.h"
+#include "gem_game.h"
 #ifdef __3DS__
 #include "platform_3ds.h"
 #endif
@@ -46,7 +47,7 @@ static void draw_status(void)
                      (unsigned)time.month, (unsigned)time.day,
                      (unsigned)time.hour, (unsigned)time.minute);
     }
-    int x = WIDTH - 78 - label_width(1, clock); /* left of the corner buttons */
+    int x = WIDTH - 108 - label_width(1, clock); /* left of the corner buttons */
     label(x, 11, 1, UI_MUTED, clock);
     if (battery >= 0 && battery <= 100) {
         char text[6];
@@ -221,6 +222,7 @@ unsigned launcher_setup_rows(TitleGame game, BoardTitle board, CardTitle card, b
         rows[count++] = BOARD_SETUP_MODE;
         if (!two_players) rows[count++] = BOARD_SETUP_DIFFICULTY;
         if (board == BOARD_TITLE_CHESS) {
+            rows[count++] = SETUP_CHESS_PRESET;
             rows[count++] = SETUP_CHESS_TIME;
             if (launcher_chess_control.minutes) rows[count++] = SETUP_CHESS_INCREMENT;
         }
@@ -252,6 +254,7 @@ static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, un
         [SETUP_THEME] = "Colours of the 3D board",
         [SETUP_ARENA_LEVEL] = "How sharp the bots are",
         [SETUP_KILL_FEED] = "Short lines when someone is taken out",
+        [SETUP_CHESS_PRESET] = "Choose a preset or adjust the clock below",
         [SETUP_CHESS_TIME] = "Starting time for each player",
         [SETUP_CHESS_INCREMENT] = "Seconds added after each move",
     };
@@ -276,8 +279,8 @@ static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, un
 
     BoardSetup rows[SETUP_MAX_ROWS];
     unsigned count = launcher_setup_rows(game, board, card, two_players, value, rows);
-    setting_height = count > 4 ? 22 : 24;
-    int gap = count > 4 ? 25 : 31, top = count > 4 ? 78 : 82;
+    setting_height = count == SETUP_MAX_ROWS ? 20 : count > 4 ? 22 : 24;
+    int gap = count == SETUP_MAX_ROWS ? 21 : count > 4 ? 25 : 31, top = count >= 6 ? 76 : count > 4 ? 78 : 82;
     for (unsigned i = 0; i < count; ++i) {
         char text[20];
         const char *name = "", *shown = text;
@@ -292,6 +295,7 @@ static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, un
         case SETUP_CARD_SPEED: name = "Card speed"; shown = arcade_options.fast_cards ? "Fast" : "Normal"; break;
         case SETUP_WARNINGS: name = "Warnings"; shown = arcade_options.board_warnings ? "On" : "Off"; break;
         case SETUP_THEME: name = "Board theme"; shown = board_theme_names[arcade_options.board_theme]; break;
+        case SETUP_CHESS_PRESET: name = "Clock preset"; shown = chess_preset_name(launcher_chess_control); break;
         case SETUP_CHESS_TIME:
             name = "Clock";
             if (!launcher_chess_control.minutes) shown = "Untimed";
@@ -320,7 +324,7 @@ static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, un
                      "then spend marks on trinkets. Miss it and the run ends.");
     } else if (game == TITLE_CARDS && card == CARD_SOLITAIRE && focus == CARD_SETUP_LADDER) {
         ui_wrap(200, top + (int)count * gap + 2, 248, 4, UI_MUTED, card_sol_mode_about((SolMode)launcher_sol_mode));
-    } else if (note && game == TITLE_BOARDS && board == BOARD_TITLE_CHESS && count == SETUP_MAX_ROWS) {
+    } else if (note && game == TITLE_BOARDS && board == BOARD_TITLE_CHESS && count >= 6) {
         ui_wrap(30, 205, 142, 2, UI_MUTED, note);
     } else if (note) {
         ui_wrap(200, top + (int)count * gap + 4, 248, 1, UI_MUTED, note);
@@ -404,7 +408,7 @@ static void cog(int cx, int cy, Color color, Color hole)
     disk(cx, cy, 2, hole);
 }
 
-static void header_button(int x, bool focused, bool open, bool trophy)
+static void header_button(int x, bool focused, bool open, int icon)
 {
     const int w = 26, h = 22, y = 4;
     Color face = focused ? RGB(56, 92, 124) : open ? RGB(40, 62, 82) : RGB(18, 27, 37);
@@ -417,14 +421,16 @@ static void header_button(int x, bool focused, bool open, bool trophy)
         rect(x + w - 1, y + 1, 1, h - 2, sky);
     }
     Color ink = focused || open ? UI_TEXT : UI_MUTED;
-    if (trophy) achievement_icon(x + 6, y + 4, true);
+    if (icon == 2) ui_center(x + w / 2, y + 3, 2, ink, "?");
+    else if (icon == 1) achievement_icon(x + 6, y + 4, true);
     else cog(x + w / 2, y + h / 2, ink, face);
 }
 
 static void draw_header_buttons(bool options_open)
 {
-    header_button(WIDTH - 66, header_focus == 0, options_open, false);
-    header_button(WIDTH - 36, header_focus == 1, trophy_cursor >= 0, true);
+    header_button(WIDTH - 96, header_focus == 0, options_open, 0);
+    header_button(WIDTH - 66, header_focus == 1, trophy_cursor >= 0, 1);
+    header_button(WIDTH - 36, header_focus == 2, false, 2);
 }
 
 /* The trophy case: every achievement in a panel over the launcher. */
@@ -518,15 +524,21 @@ static void launcher_bottom_panel(int top, int bottom)
     int grid_top = top + tab_h + 8, room = bottom - grid_top;
     int cover_h = (room - 6) / 2, cover_w = cover_h * 2;
     if (cover_w > 96) { cover_w = 96; cover_h = 48; }
-    int gap = (BOTTOM_W - 3 * cover_w) / 4;
     bool puzzles = bottom_tab == LAUNCHER_PUZZLE_TAB;
-    int cover_top = puzzles ? grid_top + (room - cover_h) / 2 : grid_top;
-    int count = puzzles ? PUZZLE_COUNT : 6;
+    int columns = puzzles ? 2 : 3;
+    int gap = (BOTTOM_W - columns * cover_w) / (columns + 1);
+    int cover_top = puzzles ? grid_top + (room - 2 * cover_h - 6) / 2 : grid_top;
+    int count = puzzles ? LAUNCHER_PUZZLE_COUNT : 6;
     for (int i = 0; i < count; ++i) {
+        int x = gap + (i % columns) * (cover_w + gap), y = cover_top + (i / columns) * (cover_h + 6);
+        if (puzzles && i == PUZZLE_COUNT) {
+            gem_cover(x, y, cover_w, cover_h, i == bottom_focus);
+            bottom_touch_zone(x, y, cover_w, cover_h, i);
+            continue;
+        }
         const Color *art = puzzles ? puzzle_covers[i] :
                            bottom_tab == 1 ? board_covers[i] : bottom_tab == 2 ? card_covers[i] :
                            i == 3 ? blocks_cover() : i == 4 ? runner_cover() : i == 5 ? slant_cover() : covers[i];
-        int x = gap + (i % 3) * (cover_w + gap), y = cover_top + (i / 3) * (cover_h + 6);
         if (i == bottom_focus) {
             rect(x - 3, y - 3, cover_w + 6, cover_h + 6, RGB(120, 190, 240));
             rect(x - 2, y - 2, cover_w + 4, cover_h + 4, RGB(236, 248, 255));
@@ -580,14 +592,18 @@ void launcher_draw(TitleGame game, BoardTitle board, CardTitle card, unsigned se
     }
 #endif
     if (puzzle_tab) {
-        for (int i = 0; i < PUZZLE_COUNT; ++i)
-            draw_cover(20 + i * 150, 96, puzzle_covers[i], i == puzzle);
-        draw_focus_line(202, puzzle_games[puzzle].name, puzzle_games[puzzle].description, NULL);
+        for (int i = 0; i < LAUNCHER_PUZZLE_COUNT; ++i) {
+            int x = 86 + (i % 2) * 168, y = 70 + (i / 2) * 77;
+            if (i == PUZZLE_COUNT) gem_cover(x, y, COVER_W, COVER_H, i == puzzle);
+            else draw_cover(x, y, puzzle_covers[i], i == puzzle);
+        }
+        const Game *chosen = puzzle == PUZZLE_COUNT ? &gem_game : &puzzle_games[puzzle];
+        draw_focus_line(226, chosen->name, chosen->description, NULL);
     } else if (card_tab) draw_card_collection(card);
     else if (board_tab) draw_board_collection(board);
     else draw_arenas(game, difficulty);
     control_guide(246, (const ControlHint[]){
-        {BUTTON_DPAD, "Browse"}, {BUTTON_CONFIRM, "Select"},
+        {BUTTON_START, "Tutorials"}, {BUTTON_CONFIRM, "Select"},
         {BUTTON_TRIANGLE, "Settings"}, {BUTTON_SQUARE, "Trophies"}, {BUTTON_SELECT, "Saves"},
         {BUTTON_BACK, "Quit"}
     }, 6);
@@ -607,3 +623,103 @@ const char *launcher_blurb(const Game *game)
     return game->description;
 }
 #endif
+
+/* The page order matches the launcher tabs and their cover order. */
+typedef struct {
+    const char *name, *rules;
+    ControlHint controls[4];
+    unsigned count;
+} Tutorial;
+
+static const Tutorial tutorials[] = {
+    {"Slither", "Eat orbs to grow. Cut off rival snakes and keep your head clear of their bodies.",
+     {{BUTTON_DIRECTION, "Steer"}, {BUTTON_CONFIRM, "Boost"}}, 2},
+    {"Agar", "Eat smaller cells and avoid bigger ones. Splitting helps you catch rivals. Ejected mass can feed blooms.",
+     {{BUTTON_DIRECTION, "Move"}, {BUTTON_CONFIRM, "Split"}, {BUTTON_SQUARE, "Eject"}}, 3},
+    {"Diep", "Break shapes and defeat tanks to level up. Spend stat points and switch builds as you unlock upgrades.",
+     {{BUTTON_STICK, "Move"}, {BUTTON_DPAD, "Aim"}, {BUTTON_CONFIRM, "Fire"}, {BUTTON_SQUARE, "Upgrade"}}, 4},
+    {"Blockburst", "Place pieces to fill complete rows or columns. The round ends when no remaining piece fits.",
+     {{BUTTON_DPAD, "Move"}, {BUTTON_CONFIRM, "Place"}, {BUTTON_R, "Next piece"}}, 3},
+    {"Voidrun", "Run through the tunnel, jump over gaps, and move onto the walls to avoid obstacles.",
+     {{BUTTON_DPAD_HORIZONTAL, "Move"}, {BUTTON_CONFIRM, "Jump"}}, 2},
+    {"Slant", "Steer down the slope. Stay on the track and line up with ramps to clear gaps.",
+     {{BUTTON_DPAD_HORIZONTAL, "Steer"}}, 1},
+    {"Chess", "Select a piece, then a legal destination. Checkmate wins. Set a clock preset before play and use Rematch to play again with the same settings.",
+     {{BUTTON_DPAD, "Move cursor"}, {BUTTON_CONFIRM, "Select / move"}, {BUTTON_L, "Review"}, {BUTTON_R, "Live"}}, 4},
+    {"Checkers", "Move diagonally and jump enemy pieces. Continue a capture when another jump is available. Reach the far side to crown a king.",
+     {{BUTTON_DPAD, "Move cursor"}, {BUTTON_CONFIRM, "Select / move"}, {BUTTON_TRIANGLE, "View"}}, 3},
+    {"Xiangqi", "Threaten the opposing general. Cannons need one piece between them and a capture. Generals cannot face each other along an open file.",
+     {{BUTTON_DPAD, "Move cursor"}, {BUTTON_CONFIRM, "Select / move"}}, 2},
+    {"Go", "Place stones on intersections and surround territory. A group with no empty adjacent points is captured. Two passes end the game.",
+     {{BUTTON_DPAD, "Move cursor"}, {BUTTON_CONFIRM, "Place"}, {BUTTON_SQUARE, "Pass"}}, 3},
+    {"Shogi", "Checkmate the opposing king. You can promote pieces near the far end and drop captured pieces back onto the board.",
+     {{BUTTON_DPAD, "Move cursor"}, {BUTTON_CONFIRM, "Select / move"}, {BUTTON_SQUARE, "Drop"}}, 3},
+    {"Reversi", "Place a disc so it brackets an unbroken line of opposing discs. Those discs flip to your color. The most discs wins.",
+     {{BUTTON_DPAD, "Move cursor"}, {BUTTON_CONFIRM, "Place"}}, 2},
+    {"Solitaire", "Build suit piles from ace to king. On the table, stack cards in descending order with alternating colors.",
+     {{BUTTON_DPAD, "Move cursor"}, {BUTTON_CONFIRM, "Select"}, {BUTTON_SQUARE, "Quick move"}, {BUTTON_TRIANGLE, "Undo"}}, 4},
+    {"21", "Get closer to 21 than the dealer without going over. Picture cards count as ten. An ace counts as one or eleven.",
+     {{BUTTON_CONFIRM, "Hit"}, {BUTTON_SQUARE, "Stand"}}, 2},
+    {"Go Fish", "Ask another player for a rank you hold. Collect four cards of a rank to score a book. If the player has none, draw a card.",
+     {{BUTTON_DPAD_HORIZONTAL, "Card"}, {BUTTON_DPAD_VERTICAL, "Seat"}, {BUTTON_CONFIRM, "Ask"}}, 3},
+    {"Poker", "Mark up to three cards to replace, then draw. The strongest five-card hand wins.",
+     {{BUTTON_DPAD_HORIZONTAL, "Card"}, {BUTTON_CONFIRM, "Mark"}, {BUTTON_SQUARE, "Draw / keep"}}, 3},
+    {"UNO", "Match the color, number, or symbol. Draw when you cannot play and call UNO as you go down to one card.",
+     {{BUTTON_DPAD_HORIZONTAL, "Card"}, {BUTTON_CONFIRM, "Play"}, {BUTTON_SQUARE, "Draw"}, {BUTTON_TRIANGLE, "Call UNO"}}, 4},
+    {"Cheat", "Play cards face down and claim the required rank. Challenge a claim you think is false. The loser of the challenge takes the pile.",
+     {{BUTTON_DPAD_HORIZONTAL, "Card"}, {BUTTON_CONFIRM, "Mark"}, {BUTTON_SQUARE, "Claim"}, {BUTTON_TRIANGLE, "Challenge"}}, 4},
+    {"Color Paths", "Join matching endpoints and fill every square without crossing paths. On 3DS, trace paths on the touch screen.",
+     {{BUTTON_DPAD, "Move cursor"}, {BUTTON_CONFIRM, "Select / finish"}, {BUTTON_SQUARE, "Undo"}, {BUTTON_L, "Tools"}}, 4},
+    {"Mahjong Match", "Match identical tiles. A tile is free when nothing covers it and at least one side is open.",
+     {{BUTTON_DPAD, "Move cursor"}, {BUTTON_CONFIRM, "Match"}, {BUTTON_SQUARE, "Undo"}, {BUTTON_L, "Tools"}}, 4},
+    {"Crate Shift", "Push each crate onto a goal. You can push one crate at a time. Use Undo if you trap a crate against a wall.",
+     {{BUTTON_DPAD, "Move"}, {BUTTON_SQUARE, "Undo"}, {BUTTON_SELECT, "Undo last push"}, {BUTTON_L, "Tools"}}, 4},
+    {"Bedazzled", "Swap adjacent gems to make a line of three. Matches of four or more make powered gems.",
+     {{BUTTON_DPAD, "Move"}, {BUTTON_CONFIRM, "Select / swap"}, {BUTTON_SQUARE, "Hint"}, {BUTTON_L, "Game modes"}}, 4},
+};
+_Static_assert(sizeof(tutorials) / sizeof(tutorials[0]) == TUTORIAL_COUNT, "Tutorial count");
+
+#ifdef __3DS__
+static unsigned tutorial_page;
+static void tutorial_bottom_panel(int top, int bottom)
+{
+    static const char *const categories[] = {"Web Games", "Board Games", "Card Games", "Puzzles"};
+    for (unsigned i = 0; i < LAUNCHER_TAB_COUNT; ++i) {
+        int x = 8 + (int)(i % 2) * 154, y = top + 6 + (int)(i / 2) * 31;
+        bool selected = tutorial_page / 6 == i;
+        ui_card(x, y, 150, 28, selected);
+        ui_center_fit(x + 75, y + 9, 134, UI_TEXT, categories[i]);
+        bottom_touch_zone(x, y, 150, 28, LAUNCHER_TUTORIAL_TAB + (int)i);
+    }
+    if (bottom - top >= 113)
+        ui_center_fit(BOTTOM_W / 2, top + 86, BOTTOM_W - 24, UI_ACCENT, tutorials[tutorial_page].name);
+}
+#endif
+
+void launcher_draw_tutorial(unsigned page)
+{
+    const Tutorial *guide = &tutorials[page];
+#ifdef __3DS__
+    tutorial_page = page;
+    bottom_screen_panel(tutorial_bottom_panel);
+#endif
+    draw_backdrop();
+    rect(0, 0, WIDTH, 32, header);
+    label(16, 8, 2, UI_TEXT, "Tutorials");
+    char number[24];
+    snprintf(number, sizeof(number), "Page %u / %u", page + 1, (unsigned)TUTORIAL_COUNT);
+    ui_label_fit(WIDTH - 118, 11, 104, UI_MUTED, number);
+    ui_panel(16, 44, WIDTH - 32, 188);
+    label(30, 56, 2, UI_TEXT, guide->name);
+    ui_wrap(30, 85, WIDTH - 60, 4, UI_TEXT, guide->rules);
+    label(30, 139, 1, UI_ACCENT, "Controls");
+    for (unsigned i = 0; i < guide->count; ++i) {
+        int x = 30 + (int)(i % 2) * 220, y = 156 + (int)(i / 2) * 21;
+        int width = button_icon(x, y, guide->controls[i].button, UI_TEXT);
+        ui_label_fit(x + width + 5, y + 3, 208 - width, UI_TEXT, guide->controls[i].action);
+    }
+    prompt(30, 202, BUTTON_START, UI_MUTED, "Pause");
+    control_guide(246, (const ControlHint[]){
+        {BUTTON_DPAD_LEFT, "Previous"}, {BUTTON_DPAD_RIGHT, "Next"}, {BUTTON_BACK, "Close"}
+    }, 3);
+}

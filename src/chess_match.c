@@ -4,6 +4,42 @@
 static const uint8_t minutes[] = {0, 1, 2, 3, 5, 10, 15, 30, 60};
 static const uint8_t increments[] = {0, 1, 2, 3, 5, 10, 15, 30};
 
+static const struct { ChessControl control; const char *name; } presets[] = {
+    {{0, 0}, "Untimed"},
+    {{1, 0}, "Bullet 1+0"},
+    {{2, 1}, "Bullet 2+1"},
+    {{3, 2}, "Blitz 3+2"},
+    {{5, 0}, "Blitz 5+0"},
+    {{10, 0}, "Rapid 10+0"},
+    {{10, 5}, "Rapid 10+5"},
+    {{15, 10}, "Rapid 15+10"},
+    {{30, 0}, "Classical 30+0"},
+};
+enum { PRESET_COUNT = sizeof(presets) / sizeof(presets[0]) };
+
+static int preset_index(ChessControl control)
+{
+    if (!control.minutes) return 0;
+    for (int i = 1; i < PRESET_COUNT; ++i)
+        if (presets[i].control.minutes == control.minutes &&
+            presets[i].control.increment == control.increment) return i;
+    return -1;
+}
+
+const char *chess_preset_name(ChessControl control)
+{
+    int index = preset_index(control);
+    return index >= 0 ? presets[index].name : "Custom";
+}
+
+ChessControl chess_preset_adjust(ChessControl control, int direction)
+{
+    int index = preset_index(control);
+    if (!direction) return control;
+    if (index < 0) index = direction > 0 ? PRESET_COUNT - 1 : 0;
+    return presets[(index + (direction > 0 ? 1 : -1) + PRESET_COUNT) % PRESET_COUNT].control;
+}
+
 static unsigned choice(const uint8_t *values, unsigned count, uint8_t value)
 {
     for (unsigned i = 0; i < count; ++i)

@@ -2,8 +2,8 @@
 
 # Roadtrip
 
-**21 offline games for the PSP and the Nintendo 3DS.**
-Web-style arenas, board games, card games and three puzzle games share one offline homebrew launcher.
+**22 offline games for the PSP and the Nintendo 3DS.**
+Web-style arenas, board games, card games and four puzzle games share one offline homebrew launcher.
 
 [![Download](https://img.shields.io/github/v/release/jorgechavezxyz/RoadTrip?label=download&style=for-the-badge&color=2f6f8f)](https://github.com/jorgechavezxyz/RoadTrip/releases/latest)
 ![PSP](https://img.shields.io/badge/PSP-homebrew-1b2838?style=for-the-badge)
@@ -13,6 +13,12 @@ Web-style arenas, board games, card games and three puzzle games share one offli
 <img src="docs/screenshots/psp_launcher.png" width="640" alt="The Roadtrip launcher on PSP, showing the Board Games tab">
 
 </div>
+
+## What’s new in v0.12.0
+
+- **Bedazzled** joins Puzzles with faceted gems, powered chains, five modes, and touch controls on 3DS.
+- Chess adds clock presets and a rematch option.
+- Open **Tutorials** next to Trophies for instructions and controls for all 22 games.
 
 ## What’s new in v0.11.0
 
@@ -35,7 +41,7 @@ Web-style arenas, board games, card games and three puzzle games share one offli
 | Slither | Chess | Solitaire, including the roguelike Ladder | Color Paths |
 | Agar | Checkers | 21 | Mahjong Match |
 | Diep | Xiangqi | Go Fish | Crate Shift |
-| Blockburst | Go | Poker | |
+| Blockburst | Go | Poker | Bedazzled |
 | Voidrun | Shogi | UNO | |
 | Slant | Reversi | Cheat | |
 
@@ -88,6 +94,10 @@ In FBI choose **Remote Install → Scan QR Code**, point the camera at the code,
 **3DS, Homebrew Launcher (3dsx):** extract `Roadtrip-3DS.zip` to the root of the SD card, so the game ends up at `/3ds/Roadtrip/Roadtrip.3dsx`, and start it from the Homebrew Launcher.
 
 Both 3DS versions keep their saves in `sdmc:/3ds/Roadtrip/` and share them. Sound needs the DSP firmware dump at `sdmc:/3ds/dspfirm.cdc`, which most custom firmware setups already have. It was tested on a New 2DS XL and in the [Azahar](https://azahar-emu.org/) emulator, and uses the New models' faster clock when it is there. Old 3DS models have not been tested.
+
+## Tutorials
+
+Press **Start** at the launcher or select the **?** button next to Trophies for a quick guide to the highlighted game. Use **Left / Right** to browse the 22 guides. On 3DS, tap **Tutorials** and use the category buttons to jump between groups.
 
 ## Controls
 
@@ -157,9 +167,9 @@ The physics run at a fixed 120 Hz. `tests/voidrun_core/run.sh` builds the physic
 
 ### Chess
 
-In Chess setup, choose **Untimed** or **1–60 minutes per side** using the available clock presets. A timed game can add up to **30 seconds per completed move**. The active clock runs during move review. Pause and local pass-and-play handoffs stop both clocks.
+In Chess setup, choose a named **Clock preset** from Untimed, Bullet, Blitz, Rapid or Classical. The **Clock** and **Increment** rows let you set a custom time. A timed game can add up to **30 seconds per completed move**. The active clock runs during move review. Pause and local pass-and-play handoffs stop both clocks.
 
-After a move, press **L** to look back. Use **Left** and **Right** to step through positions, or press **R** to jump back to the live board. Review works after the match ends. It preserves the actual moves, clock and turn, and keeps up to the latest 513 positions. Saves made before move review was added can still load and recover the last move when available.
+After a match, choose **Rematch** to play again with the same players, difficulty and clock. After a move, press **L** to look back. Use **Left** and **Right** to step through positions, or press **R** to jump back to the live board. Review works after the match ends. It preserves the actual moves, clock and turn, and keeps up to the latest 513 positions. Saves made before move review was added can still load and recover the last move when available.
 
 ### Puzzles
 
@@ -215,6 +225,18 @@ Every card you send to a suit pile adds its pips to the tally (number cards thei
 
 Between deals the Trinket Stall offers two trinkets and a suit polish. Trinkets change the rules (15 of them; you can hold 5), polish adds pips to one suit, rerolling costs 2 marks and goes up each time, and Square sells a trinket for half its price. `tests/sol_run/run.sh` checks the rules on your computer and runs bot players over thousands of runs; the targets were set from those runs.
 
+### Bedazzled
+
+Swap two adjacent gems to make a line of three. Matches of four create row or column powers. A line of five or a crossing match creates a Nova that clears in both directions. Match powered gems to set them off and chain their effects. Consecutive cascades multiply your score. A board with no valid swaps deals a fresh grid without spending a move.
+
+- **Survey** gives you 22 moves per sector to beat an increasing score target.
+- **Orbit** rotates gravity after every successful swap. You have 30 moves.
+- **Gem Rush** gives you 90 seconds and unlimited swaps.
+- **Daily Puzzle** uses the same starting board on the same calendar date and gives you 24 moves.
+- **Zen** removes the clock and move limit.
+
+Use the D-pad and confirm to select two gems, or tap them on 3DS. Use the hint button to highlight a legal swap, **L** to choose a mode, and **R** to toggle raised gems. Pause to save. Rules are tested by `tests/gems/run.sh`.
+
 ## Saved games
 
 There are 3 save slots, shared by every game. Pause any game and choose **Save or load** (or press Select while paused): Cross saves to the highlighted slot, and Square loads one. On the title screen, Select opens the saved games: Cross loads and Triangle deletes. Each slot shows the game, how far it had got and when it was saved. When every slot is full, you pick one to save over, and the game asks before replacing it. Loading keeps the save in its slot, so you can go back to it. A loaded game starts paused.
@@ -249,13 +271,13 @@ $DEVKITPRO/portlibs/3ds/bin/arm-none-eabi-cmake -S platform/3ds -B build-3ds
 make -C build-3ds
 ```
 
-The build produces `build-3ds/Roadtrip.3dsx`. If [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/diasurgical/bannertool) are on the PATH (or in `~/.local/ctr-tools`), it also produces `build-3ds/Roadtrip.cia`, using `platform/3ds/roadtrip.rsf` and the banner and chime from `tools/make_banner_3ds.py`. Set the version with `-DCIA_VERSION=0.11.2`. The QR code in `docs/qr_cia.png` was made with [segno](https://pypi.org/project/segno/): `python3 -c "import segno; segno.make('https://github.com/jorgechavezxyz/RoadTrip/releases/latest/download/Roadtrip.cia', error='m').save('docs/qr_cia.png', scale=8, border=3)"`. The 3DS version shares every game's source with the PSP one. `platform/3ds/` holds the citro3d drawing back end, input, the lower screen, and small stand-ins for the PSP headers the games include. The top screen renders directly at 800×240 on supported hardware. The original 2DS uses 400×240. Shared layouts use a 480×288 coordinate space to preserve the same on-screen proportions in both modes. The 320×240 lower screen is drawn separately by `platform/3ds/bottom_3ds.c`.
+The build produces `build-3ds/Roadtrip.3dsx`. If [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/diasurgical/bannertool) are on the PATH (or in `~/.local/ctr-tools`), it also produces `build-3ds/Roadtrip.cia`, using `platform/3ds/roadtrip.rsf` and the banner and chime from `tools/make_banner_3ds.py`. Set the version with `-DCIA_VERSION=0.12.0`. The QR code in `docs/qr_cia.png` was made with [segno](https://pypi.org/project/segno/): `python3 -c "import segno; segno.make('https://github.com/jorgechavezxyz/RoadTrip/releases/latest/download/Roadtrip.cia', error='m').save('docs/qr_cia.png', scale=8, border=3)"`. The 3DS version shares every game's source with the PSP one. `platform/3ds/` holds the citro3d drawing back end, input, the lower screen, and small stand-ins for the PSP headers the games include. The top screen renders directly at 800×240 on supported hardware. The original 2DS uses 400×240. Shared layouts use a 480×288 coordinate space to preserve the same on-screen proportions in both modes. The 320×240 lower screen is drawn separately by `platform/3ds/bottom_3ds.c`.
 
 Hold **L + R** while starting Roadtrip to use 400×240 for that session. For Azahar, configure a separate build with `-DWIDE_TOP=OFF` and launch `Roadtrip-400.3dsx`. Azahar currently [crops wide framebuffers](https://github.com/azahar-emu/azahar/issues/2082).
 
 ### Benchmark
 
-`tools/bench_build.sh [3ds|psp|all] [seconds]` builds **Roadtrip bench**, which plays all 21 games by itself, each in its heaviest situation (bots on both sides in the board games, stress mode in the arenas), for 20 seconds a game by default. It writes `bench.txt` (a summary per game: frames per second, worst frame, slow frames, logic and drawing time) and `bench_seconds.csv` (one row per game per second) to `sdmc:/3ds/Roadtrip-bench/` on 3DS, or next to its EBOOT on PSP. Start+Select stops early and keeps what was measured.
+`tools/bench_build.sh [3ds|psp|all] [seconds]` builds **Roadtrip bench**, which plays all 22 games by itself, each in its heaviest situation (bots on both sides in the board games, stress mode in the arenas), for 20 seconds a game by default. It writes `bench.txt` (a summary per game: frames per second, worst frame, slow frames, logic and drawing time) and `bench_seconds.csv` (one row per game per second) to `sdmc:/3ds/Roadtrip-bench/` on 3DS, or next to its EBOOT on PSP. Start+Select stops early and keeps what was measured.
 
 ### Adding a game
 

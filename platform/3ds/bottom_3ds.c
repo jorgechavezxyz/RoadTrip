@@ -255,7 +255,7 @@ static void draw_default_panel(int top, int bottom)
         wrap(20, y, BOTTOM_W - 40, (bottom - y) / 12, UI_MUTED, launcher_blurb(game));
     } else {
         ui_center(BOTTOM_W / 2, y + 4, 3, UI_TEXT, "Roadtrip");
-        ui_center(BOTTOM_W / 2, y + 40, 1, UI_MUTED, "21 games for the road");
+        ui_center(BOTTOM_W / 2, y + 40, 1, UI_MUTED, "22 games for the road");
         ui_center(BOTTOM_W / 2, bottom - 18, 1, UI_MUTED, "Touch a button below, or use the controls.");
     }
 }

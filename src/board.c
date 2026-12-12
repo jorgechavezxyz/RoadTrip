@@ -2486,9 +2486,17 @@ void board_panel_result(const char *title, const char *detail, MenuAction focus)
 {
     label(BOARD_PANEL_TEXT, 76, 1, gold, title);
     board_panel_detail(98, muted, detail);
-    ui_action(BOARD_PANEL_X + 4, 135, BOARD_PANEL_W - 8, 25,
-              "Retry", BUTTON_CONFIRM, focus == MENU_PRIMARY);
-    ui_action(BOARD_PANEL_X + 4, 165, BOARD_PANEL_W - 8, 25,
+    bool chess = game_choice == BOARD_TITLE_CHESS;
+    if (chess) {
+        int x = BOARD_PANEL_X + 4, width = BOARD_PANEL_W - 8;
+        ui_card(x, 130, width, 25, focus == MENU_PRIMARY);
+        int icon = button_icon(x + 5, 136, BUTTON_CONFIRM, UI_TEXT);
+        ui_label_fit(x + icon + 9, 139, width - icon - 13, UI_TEXT, "Rematch");
+    } else {
+        ui_action(BOARD_PANEL_X + 4, 135, BOARD_PANEL_W - 8, 25,
+                  "Retry", BUTTON_CONFIRM, focus == MENU_PRIMARY);
+    }
+    ui_action(BOARD_PANEL_X + 4, chess ? 157 : 165, BOARD_PANEL_W - 8, 25,
               "Title", BUTTON_BACK, focus == MENU_PICKER);
 }
 
@@ -2542,9 +2550,22 @@ static void draw_match_panel(MenuAction focus)
         const char *detail = result >= DRAW_STALEMATE ? result_text() :
                              mode == BOARD_CHESS ? (chess_clock.timeout ? "Time expired" : "Checkmate") : "";
         board_panel_result(title, detail, focus);
-        if (chess_timed()) draw_panel_clocks(193);
-        if (can_review_chess())
-            board_panel_hints((const ControlHint[]){{BUTTON_L, "Review"}}, 1);
+        if (chess_timed()) draw_panel_clocks(184);
+#ifdef __3DS__
+        if (game_choice == BOARD_TITLE_CHESS) {
+            const ControlHint hints[] = {{BUTTON_CONFIRM, "Rematch"}, {BUTTON_BACK, "Title"}, {BUTTON_L, "Review"}};
+            board_panel_hints(hints, can_review_chess() ? 3 : 2);
+        }
+#else
+        /* The result buttons and clocks fill the side panel. Keep the
+         * available Review shortcut above the board while at the result. */
+        if (can_review_chess()) {
+            const int y = 12;
+            half_tint_rect(9, y, 90, 19, RGB(12, 13, 15));
+            int icon = button_icon(14, y + 3, BUTTON_L, UI_TEXT);
+            ui_label_fit(19 + icon, y + 6, 75 - icon, UI_TEXT, "Review");
+        }
+#endif
         return;
     }
 

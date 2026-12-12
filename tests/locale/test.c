@@ -16,6 +16,8 @@ int main(void)
     static const char *const samples[] = {
         "Choose a language and reading font", "Settings", "Language", "Slant",
         "Game over", "Score 47  Best 59", "Level 8 / 10", "High score  128",
+        "Tutorials", "Next", "Rematch", "Rapid 10+5", "Clock preset",
+        "Select a piece, then a legal destination. Checkmate wins. Set a clock preset before play and use Rematch to play again with the same settings.",
     };
     const uint8_t *coverage;
     unsigned masks_count;

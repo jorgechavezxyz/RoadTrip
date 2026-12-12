@@ -11,6 +11,7 @@
 #include "celebrate.h"
 #include "runner.h"
 #include "puzzles.h"
+#include "gem_game.h"
 #include "slant.h"
 #include <math.h>
 #include <pspctrl.h>
@@ -58,6 +59,7 @@ static const Entry entries[] = {
     {"Color Paths", "7 by 7 grid, random moves", &puzzle_games[PUZZLE_FLOW], RUN_PUZZLE, 0},
     {"Mahjong Match", "3D table, random moves", &puzzle_games[PUZZLE_MAHJONG], RUN_PUZZLE, 0},
     {"Crate Shift", "three crates, random moves", &puzzle_games[PUZZLE_WAREHOUSE], RUN_PUZZLE, 0},
+    {"Bedazzled", "faceted gems and swaps", &gem_game, RUN_PUZZLE, 0},
 };
 enum { ENTRIES = sizeof(entries) / sizeof(entries[0]) };
 

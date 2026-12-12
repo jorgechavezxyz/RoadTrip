@@ -25,6 +25,24 @@ static void test_clock(void)
     assert(chess_clock_seconds(&clock, BOARD_LIGHT) == 0);
     assert(chess_control_adjust((ChessControl){60, 30}, false, 1).minutes == 0);
     assert(chess_control_adjust((ChessControl){0, 0}, true, -1).increment == 30);
+    ChessControl preset = chess_preset_adjust((ChessControl){10, 0}, 1);
+    assert(preset.minutes == 10 && preset.increment == 5);
+    assert(!strcmp(chess_preset_name(preset), "Rapid 10+5"));
+    assert(!strcmp(chess_preset_name((ChessControl){10, 2}), "Custom"));
+    assert(chess_preset_adjust((ChessControl){10, 2}, -1).minutes == 30);
+    assert(chess_preset_adjust((ChessControl){30, 0}, 1).minutes == 0);
+    ChessControl cycle = {0, 0};
+    for (unsigned i = 0; i < 9; ++i) {
+        ChessControl next = chess_preset_adjust(cycle, 1);
+        ChessControl prev = chess_preset_adjust(next, -1);
+        assert(prev.minutes == cycle.minutes && prev.increment == cycle.increment);
+        chess_clock_start(&clock, next);
+        assert(clock.control.minutes == next.minutes && clock.control.increment == next.increment);
+        assert(chess_clock_seconds(&clock, BOARD_LIGHT) == next.minutes * 60u &&
+               chess_clock_seconds(&clock, BOARD_DARK) == next.minutes * 60u);
+        assert((i == 8) == (next.minutes == 0));
+        cycle = next;
+    }
 }
 
 static void test_review(void)

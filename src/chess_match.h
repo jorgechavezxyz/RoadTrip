@@ -24,6 +24,8 @@ typedef struct {
     bool ready;
 } ChessHistory;
 
+const char *chess_preset_name(ChessControl control);
+ChessControl chess_preset_adjust(ChessControl control, int direction);
 ChessControl chess_control_valid(ChessControl control);
 ChessControl chess_control_adjust(ChessControl control, bool increment, int direction);
 void chess_clock_start(ChessClock *clock, ChessControl control);
