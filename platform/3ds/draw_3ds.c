@@ -54,14 +54,20 @@ typedef struct Tex3 {
     const uint8_t *indices;
     const void *cluts[4];
     struct Tex3 *expanded[4];
-    /* Images uploaded from CPU memory on first use (blit_cpu_image, disk_texture). */
-    const void *source;
-    uint32_t source_sum;
 } Tex3;
 
-enum { MAX_TEXTURES = 192 };
+/* Agar alone can use two sizes per skin (134 textures), alongside covers,
+ * font atlases, the card table, Slither colours and scene textures. */
+enum { MAX_TEXTURES = 256, IMAGE_CACHE_SLOTS = 512 };
 static Tex3 textures[MAX_TEXTURES];
 static unsigned texture_count;
+typedef struct {
+    const Color *source;
+    Tex3 *texture;
+    int width, height;
+    bool disk;
+} ImageCacheEntry;
+static ImageCacheEntry image_cache[IMAGE_CACHE_SLOTS];
 static Tex3 *locale_atlas[LOCAL_ATLAS_MAX_PAGES];
 static Tex3 *disk_mask, *glow_mask, *white, *icon_atlas;
 typedef struct { uint16_t u, v; uint8_t w, h; int8_t top; } GlyphSprite;
@@ -477,16 +483,12 @@ void draw_init(void)
 
 /* ---- Textures for games ---- */
 
+static Tex3 *cached_image(const Color *source, int w, int h, bool disk);
+
 const void *make_disk_image(const Color *texels, int side)
 {
     if (!texels || side < 8 || side > MASK_SIZE || (side & (side - 1))) return NULL;
-    Tex3 *t = new_texture(side, side, GPU_RGBA5551);
-    if (!t) return NULL;
-    for (int y = 0; y < side; ++y)
-        for (int x = 0; x < side; ++x)
-            put16(t, x, y, native5551(texels[y * side + x], inside_circle(x, y, side)));
-    finish_texture(t);
-    return t;
+    return cached_image(texels, side, side, true);
 }
 
 const void *make_texture(const Color *texels, int width, int height)
@@ -546,14 +548,6 @@ static Tex3 *expand(Tex3 *t, const void *clut)
     return out;
 }
 
-/* A few texels, to notice when an image drawn from CPU memory has changed. */
-static uint32_t sample_sum(const Color *texels, unsigned count)
-{
-    uint32_t sum = 2166136261u;
-    for (unsigned i = 0; i < 16; ++i) sum = (sum ^ texels[(count - 1) * i / 15]) * 16777619u;
-    return sum;
-}
-
 static unsigned next_power(int n)
 {
     unsigned p = 8;
@@ -561,30 +555,31 @@ static unsigned next_power(int n)
     return p;
 }
 
-/* The texture holding a CPU image (top-left aligned), uploaded on first use
- * and again whenever its sampled texels change. */
+/* Covers and baked skin texels stay immutable once drawn. Share disk uploads
+ * between the workshop previews and gameplay, and keep each shape and format
+ * distinct even if they refer to the same CPU address. */
 static Tex3 *cached_image(const Color *source, int w, int h, bool disk)
 {
-    uint32_t sum = sample_sum(source, (unsigned)(w * h));
-    Tex3 *t = NULL;
-    for (unsigned i = 0; i < texture_count; ++i)
-        if (textures[i].source == source && textures[i].width >= w && textures[i].height >= h) {
-            t = &textures[i];
-            break;
-        }
-    if (t && t->source_sum == sum) return t;
-    if (!t) {
-        t = new_texture((int)next_power(w), (int)next_power(h), disk ? GPU_RGBA5551 : GPU_RGB565);
-        if (!t) return NULL;
-        t->source = source;
+    if (w > 1024 || h > 1024) return NULL;
+    uintptr_t address = (uintptr_t)source;
+    unsigned slot = ((address >> 4) ^ (address >> 13) ^ (unsigned)w ^ ((unsigned)h << 3) ^ disk)
+                    & (IMAGE_CACHE_SLOTS - 1);
+    ImageCacheEntry *entry = &image_cache[slot];
+    while (entry->source) {
+        if (entry->source == source && entry->width == w && entry->height == h && entry->disk == disk)
+            return entry->texture;
+        slot = (slot + 1) & (IMAGE_CACHE_SLOTS - 1);
+        entry = &image_cache[slot];
     }
+    Tex3 *t = new_texture((int)next_power(w), (int)next_power(h), disk ? GPU_RGBA5551 : GPU_RGB565);
+    if (!t) return NULL;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             Color c = source[y * w + x];
             put16(t, x, y, disk ? native5551(c, inside_circle(x, y, w)) : native565(c));
         }
     finish_texture(t);
-    t->source_sum = sum;
+    *entry = (ImageCacheEntry){source, t, w, h, disk};
     return t;
 }
 

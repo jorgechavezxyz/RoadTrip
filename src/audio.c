@@ -6,6 +6,7 @@
 #include <pspaudio.h>
 #include <pspkernel.h>
 #endif
+#include <stdatomic.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -188,6 +189,7 @@ typedef struct {
     Wave wave;
     unsigned decay;
     const uint8_t *sample;
+    unsigned generation;
 } Voice;
 
 static int16_t sine[256], pluck[256], bell[256], koto[256], epiano[256], sample_values[256];
@@ -198,11 +200,13 @@ static Voice effects[EFFECT_VOICES], music[MUSIC_VOICES];
 #ifndef __3DS__
 static int16_t pcm[2][BLOCK] __attribute__((aligned(64)));
 #endif
-static volatile unsigned read_event, write_event;
-static volatile uint8_t queue[QUEUE_LENGTH];
-static volatile uint16_t queue_delay[QUEUE_LENGTH];
-static volatile bool ready, playing_music = true, playing_effects = true, cancel_pending;
-static volatile MusicTrack requested = MUSIC_MENU;
+/* One producer (the game) and one consumer (the mixer). The indices
+ * publish completed entries and protect entries the mixer is still reading. */
+typedef struct { SoundEffect effect; unsigned delay, generation; } AudioEvent;
+static atomic_uint read_event, write_event, effect_generation;
+static AudioEvent queue[QUEUE_LENGTH];
+static atomic_bool ready, playing_music = true, playing_effects = true;
+static _Atomic(MusicTrack) requested = MUSIC_MENU;
 static MusicTrack song = MUSIC_COUNT;
 static uint32_t noise = 0x682473a1u;
 static unsigned step, until_note, music_gain, effect_gain;
@@ -261,23 +265,26 @@ static Voice *effect_slot(void)
     return &effects[slot];
 }
 
-static void start_effect(SoundEffect effect, unsigned delay_ms)
+static void start_effect(AudioEvent event, unsigned generation)
 {
+    SoundEffect effect = event.effect;
     const Clip *clip = &clips[effect];
-    uint32_t wait = delay_ms * RATE / 1000;
+    uint32_t wait = event.delay * RATE / 1000;
     if (clip->start) {
-        *effect_slot() = (Voice){.sample = clip->start, .delay = wait,
+        *effect_slot() = (Voice){.sample = clip->start, .delay = wait, .generation = event.generation,
             .remaining = (uint32_t)((uintptr_t)clip->end - (uintptr_t)clip->start)};
         return;
     }
     if (effect == SFX_BOARD_WIN || effect == SFX_BOARD_LOSS) {
         static const uint8_t win[] = {65,69,72,77}, loss[] = {62,60,57,53};
         bool won = effect == SFX_BOARD_WIN;
-        for (unsigned i = 0; i < 4; ++i) {
+        unsigned notes = event.generation == generation ? 4 : 1;
+        for (unsigned i = 0; i < notes; ++i) {
             Voice *voice = effect_slot();
             uint32_t key = pitch[(won ? win : loss)[i]];
             set_voice(voice, key, key, 235 + 43 * i, 2200, won ? BELL : PLUCK, 2, 8);
             voice->delay = wait + i * (won ? 1450 : 2030);
+            voice->generation = event.generation;
         }
         return;
     }
@@ -286,6 +293,7 @@ static void start_effect(SoundEffect effect, unsigned delay_ms)
     set_voice(voice, effect_pitch[effect][0], effect_pitch[effect][1],
               s->milliseconds, s->volume, s->wave, s->decay, 3);
     voice->delay = wait;
+    voice->generation = event.generation;
 }
 
 static void note(unsigned slot, unsigned key, unsigned ms, int volume, Wave wave, unsigned attack)
@@ -425,19 +433,19 @@ static void mix_block(int16_t *output)
             memset(music, 0, sizeof(music));
         }
     }
-    while (read_event != write_event) {
-        unsigned at = read_event;
-        SoundEffect effect = queue[at];
-        unsigned delay = queue_delay[at];
-        read_event = (at + 1) % QUEUE_LENGTH;
-        if (effects_on) start_effect(effect, delay);
+    unsigned end = atomic_load_explicit(&write_event, memory_order_acquire);
+    unsigned generation = atomic_load_explicit(&effect_generation, memory_order_acquire);
+    for (unsigned n = 0; n < EFFECT_VOICES; ++n) {
+        Voice *voice = &effects[n];
+        if (voice->delay && voice->generation != generation) voice->delay = voice->remaining = 0;
     }
-    /* after starting what was queued, so nothing delayed slips through */
-    if (cancel_pending) {
-        cancel_pending = false;
-        for (unsigned n = 0; n < EFFECT_VOICES; ++n)
-            if (effects[n].delay) effects[n].remaining = 0;
+    unsigned at = atomic_load_explicit(&read_event, memory_order_relaxed);
+    while (at != end) {
+        AudioEvent event = queue[at];
+        at = (at + 1) % QUEUE_LENGTH;
+        if (effects_on && (!event.delay || event.generation == generation)) start_effect(event, generation);
     }
+    atomic_store_explicit(&read_event, at, memory_order_release);
 
     if (music_on || music_gain) render_music();
     else memset(music_mix, 0, sizeof(music_mix));
@@ -474,7 +482,7 @@ enum { WAVE_BUFFERS = 3 };
 static ndspWaveBuf waves[WAVE_BUFFERS];
 static int16_t *wave_pcm;
 static LightEvent block_done;
-static volatile bool audio_running;
+static atomic_bool audio_running;
 static Thread audio_thread;
 
 static void dsp_callback(void *data)
@@ -594,16 +602,21 @@ void audio_music(MusicTrack track)
 void audio_play_after(SoundEffect effect, unsigned milliseconds)
 {
     if (!ready || !playing_effects || (unsigned)effect >= SFX_COUNT) return;
-    unsigned at = write_event, next = (at + 1) % QUEUE_LENGTH;
-    if (next == read_event) return;
-    queue[at] = effect;
-    queue_delay[at] = (uint16_t)(milliseconds > 4000 ? 4000 : milliseconds);
-    write_event = next;
+    unsigned at = atomic_load_explicit(&write_event, memory_order_relaxed);
+    unsigned next = (at + 1) % QUEUE_LENGTH;
+    if (next == atomic_load_explicit(&read_event, memory_order_acquire)) return;
+    queue[at] = (AudioEvent){effect, milliseconds > 4000 ? 4000 : milliseconds,
+                            atomic_load_explicit(&effect_generation, memory_order_relaxed)};
+    atomic_store_explicit(&write_event, next, memory_order_release);
 }
 
 void audio_play(SoundEffect effect) { audio_play_after(effect, 0); }
 
-void audio_cancel_pending(void) { cancel_pending = true; }
+void audio_cancel_pending(void)
+{
+    unsigned generation = atomic_load_explicit(&effect_generation, memory_order_relaxed);
+    atomic_store_explicit(&effect_generation, generation + 1, memory_order_release);
+}
 void audio_toggle_music(void) { playing_music = !playing_music; }
 void audio_toggle_effects(void) { playing_effects = !playing_effects; }
 bool audio_music_enabled(void) { return playing_music; }

@@ -35,6 +35,28 @@ void ui_game_menu(const char *g, const char *t, const char *d, bool p, bool s, M
 static int failures;
 #define CHECK(c, ...) do { if (!(c)) { ++failures; printf("FAIL: "); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
+static void check_profile_recovery(void)
+{
+    save_data.shards = 321;
+    save_data.crew |= 1u << 1;
+    choose_runner(1);
+    CHECK(pl.character == 1, "preview should show the selected runner");
+    if (rename(save_path, "voidrun.bak") != 0) {
+        CHECK(false, "could not simulate an interrupted replacement");
+        return;
+    }
+    FILE *bad = fopen(save_path, "wb");
+    if (!bad) {
+        CHECK(false, "could not create a truncated primary profile");
+        return;
+    }
+    fputc(0, bad);
+    fclose(bad);
+    load();
+    CHECK(save_data.shards == 321 && save_data.character == 1,
+          "backup did not restore shards and runner selection");
+}
+
 int main(void)
 {
     start(7, DIFFICULTY_NORMAL);
@@ -90,6 +112,7 @@ int main(void)
     CHECK(xmin > 0.4f && xmax < 0.6f, "feet should be near the middle");
     CHECK(worst_settle > 0 && worst_settle <= 20, "camera roll too slow");
     CHECK(worst < 9000, "vertex budget");
+    check_profile_recovery();
     printf(failures ? "FAILED\n" : "ok\n");
     return failures != 0;
 }

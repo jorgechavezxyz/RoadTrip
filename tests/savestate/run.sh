@@ -8,6 +8,6 @@ src="$here/../../src"
 work=$(mktemp -d "${TMPDIR:-/tmp}/savestate.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 cc -O2 -std=c99 -Wall -Wextra -I"$src" -Drename=test_slot_rename -c "$src/savestate.c" -o "$work/savestate.o"
-cc -O2 -std=c99 -Wall -Wextra -I"$src" "$here/test.c" "$work/savestate.o" -o "$work/test"
+cc -O2 -std=c99 -Wall -Wextra -I"$src" "$here/test.c" "$src/achievements.c" "$work/savestate.o" -o "$work/test"
 cd "$work"
 ./test

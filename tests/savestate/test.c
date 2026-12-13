@@ -1,4 +1,7 @@
 /* The save state slots, run in a scratch folder: tests/savestate/run.sh. */
+#include "achievements.h"
+#include "arcade.h"
+#include "audio.h"
 #include "savestate.h"
 #include <errno.h>
 #include <stdio.h>
@@ -25,6 +28,46 @@ bool save_clock(uint16_t *year, uint8_t *month, uint8_t *day, uint8_t *hour, uin
 {
     *year = 2026; *month = 12; *day = 9; *hour = 14; *minute = 31;
     return true;
+}
+
+static unsigned trophy_chimes;
+
+void audio_play(SoundEffect effect) { if (effect == SFX_TROPHY) ++trophy_chimes; }
+void rect(int x, int y, int w, int h, Color color) { (void)x; (void)y; (void)w; (void)h; (void)color; }
+void label(int x, int y, int scale, Color color, const char *str)
+{
+    (void)x; (void)y; (void)scale; (void)color; (void)str;
+}
+
+static void check_trophies(void)
+{
+    /* An earlier update could write the action before writing its milestone.
+     * High unused trophy bits and future game bits must not affect progress. */
+    uint32_t interrupted[] = {0x50414131u, (1u << 20) - 1, UINT32_MAX, UINT32_MAX, 1u << 31};
+    CHECK(save_write_record("achievements.dat", "achievements.tmp", "achievements.bak",
+                            interrupted, sizeof(interrupted), false));
+    achievements_load();
+    CHECK(achievement_unlocked(ACH_COLLECTOR));
+    CHECK(achievement_unlocked(ACH_ARCADE_TOUR));
+    CHECK(achievement_unlocked(ACH_CARD_SHARK));
+    CHECK(achievements_unlocked_count() == 23 && trophy_chimes == 0);
+    FILE *file = fopen("achievements.dat", "rb");
+    uint32_t fixed[5] = {0};
+    CHECK(file && fread(fixed, sizeof(fixed), 1, file) == 1);
+    if (file) fclose(file);
+    CHECK((fixed[1] >> ACH_COLLECTOR & 1u) && fixed[4] == interrupted[4]);
+
+    interrupted[1] = 0;
+    interrupted[2] = interrupted[3] = interrupted[4] = 0;
+    CHECK(save_write_record("achievements.dat", "achievements.tmp", "achievements.bak",
+                            interrupted, sizeof(interrupted), true));
+    achievements_load();
+    for (unsigned slot = 0; slot < ACH_GAME_SLOTS; ++slot) achievement_game_played(slot);
+    CHECK(achievement_unlocked(ACH_ARCADE_TOUR) && trophy_chimes == 1);
+    for (unsigned title = 0; title < 6; ++title) achievement_card_won(title);
+    CHECK(achievement_unlocked(ACH_CARD_SHARK) && achievements_unlocked_count() == 7);
+    achievements_load();
+    CHECK(achievement_unlocked(ACH_ARCADE_TOUR) && achievement_unlocked(ACH_CARD_SHARK));
 }
 
 /* A pretend game: a few variables of different kinds. */
@@ -191,7 +234,13 @@ int main(void)
     fill(9);
     CHECK(save_slot_write(2, 5, &hooks));
     CHECK(rename("held.sav", "state3.bak") == 0);
+    save_slots_scan(slots);
+    CHECK(slots[2].status == SLOT_OK && !strcmp(slots[2].detail, "Score 900"));
+    CHECK(save_slot_read(2, &hooks) && score == 900);
     corrupt("state3.sav", 200);
+    save_slots_scan(slots);
+    CHECK(slots[2].status == SLOT_OK && !strcmp(slots[2].detail, "Score 800"));
+    CHECK(save_slot_read(2, &hooks) && score == 800);
     block_replacement = true;
     CHECK(!save_slot_write(2, 5, &hooks) && attempted_replacements == 2);
     block_replacement = false;
@@ -288,6 +337,7 @@ int main(void)
     CHECK(!record);
     if (record) fclose(record);
 
+    check_trophies();
     printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

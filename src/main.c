@@ -449,6 +449,8 @@ static MenuAction move_menu_focus(MenuAction focus, unsigned direction, bool sta
 {
     /* Left/right also move, for menus whose buttons sit side by side. */
     int offset = !!(direction & (PSP_CTRL_DOWN | PSP_CTRL_RIGHT)) - !!(direction & (PSP_CTRL_UP | PSP_CTRL_LEFT));
+    if ((!stats && focus == MENU_STATS) || (!restart && focus == MENU_RESTART) || (!save && focus == MENU_SAVE))
+        focus = MENU_PRIMARY;
     if (!offset) return focus;
     do {
         focus = (focus + MENU_ACTION_COUNT + offset) % MENU_ACTION_COUNT;
@@ -492,6 +494,8 @@ int main(void)
     bool color_low_score = false, setup_low_score = false;
     unsigned sol_mode = SOL_MODE_CLASSIC; /* Solitaire's mode, kept like the other choices */
     Difficulty difficulty = DIFFICULTY_NORMAL;
+    Difficulty setup_original_difficulty = difficulty;
+    ArcadeOptions setup_original_options = arcade_options;
     MenuAction menu_focus = MENU_PRIMARY;
     bool stick_held = false;
     unsigned dpad_latched = 0;
@@ -553,6 +557,13 @@ int main(void)
         for (;;) {
             Input input = read_input();
             unsigned direction = launcher_direction(input, &stick_held, &dpad_latched);
+#ifdef __3DS__
+            int tapped = bottom_touch_tap() - LAUNCHER_TOUCH_INITIAL;
+            if (tapped >= 0 && tapped < 6) {
+                font_focused = tapped / 3 != 0;
+                direction = tapped % 3 == 1 ? PSP_CTRL_LEFT : tapped % 3 == 2 ? PSP_CTRL_RIGHT : 0;
+            }
+#endif
             if (direction & PSP_CTRL_UP) font_focused = false;
             if (direction & PSP_CTRL_DOWN) font_focused = true;
             if (direction & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT))
@@ -733,8 +744,18 @@ int main(void)
                     break;
                 }
             } else if (setup != BOARD_SETUP_CLOSED) {
+#ifdef __3DS__
+                int tapped = bottom_touch_tap() - LAUNCHER_TOUCH_SETUP;
+                if (tapped >= 0 && tapped / 3 <= SETUP_CHESS_PRESET) {
+                    setup = (BoardSetup)(tapped / 3);
+                    direction = tapped % 3 == 1 ? PSP_CTRL_LEFT : tapped % 3 == 2 ? PSP_CTRL_RIGHT : 0;
+                    if (!direction) audio_play(SFX_MENU);
+                }
+#endif
                 if (input.pressed & PSP_CTRL_CIRCLE) {
                     setup = BOARD_SETUP_CLOSED;
+                    difficulty = setup_original_difficulty;
+                    arcade_options = setup_original_options;
                     audio_play(SFX_CANCEL);
                 } else if (input.pressed & PSP_CTRL_CROSS) {
                     setup = BOARD_SETUP_CLOSED;
@@ -891,6 +912,9 @@ int main(void)
                 }
 #endif
                 unsigned shoulders = input.pressed & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER);
+#ifdef __3DS__
+                if (tapped >= 0) shoulders = 0;
+#endif
                 if (shoulders == PSP_CTRL_LTRIGGER && tab) { --tab; header_focus = -1; }
                 else if (shoulders == PSP_CTRL_RTRIGGER && tab + 1 < LAUNCHER_TAB_COUNT) { ++tab; header_focus = -1; }
                 else if (header_focus >= 0) {
@@ -948,6 +972,8 @@ int main(void)
                         launch = games[TITLE_COLOR_PATHS + puzzle];
                         achievement_game_played(ACH_PUZZLE_SLOT + (unsigned)puzzle);
                     } else if (tab) {
+                        setup_original_difficulty = difficulty;
+                        setup_original_options = arcade_options;
                         launcher_sol_mode = (uint8_t)sol_mode;
                         launcher_chess_control = chess_control;
                         setup = tab == 2 && card == CARD_SOLITAIRE ? CARD_SETUP_LADDER : BOARD_SETUP_MODE;
@@ -964,6 +990,8 @@ int main(void)
                         achievement_game_played(arena == TITLE_BLOCKS ? ACH_BLOCKS_SLOT
                                                 : arena == TITLE_RUNNER ? ACH_RUNNER_SLOT : ACH_SLANT_SLOT);
                     } else {
+                        setup_original_difficulty = difficulty;
+                        setup_original_options = arcade_options;
                         setup = SETUP_ARENA_LEVEL;
                         audio_play(SFX_MENU);
                     }

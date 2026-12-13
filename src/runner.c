@@ -9,6 +9,7 @@
 #include "arcade.h"
 #include "audio.h"
 #include "celebrate.h"
+#include "savestate.h"
 #include "voidrun_world.h"
 #include <math.h>
 #include <stdio.h>
@@ -55,27 +56,35 @@ enum { SAVE_MAGIC = 0x56523033u };
 static SaveData save_data;
 static const char *const save_path = "voidrun.dat";
 
+static bool read_profile(const char *path, SaveData *data, bool *damaged)
+{
+    FILE *file = fopen(path, "rb");
+    if (!file) return false;
+    SaveData loaded;
+    bool ok = fread(&loaded, sizeof(loaded), 1, file) == 1 && loaded.magic == SAVE_MAGIC;
+    if (damaged) *damaged = !ok && !ferror(file);
+    if (ok && data) *data = loaded;
+    fclose(file);
+    return ok;
+}
+
 static void load(void)
 {
     memset(&save_data, 0, sizeof(save_data));
     save_data.crew = 1;
     save_data.reserve = 1;
-    FILE *file = fopen(save_path, "rb");
-    if (!file) return;
-    SaveData d;
-    if (fread(&d, sizeof(d), 1, file) == 1 && d.magic == SAVE_MAGIC) save_data = d;
-    fclose(file);
+    if (!read_profile(save_path, &save_data, NULL))
+        read_profile("voidrun.bak", &save_data, NULL);
     save_data.crew |= 1;
     if (save_data.character >= VR_CHARACTER_COUNT || !(save_data.crew >> save_data.character & 1)) save_data.character = 0;
 }
 
 static void save(void)
 {
+    bool damaged = false;
+    read_profile(save_path, NULL, &damaged);
     save_data.magic = SAVE_MAGIC;
-    FILE *file = fopen(save_path, "wb");
-    if (!file) return;
-    fwrite(&save_data, sizeof(save_data), 1, file);
-    fclose(file);
+    save_write_record(save_path, "voidrun.tmp", "voidrun.bak", &save_data, sizeof(save_data), !damaged);
 }
 
 static bool level_cleared(int l) { return save_data.cleared[l >> 3] >> (l & 7) & 1; }
@@ -448,15 +457,21 @@ static int explore_level(void)
     return last;
 }
 
+static void choose_runner(int i)
+{
+    save_data.character = (uint8_t)i;
+    pl.character = (uint8_t)i;
+    save();
+}
+
 static bool unlock_runner(int i)
 {
     const VrCharacter *c = &vr_characters[i];
     if (save_data.shards < c->cost) return false;
     save_data.shards -= c->cost;
     save_data.crew |= (uint16_t)(1u << i);
-    save_data.character = (uint8_t)i;
+    choose_runner(i);
     if (save_data.crew == (1u << VR_CHARACTER_COUNT) - 1) earn_mark(MARK_FULL_CREW);
-    save();
     return true;
 }
 
@@ -496,9 +511,7 @@ static void step_title(Input input)
     switch (title_row) {
     case TITLE_PICKER:
         if (save_data.crew >> crew_row & 1) {
-            save_data.character = (uint8_t)crew_row;
-            save();
-            pl.character = (uint8_t)crew_row; /* the attract runner too */
+            choose_runner(crew_row);
             audio_play(SFX_CONFIRM);
         } else {
             crew_info = true;
@@ -550,8 +563,7 @@ static void step_crew(Input input)
     if (dir & PSP_CTRL_RIGHT) { crew_row = (crew_row + 1) % VR_CHARACTER_COUNT; audio_play(SFX_MENU); }
     if (input.pressed & PSP_CTRL_CROSS) {
         if (save_data.crew >> crew_row & 1) {
-            save_data.character = (uint8_t)crew_row;
-            save();
+            choose_runner(crew_row);
             audio_play(SFX_CONFIRM);
         } else if (unlock_runner(crew_row)) {
             audio_play(SFX_UPGRADE);

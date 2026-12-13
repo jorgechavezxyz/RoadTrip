@@ -64,13 +64,13 @@ static bool match(const char *pattern, const char *text, Argument *args, unsigne
     pattern += strspn(pattern, "-+ #0.123456789hljztL");
     if (!*pattern || !strchr("diuoxXfFeEgGaAsc", *pattern)) return false;
 
-    size_t max = strlen(text);
-    size_t min = 0;
+    size_t max = 0, min = 0;
     if (*pattern == 'c') {
         if (!*text) return false;
         min = max = 1;
     }
-    else if (*pattern != 's') {
+    else if (*pattern == 's') max = strlen(text);
+    else {
         const char *digits = "0123456789";
         if (strchr("xX", *pattern)) {
             digits = "0123456789abcdefABCDEF";
@@ -86,7 +86,12 @@ static bool match(const char *pattern, const char *text, Argument *args, unsigne
         if (min > max) return false;
     }
     ++pattern;
-    if (!*pattern && text[max]) return false;
+    /* A trailing conversion must consume the entire remainder. */
+    if (!*pattern) {
+        if (text[max]) return false;
+        args[index] = (Argument){text, max};
+        return true;
+    }
     for (size_t n = min; n <= max; ++n) {
         if (*pattern && *pattern != '%' && *pattern != text[n]) continue;
         args[index] = (Argument){text, n};

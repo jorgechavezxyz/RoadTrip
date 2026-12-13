@@ -540,6 +540,10 @@ void prepare_mote_skins(void)
 
 void draw_mote_skin(int x, int y, int r, MoteSkin skin, Color fill, Color rim)
 {
+#ifdef __3DS__
+    /* The previews also render on the GPU here, with the same cached images. */
+    draw_mote_skin_gpu(x, y, r, skin, fill, rim);
+#else
     int ring = r >= 28 ? 2 : 1;
     bool textured = skin != MOTE_SOLID || fill == solid_colors[MOTE_SOLID];
     if (textured) {
@@ -551,6 +555,7 @@ void draw_mote_skin(int x, int y, int r, MoteSkin skin, Color fill, Color rim)
         disk_texture(x, y, r - ring, r < 20 ? thumbs[skin] : tiles[skin], r < 20 ? THUMB : TILE);
     else
         disk(x, y, r - ring, fill);
+#endif
 }
 
 void draw_mote_skin_gpu(int x, int y, int r, MoteSkin skin, Color fill, Color rim)
@@ -567,17 +572,22 @@ void draw_mote_skin_gpu(int x, int y, int r, MoteSkin skin, Color fill, Color ri
     if (textured && r >= 5) {
         /* Small cells use the half-size texture, as the CPU path does, so they do not shimmer. */
         int fine = r >= 20;
-        /* Video memory is never freed and the card table loads ~670 KB later,
-         * so Agar keeps to a budget: about 19 skins, enough for a match's
-         * bots and several player choices. Later skins fall back to their colour. */
+        bool can_load = !loaded[fine][skin];
+#ifndef __3DS__
+        /* Reserve PSP video memory for the card table, which loads about
+         * 670 KiB later. The 3DS renderer allocates textures in linear RAM. */
         enum { BUDGET = 192 * 1024 };
         static unsigned spent;
         unsigned bytes = fine ? TILE * TILE * 2 : THUMB * THUMB * 2;
-        if (!loaded[fine][skin] && spent + bytes <= BUDGET) {
+        can_load = can_load && spent + bytes <= BUDGET;
+#endif
+        if (can_load) {
             loaded[fine][skin] = true;
             images[fine][skin] = fine ? make_disk_image(tiles[skin], TILE)
                                       : make_disk_image(thumbs[skin], THUMB);
+#ifndef __3DS__
             if (images[fine][skin]) spent += bytes;
+#endif
         }
         if (images[fine][skin]) {
             disk_image(x, y, r - ring, images[fine][skin], fine ? TILE : THUMB);

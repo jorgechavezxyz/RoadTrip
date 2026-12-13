@@ -178,29 +178,47 @@ static void draw_setting(int x, int y, int w, const char *name, const char *valu
     }
 }
 
-/* Game art and description on the left, settings on the right. */
 #ifdef __3DS__
-/* The 3DS's lower screen on a setup screen: the game, its cover and what it is. */
-static struct { const Color *art; const char *name, *blurb; } setup_shown;
+/* Rows have separate touch targets for focus, previous, and next. */
+static void draw_touch_setting(int y, int height, const char *name, const char *value,
+                               bool selected, int touch)
+{
+    ui_card(10, y, BOTTOM_W - 20, height, selected);
+    int text_y = y + (height - 12) / 2;
+    ui_label_fit(20, text_y, 130, UI_TEXT, name);
+    ui_center_fit(232, text_y, 97, sky, value);
+    button_icon(159, text_y - 2, BUTTON_DPAD_LEFT, UI_MUTED);
+    button_icon(282, text_y - 2, BUTTON_DPAD_RIGHT, UI_MUTED);
+    bottom_touch_zone(10, y, 142, height, touch);
+    bottom_touch_zone(152, y, 32, height, touch + 1);
+    bottom_touch_zone(184, y, 126, height, touch + 2);
+}
+
+static struct {
+    const char *name;
+    char value[40];
+    BoardSetup row;
+} setup_touch_rows[SETUP_MAX_ROWS];
+static unsigned setup_touch_count;
+static BoardSetup setup_touch_focus;
 
 static void setup_bottom_panel(int top, int bottom)
 {
-    (void)bottom;
-    int x = (BOTTOM_W - COVER_W) / 2;
-    rect(x - 2, top + 6, COVER_W + 4, COVER_H + 4, RGB(120, 190, 240));
-    blit_cpu_image(x, top + 8, COVER_W, COVER_H, setup_shown.art);
-    ui_center(BOTTOM_W / 2, top + 86, 2, UI_TEXT, setup_shown.name);
-    ui_wrap(24, top + 108, BOTTOM_W - 48, 3, UI_MUTED, setup_shown.blurb);
+    int height = (bottom - top - 8) / (int)setup_touch_count;
+    if (height > 36) height = 36;
+    for (unsigned i = 0; i < setup_touch_count; ++i) {
+        draw_touch_setting(top + 4 + (int)i * height, height - 3, setup_touch_rows[i].name,
+                           setup_touch_rows[i].value, setup_touch_rows[i].row == setup_touch_focus,
+                           LAUNCHER_TOUCH_SETUP + (int)setup_touch_rows[i].row * 3);
+    }
 }
 #endif
 
+/* Game art and description on the left, settings on the right. */
 static void draw_setup_frame(const Color *art, const char *name, const char *blurb)
 {
 #ifdef __3DS__
-    setup_shown.art = art;
-    setup_shown.name = name;
-    setup_shown.blurb = blurb;
-    bottom_screen_panel(setup_bottom_panel);
+    bottom_screen_caption(name);
 #endif
     ui_panel(16, 68, 448, 160);
     rect(28, 80, COVER_W + 4, COVER_H + 4, sky);
@@ -279,6 +297,11 @@ static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, un
 
     BoardSetup rows[SETUP_MAX_ROWS];
     unsigned count = launcher_setup_rows(game, board, card, two_players, value, rows);
+#ifdef __3DS__
+    setup_touch_count = count;
+    setup_touch_focus = focus;
+    bottom_screen_panel(setup_bottom_panel);
+#endif
     setting_height = count == SETUP_MAX_ROWS ? 20 : count > 4 ? 22 : 24;
     int gap = count == SETUP_MAX_ROWS ? 21 : count > 4 ? 25 : 31, top = count >= 6 ? 76 : count > 4 ? 78 : 82;
     for (unsigned i = 0; i < count; ++i) {
@@ -311,6 +334,11 @@ static void draw_game_setup(TitleGame game, BoardTitle board, CardTitle card, un
         default: break;
         }
         draw_setting(196, top + (int)i * gap, 256, name, shown, rows[i] == focus);
+#ifdef __3DS__
+        setup_touch_rows[i].name = name;
+        setup_touch_rows[i].row = rows[i];
+        snprintf(setup_touch_rows[i].value, sizeof(setup_touch_rows[i].value), "%s", shown);
+#endif
     }
     /* a plain line on the focused option, or the pass-and-play note */
     const char *note = focus >= 0 && focus < (int)(sizeof(about) / sizeof(about[0])) ? about[focus] : NULL;
@@ -350,8 +378,28 @@ static void draw_quit_confirmation(bool back_focused)
     }, 3);
 }
 
+#ifdef __3DS__
+static bool initial_font_focused;
+
+static void initial_settings_bottom_panel(int top, int bottom)
+{
+    int height = (bottom - top - 12) / 2;
+    if (height > 40) height = 40;
+    draw_touch_setting(top + 6, height, "Language", language_names[ui_language],
+                       !initial_font_focused, LAUNCHER_TOUCH_INITIAL);
+    draw_touch_setting(top + 12 + height, height, "Reading font",
+                       ui_font_preference == UI_FONT_DYSLEXIC ? "OpenDyslexic" : "Normal",
+                       initial_font_focused, LAUNCHER_TOUCH_INITIAL + 3);
+}
+#endif
+
 void launcher_draw_initial_settings(bool font_focused)
 {
+#ifdef __3DS__
+    initial_font_focused = font_focused;
+    bottom_screen_caption("Settings");
+    bottom_screen_panel(initial_settings_bottom_panel);
+#endif
     rect(0, 0, WIDTH, HEIGHT, UI_BG);
     ui_panel(34, 20, WIDTH - 68, 211);
     ui_center(WIDTH / 2, 34, 2, UI_TEXT, "Choose a language and reading font");
@@ -391,15 +439,8 @@ static void options_bottom_panel(int top, int bottom)
     int row_height = (bottom - top - 8) / TITLE_OPTION_COUNT;
     for (int i = 0; i < TITLE_OPTION_COUNT; ++i) {
         int y = top + 4 + i * row_height;
-        ui_card(10, y, BOTTOM_W - 20, row_height - 4, i == (int)bottom_option);
-        int text_y = y + (row_height - 16) / 2;
-        ui_label_fit(20, text_y, 130, UI_TEXT, option_names[i]);
-        ui_center_fit(232, text_y, 97, sky, option_value((TitleOption)i));
-        button_icon(159, text_y - 2, BUTTON_DPAD_LEFT, UI_MUTED);
-        button_icon(282, text_y - 2, BUTTON_DPAD_RIGHT, UI_MUTED);
-        bottom_touch_zone(10, y, 142, row_height - 4, LAUNCHER_TOUCH_OPTION + i * 3);
-        bottom_touch_zone(152, y, 32, row_height - 4, LAUNCHER_TOUCH_OPTION + i * 3 + 1);
-        bottom_touch_zone(184, y, 126, row_height - 4, LAUNCHER_TOUCH_OPTION + i * 3 + 2);
+        draw_touch_setting(y, row_height - 4, option_names[i], option_value((TitleOption)i),
+                           i == (int)bottom_option, LAUNCHER_TOUCH_OPTION + i * 3);
     }
 }
 #endif
@@ -522,10 +563,11 @@ static void draw_trophies(unsigned cursor)
             const AchievementInfo *info = achievement_info((Achievement)id);
             ui_card(x, y, CARD_W, CARD_H, focused);
             achievement_icon(x + 12, y + 10, open);
-            label(x + 34, y + 6, 1, open ? UI_TEXT : UI_MUTED, info->name);
             int tag = label_width(1, info->game);
-            label(x + CARD_W - 10 - tag, y + 6, 1, open ? sky : RGB(98, 112, 122), info->game);
-            label(x + 34, y + 19, 1, open ? UI_MUTED : RGB(120, 132, 140), info->detail);
+            if (tag > 65) tag = 65;
+            ui_label_fit(x + 34, y + 6, CARD_W - 50 - tag, open ? UI_TEXT : UI_MUTED, info->name);
+            ui_label_fit(x + CARD_W - 10 - tag, y + 6, tag, open ? sky : RGB(98, 112, 122), info->game);
+            ui_label_fit(x + 34, y + 19, CARD_W - 44, open ? UI_MUTED : RGB(120, 132, 140), info->detail);
         }
     }
     int track_y = 72, track_h = ROWS * (CARD_H + GAP) - GAP;

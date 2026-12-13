@@ -42,7 +42,7 @@ static const Entry entries[] = {
     {"Agar", "352 cells on screen, then 3 giants", &mote_game, RUN_ARENA, 0},
     {"Diep", "every tank firing, shots live out their range", &tank_game, RUN_ARENA, 0},
     {"Voidrun", "a run, jumping", &runner_game, RUN_RUNNER, 0},
-    {"Slant", "a run, steering and jumping", &slant_game, RUN_RUNNER, 0},
+    {"Slant", "a run, steering through hazards", &slant_game, RUN_RUNNER, 0},
     {"Blockburst", "placing pieces, clearing lines", &blocks_game, RUN_BLOCKS, 0},
     {"Chess", "bots on both sides, level 10", &board_game, RUN_BOARD, BOARD_TITLE_CHESS},
     {"Checkers", "bots on both sides, level 10", &board_game, RUN_BOARD, BOARD_TITLE_CHECKERS},
@@ -78,6 +78,7 @@ typedef struct {
 static Score results[ENTRIES];
 /* the game being measured, second by second */
 enum { MAX_SECONDS = 120 };
+_Static_assert(BENCH_SECONDS >= 1 && BENCH_SECONDS <= MAX_SECONDS, "BENCH_SECONDS must be between 1 and 120");
 static struct { unsigned frames, slow; uint32_t worst, step, draw; } seconds[MAX_SECONDS];
 static unsigned entry, entry_frames, play_frames;
 static uint32_t entry_started, last_frame, marks[3];
@@ -227,8 +228,8 @@ static Input play_input(const Entry *e, unsigned t)
     case RUN_ARENA: {
         /* steer in a slow circle; Select switches the stress tests (Agar has two) */
         float a = t * 0.012f;
-        in.analog_x = cosf(a);
-        in.analog_y = sinf(a);
+        in.x = in.analog_x = cosf(a);
+        in.y = in.analog_y = sinf(a);
         if ((t / 90) % 3 == 0) in.held |= PSP_CTRL_CROSS;
         if (t == 30) in.pressed |= PSP_CTRL_SELECT;
         if (e->game == &mote_game && t == 30 + measured / 2) in.pressed |= PSP_CTRL_SELECT;
@@ -367,6 +368,7 @@ const Game *bench_frame(Input *input, const Game *current)
             return NULL;
         }
         was_recording = false;
+        *input = (Input){0};
         return launch(entry + 1);
     }
     return current;

@@ -19,6 +19,7 @@ int main(void)
         "Tutorials", "Next", "Rematch", "Rapid 10+5", "Clock preset",
         "Could not delete save", "Incompatible save version", "This version can't load the save",
         "score 7  seed deadbeef", "score 7  seed 0000cafe",
+        "Grid: 75%", "Hint: Move this card to a different pile home",
         "Select a piece, then a legal destination. Checkmate wins. Set a clock preset before play and use Rematch to play again with the same settings.",
     };
     const uint8_t *coverage;

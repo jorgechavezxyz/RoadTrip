@@ -82,66 +82,89 @@ static void save(void)
     save_write_record(path, temp, backup, &progress, sizeof(progress), read_progress(path, &primary));
 }
 
-void achievements_load(void)
-{
-    if (!read_progress("achievements.dat", &progress) && !read_progress("achievements.bak", &progress))
-        progress = (Progress){.magic = SAVE_MAGIC};
-}
-
 bool achievement_unlocked(Achievement id)
 {
-    if (id >= ACH_COUNT) return false;
+    if ((unsigned)id >= ACH_COUNT) return false;
     return id < 32 ? (progress.unlocked >> id & 1) : (progress.unlocked_hi >> (id - 32) & 1);
 }
 
 unsigned achievements_unlocked_count(void)
 {
-    _Static_assert(ACH_COUNT <= 64, "achievements fit two words");
-    return (unsigned)(__builtin_popcount(progress.unlocked) + __builtin_popcount(progress.unlocked_hi));
+    _Static_assert(ACH_COUNT >= 32 && ACH_COUNT <= 64, "achievements fit two words");
+    const uint64_t known = (UINT64_MAX >> (64 - ACH_COUNT));
+    return (unsigned)(__builtin_popcount(progress.unlocked) +
+                      __builtin_popcount(progress.unlocked_hi & (uint32_t)(known >> 32)));
 }
 
 const AchievementInfo *achievement_info(Achievement id)
 {
-    return &infos[id < ACH_COUNT ? id : 0];
+    return &infos[(unsigned)id < ACH_COUNT ? id : 0];
 }
 
-void achievement_unlock(Achievement id)
+static bool grant(Achievement id, bool announce)
 {
-    if (id >= ACH_COUNT || achievement_unlocked(id)) return;
+    if ((unsigned)id >= ACH_COUNT || achievement_unlocked(id)) return false;
     if (id < 32) progress.unlocked |= 1u << id;
     else progress.unlocked_hi |= 1u << (id - 32);
-    save();
-    if (queued < QUEUE) {
+    if (announce && queued < QUEUE) {
         queue[queued++] = (uint8_t)id;
         if (queued == 1) {
             banner_age = 0;
             audio_play(SFX_TROPHY);
         }
     }
-    if (id != ACH_COLLECTOR && achievements_unlocked_count() >= 20) achievement_unlock(ACH_COLLECTOR);
+    return true;
+}
+
+static bool grant_milestones(bool announce)
+{
+    const unsigned all_games = (1u << ACH_GAME_SLOTS) - 1;
+    bool changed = false;
+    if ((progress.played & all_games) == all_games) changed |= grant(ACH_ARCADE_TOUR, announce);
+    if ((progress.card_wins & 0x3f) == 0x3f) changed |= grant(ACH_CARD_SHARK, announce);
+    if (achievements_unlocked_count() >= 20) changed |= grant(ACH_COLLECTOR, announce);
+    return changed;
+}
+
+void achievements_load(void)
+{
+    if (!read_progress("achievements.dat", &progress) && !read_progress("achievements.bak", &progress))
+        progress = (Progress){.magic = SAVE_MAGIC};
+    /* Repair milestones missing after a previous interrupted update. */
+    if (grant_milestones(false)) save();
+}
+
+void achievement_unlock(Achievement id)
+{
+    if (grant(id, true)) {
+        grant_milestones(true);
+        save();
+    }
 }
 
 void achievement_game_played(unsigned slot)
 {
-    if (slot >= ACH_GAME_SLOTS) return;
-    if (!(progress.played >> slot & 1)) {
-        progress.played |= 1u << slot;
-        save();
-    }
-    if (progress.played == (1u << ACH_GAME_SLOTS) - 1) achievement_unlock(ACH_ARCADE_TOUR);
+    if (slot >= ACH_GAME_SLOTS || (progress.played >> slot & 1)) return;
+    progress.played |= 1u << slot;
+    grant_milestones(true);
+    save();
 }
 
 void achievement_card_won(unsigned title)
 {
     static const Achievement wins[] = {ACH_SOLITAIRE_WIN, 0, ACH_FISH_WIN, ACH_POKER_WIN, ACH_COLOR_WIN, ACH_CHEAT_WIN};
-    if (title >= 6) return;
+    if (title >= sizeof(wins) / sizeof(*wins)) return;
+    bool changed = false;
     /* 21 has no single "win" achievement of its own: Blackjack covers it */
-    if (title != 1) achievement_unlock(wins[title]);
+    if (title != 1) changed = grant(wins[title], true);
     if (!(progress.card_wins >> title & 1)) {
         progress.card_wins |= 1u << title;
+        changed = true;
+    }
+    if (changed) {
+        grant_milestones(true);
         save();
     }
-    if (progress.card_wins == 0x3f) achievement_unlock(ACH_CARD_SHARK);
 }
 
 /* A trophy cup in a few rectangles. */

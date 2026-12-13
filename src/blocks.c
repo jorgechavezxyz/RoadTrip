@@ -14,6 +14,7 @@
 #include "arcade.h"
 #include "audio.h"
 #include "celebrate.h"
+#include "savestate.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -143,31 +144,36 @@ static void prepare(void)
 typedef struct { uint32_t magic; uint8_t level, mode, big, fever; uint32_t best[MODE_COUNT][2]; } SaveData;
 enum { SAVE_MAGIC = 0x42425332u };
 
+static bool read_profile(const char *path, SaveData *data, bool *damaged)
+{
+    FILE *file = fopen(path, "rb");
+    if (!file) return false;
+    SaveData loaded;
+    bool ok = fread(&loaded, sizeof(loaded), 1, file) == 1 && loaded.magic == SAVE_MAGIC;
+    if (damaged) *damaged = !ok && !ferror(file);
+    if (ok && data) *data = loaded;
+    fclose(file);
+    return ok;
+}
+
 static void load_best(void)
 {
-    FILE *file = fopen(save_path, "rb");
-    if (!file) return;
     SaveData data;
-    if (fread(&data, sizeof(data), 1, file) == 1 && data.magic == SAVE_MAGIC) {
-        opts.level = data.level < 3 ? data.level : 1;
-        opts.mode = data.mode < MODE_COUNT ? data.mode : 0;
-        opts.big = data.big & 1;
-        opts.fever = data.fever & 1;
-        for (int m = 0; m < MODE_COUNT; ++m)
-            for (int b = 0; b < 2; ++b) bests[m][b] = data.best[m][b];
-    }
-    fclose(file);
+    if (!read_profile(save_path, &data, NULL) && !read_profile("blocks.bak", &data, NULL)) return;
+    opts.level = data.level < 3 ? data.level : 1;
+    opts.mode = data.mode < MODE_COUNT ? data.mode : 0;
+    opts.big = data.big & 1;
+    opts.fever = data.fever & 1;
+    memcpy(bests, data.best, sizeof(bests));
 }
 
 static void save_best(void)
 {
-    FILE *file = fopen(save_path, "wb");
-    if (!file) return;
     SaveData data = {SAVE_MAGIC, opts.level, opts.mode, opts.big, opts.fever, {{0}}};
-    for (int m = 0; m < MODE_COUNT; ++m)
-        for (int b = 0; b < 2; ++b) data.best[m][b] = bests[m][b];
-    fwrite(&data, sizeof(data), 1, file);
-    fclose(file);
+    memcpy(data.best, bests, sizeof(data.best));
+    bool damaged = false;
+    read_profile(save_path, NULL, &damaged);
+    save_write_record(save_path, "blocks.tmp", "blocks.bak", &data, sizeof(data), !damaged);
 }
 
 static bool fits(int shape, int x, int y)

@@ -14,11 +14,13 @@ Web-style arenas, board games, card games and four puzzle games share one offlin
 
 </div>
 
-## What’s new in v0.12.2
+## What’s new in v0.12.3
 
-Voidrun has lower gravity on descent, more sideways drift in the air, and quicker camera turns when you land on a wall.
+- Roadtrip can recover a valid save backup when the main file is damaged.
+- The 3DS touch screen now supports first-launch preferences and game setup. Back discards unconfirmed game settings.
+- The audit also improves texture reuse, audio playback, and progress saves across several games.
 
-[Release notes and downloads](https://github.com/jorgechavezxyz/RoadTrip/releases/tag/v0.12.2) · [Earlier releases](https://github.com/jorgechavezxyz/RoadTrip/releases)
+[Changelog and downloads](https://github.com/jorgechavezxyz/RoadTrip/releases/tag/v0.12.3) · [Earlier releases](https://github.com/jorgechavezxyz/RoadTrip/releases)
 
 ## The games
 
@@ -257,7 +259,7 @@ $DEVKITPRO/portlibs/3ds/bin/arm-none-eabi-cmake -S platform/3ds -B build-3ds
 make -C build-3ds
 ```
 
-The build produces `build-3ds/Roadtrip.3dsx`. If [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/diasurgical/bannertool) are on the PATH (or in `~/.local/ctr-tools`), it also produces `build-3ds/Roadtrip.cia`, using `platform/3ds/roadtrip.rsf` and the banner and chime from `tools/make_banner_3ds.py`. Set the version with `-DCIA_VERSION=0.12.2`. The QR code in `docs/qr_cia.png` was made with [segno](https://pypi.org/project/segno/): `python3 -c "import segno; segno.make('https://github.com/jorgechavezxyz/RoadTrip/releases/latest/download/Roadtrip.cia', error='m').save('docs/qr_cia.png', scale=8, border=3)"`. The 3DS version shares every game's source with the PSP one. `platform/3ds/` holds the citro3d drawing back end, input, the lower screen, and small stand-ins for the PSP headers the games include. The top screen renders directly at 800×240 on supported hardware. The original 2DS uses 400×240. Shared layouts use a 480×288 coordinate space to preserve the same on-screen proportions in both modes. The 320×240 lower screen is drawn separately by `platform/3ds/bottom_3ds.c`.
+The build produces `build-3ds/Roadtrip.3dsx`. If [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/diasurgical/bannertool) are on the PATH (or in `~/.local/ctr-tools`), it also produces `build-3ds/Roadtrip.cia`, using `platform/3ds/roadtrip.rsf` and the banner and chime from `tools/make_banner_3ds.py`. Set the version with `-DCIA_VERSION=0.12.3`. The QR code in `docs/qr_cia.png` was made with [segno](https://pypi.org/project/segno/): `python3 -c "import segno; segno.make('https://github.com/jorgechavezxyz/RoadTrip/releases/latest/download/Roadtrip.cia', error='m').save('docs/qr_cia.png', scale=8, border=3)"`. The 3DS version shares every game's source with the PSP one. `platform/3ds/` holds the citro3d drawing back end, input, the lower screen, and small stand-ins for the PSP headers the games include. The top screen renders directly at 800×240 on supported hardware. The original 2DS uses 400×240. Shared layouts use a 480×288 coordinate space to preserve the same on-screen proportions in both modes. The 320×240 lower screen is drawn separately by `platform/3ds/bottom_3ds.c`.
 
 Hold **L + R** while starting Roadtrip to use 400×240 for that session. For Azahar, configure a separate build with `-DWIDE_TOP=OFF` and launch `Roadtrip-400.3dsx`. Azahar currently [crops wide framebuffers](https://github.com/azahar-emu/azahar/issues/2082).
 

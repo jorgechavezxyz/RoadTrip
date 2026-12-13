@@ -31,17 +31,6 @@ static void slot_backup_path(unsigned slot, char path[16])
     snprintf(path, 16, "state%u.bak", slot + 1);
 }
 
-static FILE *open_slot(unsigned slot)
-{
-    char path[16];
-    slot_path(slot, path);
-    FILE *file = fopen(path, "rb");
-    if (file || errno != ENOENT) return file;
-    /* A replacement interrupted between renames leaves the prior save here. */
-    slot_backup_path(slot, path);
-    return fopen(path, "rb");
-}
-
 static uint32_t fnv(uint32_t hash, const void *data, uint32_t size)
 {
     const uint8_t *bytes = data;
@@ -119,6 +108,38 @@ static bool intact_slot_file(const char *path)
               read_payload(file, &header, NULL);
     fclose(file);
     return ok;
+}
+
+/* Normally the primary is the only file. When an interrupted update
+ * leaves a backup too, choose the same physical save for the slot list and
+ * the loader. Preserve a primary with an unknown format for a newer build. */
+static FILE *open_slot(unsigned slot)
+{
+    char path[16];
+    slot_path(slot, path);
+    FILE *primary = fopen(path, "rb");
+    if (!primary && errno != ENOENT) return NULL;
+
+    slot_backup_path(slot, path);
+    FILE *backup = fopen(path, "rb");
+    if (!primary) return backup;
+    if (!backup) return primary;
+
+    SlotHeader header;
+    bool use_primary = read_header(primary, &header) &&
+                       (header.format != SAVE_FORMAT || read_payload(primary, &header, NULL));
+    if (!use_primary && read_header(backup, &header) && header.format == SAVE_FORMAT &&
+        read_payload(backup, &header, NULL) && fseek(backup, 0, SEEK_SET) == 0) {
+        fclose(primary);
+        return backup;
+    }
+
+    fclose(backup);
+    if (fseek(primary, 0, SEEK_SET) == 0) return primary;
+    int error = errno;
+    fclose(primary);
+    errno = error;
+    return NULL;
 }
 
 void save_slots_scan(SlotInfo slots[SAVE_SLOTS])

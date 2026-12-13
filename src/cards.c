@@ -114,26 +114,32 @@ static int stat_slot(void)
     }
 }
 
+static bool read_sol_stats(const char *path, SolStats *stats, bool *damaged)
+{
+    FILE *file = fopen(path, "rb");
+    if (!file) return false;
+    SolStats got;
+    bool ok = fread(&got, sizeof(got), 1, file) == 1 && got.magic == SOL_STATS_MAGIC;
+    if (damaged) *damaged = !ok && !ferror(file);
+    if (ok && stats) *stats = got;
+    fclose(file);
+    return ok;
+}
+
 static void sol_stats_load(void)
 {
     if (sol_stats_loaded) return;
     sol_stats_loaded = true;
-    FILE *file = fopen("solitaire.dat", "rb");
-    SolStats got;
-    memset(&got, 0, sizeof(got));
-    if (file) {
-        if (fread(&got, 1, sizeof(got), file) == sizeof(got) && got.magic == SOL_STATS_MAGIC) sol_stats = got;
-        fclose(file);
-    }
+    if (!read_sol_stats("solitaire.dat", &sol_stats, NULL))
+        read_sol_stats("solitaire.bak", &sol_stats, NULL);
     sol_stats.magic = SOL_STATS_MAGIC;
 }
 
 static void sol_stats_save(void)
 {
-    FILE *file = fopen("solitaire.dat", "wb");
-    if (!file) return;
-    fwrite(&sol_stats, sizeof(sol_stats), 1, file);
-    fclose(file);
+    bool damaged = false;
+    read_sol_stats("solitaire.dat", NULL, &damaged);
+    save_write_record("solitaire.dat", "solitaire.tmp", "solitaire.bak", &sol_stats, sizeof(sol_stats), !damaged);
 }
 
 /* Today as YYYYMMDD, or 0 if the clock can't be read. */
@@ -242,7 +248,7 @@ static void new_round(bool next, bool record_play)
     stuck_said = stats_recorded = false;
     if (record_play && title == CARD_SOLITAIRE && stat_slot() >= 0) {
         sol_stats_load();
-        ++sol_stats.played[stat_slot()];
+        if (sol_stats.played[stat_slot()] < UINT16_MAX) ++sol_stats.played[stat_slot()];
         sol_stats_save();
     }
     /* a new run, unless this deal is the next one of a run going on */
@@ -407,7 +413,7 @@ static void sol_won_check(void)
             if (!sol_stats.best_time[slot] || seconds < sol_stats.best_time[slot]) sol_stats.best_time[slot] = seconds ? seconds : 1;
             if (!sol_stats.best_moves[slot] || sol_moves < sol_stats.best_moves[slot]) sol_stats.best_moves[slot] = sol_moves;
         }
-        ++sol_stats.won[slot];
+        if (sol_stats.won[slot] < UINT16_MAX) ++sol_stats.won[slot];
         if (slot == 2 && sol_deal_day && sol_deal_day == sol_today()) {
             if (sol_stats.daily_day != sol_deal_day) {
                 sol_stats.daily_day = sol_deal_day;

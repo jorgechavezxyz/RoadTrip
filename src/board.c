@@ -197,7 +197,7 @@ static void classic_warnings(void)
     other.side = (int8_t)-side;
     other.passant = -1;
     static BoardMove theirs[BOARD_MOVE_MAX], ours[BOARD_MOVE_MAX];
-    unsigned count = board_moves(&other, mode, theirs);
+    unsigned count = mode == BOARD_CHESS ? board_tactical_moves(&other, theirs) : board_moves(&other, mode, theirs);
     int cheapest[64];
     for (int at = 0; at < 64; ++at) cheapest[at] = 1000;
     for (unsigned i = 0; i < count; ++i) {
@@ -218,7 +218,7 @@ static void classic_warnings(void)
         BoardPosition test = position;
         test.squares[at] = (int8_t)-test.squares[at];
         test.passant = -1;
-        unsigned own = board_moves(&test, mode, ours);
+        unsigned own = board_tactical_moves(&test, ours);
         bool defended = false;
         for (unsigned i = 0; i < own && !defended; ++i) defended = ours[i].to == at;
         threatened[at] = !defended;

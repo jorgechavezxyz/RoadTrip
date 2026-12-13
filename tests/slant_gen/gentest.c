@@ -275,6 +275,30 @@ static void check_camera(void)
         fail("the camera clipped into the tunnel arch", 42, 0);
 }
 
+static void check_score_recovery(void)
+{
+    SaveData previous = {SAVE_MAGIC, 125}, stored = {0};
+    FILE *f = fopen("slant.bak", "wb");
+    if (!f || fwrite(&previous, sizeof(previous), 1, f) != 1 || fclose(f) != 0) {
+        fail("could not create the score backup fixture", 0, 0);
+        return;
+    }
+    f = fopen(save_path, "wb");
+    if (!f || fputc(0, f) == EOF || fclose(f) != 0) {
+        fail("could not create the damaged score fixture", 0, 0);
+        return;
+    }
+
+    best = written_best = 0;
+    load();
+    if (best != previous.best || written_best != previous.best)
+        fail("did not restore the Slant score from backup", 0, 0);
+    best = previous.best + 1;
+    save();
+    if (!read_score(save_path, &stored, NULL) || stored.best != best || written_best != best)
+        fail("did not write a complete Slant score", 0, 0);
+}
+
 int main(void)
 {
     int seeds = 300, platforms = 260;
@@ -282,6 +306,7 @@ int main(void)
     /* from 49 and 50 points: the pool changes for the next section built */
     for (int s = 1; s <= 50; ++s) { check_seed(1000 + s, 49, 40); check_seed(2000 + s, 50, 40); check_seed(3000 + s, 100, 40); }
     determinism();
+    check_score_recovery();
     check_tunnel_profiles();
     check_downhill_controls();
     check_camera();

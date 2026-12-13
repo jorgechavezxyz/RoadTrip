@@ -13,5 +13,9 @@ cmake --build "$timing/out" --clean-first
 test -s "$timing/out/EBOOT.PBP"
 echo "Built $timing/out/EBOOT.PBP"
 if [ "${1:-}" = "--run" ]; then
-    open -na PPSSPPSDL --args "$timing/out/EBOOT.PBP"
+    if pgrep -ixq 'PPSSPP|PPSSPPSDL|PPSSPPQt|azahar|azahar-qt'; then
+        echo "Close the running emulator before opening the timing build." >&2
+        exit 1
+    fi
+    open -a PPSSPPSDL --args "$timing/out/EBOOT.PBP"
 fi

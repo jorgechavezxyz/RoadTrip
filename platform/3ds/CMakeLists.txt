@@ -51,7 +51,10 @@ target_link_libraries(roadtrip PRIVATE roadtrip_shader_data citro3d ctru m)
 option(BENCH "Build the benchmark" OFF)
 if(BENCH)
     target_compile_definitions(roadtrip PRIVATE BENCH)
-    if(BENCH_SECONDS)
+    if(DEFINED BENCH_SECONDS)
+        if(NOT BENCH_SECONDS MATCHES "^[1-9][0-9]*$" OR BENCH_SECONDS GREATER 120)
+            message(FATAL_ERROR "BENCH_SECONDS must be an integer from 1 to 120")
+        endif()
         target_compile_definitions(roadtrip PRIVATE BENCH_SECONDS=${BENCH_SECONDS})
     endif()
     set(APP_NAME "Roadtrip bench")
@@ -75,7 +78,7 @@ ctr_create_3dsx(roadtrip SMDH roadtrip.smdh OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/$
 # (github.com/3DSGuy/Project_CTR) and bannertool (github.com/diasurgical/
 # bannertool) on the PATH or in ~/.local/ctr-tools; without them only the
 # .3dsx is built. The banner art and chime come from tools/make_banner_3ds.py.
-set(CIA_VERSION "0.12.2" CACHE STRING "Version written into the .cia (major.minor.micro)")
+set(CIA_VERSION "0.12.3" CACHE STRING "Version written into the .cia (major.minor.micro)")
 find_program(MAKEROM makerom HINTS $ENV{HOME}/.local/ctr-tools)
 find_program(BANNERTOOL bannertool HINTS $ENV{HOME}/.local/ctr-tools)
 if(MAKEROM AND BANNERTOOL AND NOT BENCH AND WIDE_TOP)
@@ -89,16 +92,25 @@ if(MAKEROM AND BANNERTOOL AND NOT BENCH AND WIDE_TOP)
     list(GET cia_parts 0 cia_major)
     list(GET cia_parts 1 cia_minor)
     list(GET cia_parts 2 cia_micro)
+    if(cia_major GREATER 63 OR cia_minor GREATER 63 OR cia_micro GREATER 15)
+        message(FATAL_ERROR "CIA_VERSION exceeds the 3DS title version limits")
+    endif()
+    math(EXPR cia_expected "(${cia_major} << 10) | (${cia_minor} << 4) | ${cia_micro}")
+    set(cia_output ${CMAKE_CURRENT_BINARY_DIR}/Roadtrip.cia)
+    set(cia_temp ${CMAKE_CURRENT_BINARY_DIR}/Roadtrip.pending.cia)
+    set(cia_check ${CMAKE_CURRENT_SOURCE_DIR}/verify_cia_version.cmake)
     set(cia_banner ${CMAKE_CURRENT_BINARY_DIR}/banner.bnr)
     add_custom_command(OUTPUT ${cia_banner}
         COMMAND ${BANNERTOOL} makebanner -i ${ROOT}/assets/banner_3ds.png -a ${ROOT}/assets/banner_3ds.wav -o ${cia_banner}
         DEPENDS ${ROOT}/assets/banner_3ds.png ${ROOT}/assets/banner_3ds.wav VERBATIM)
-    add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/Roadtrip.cia
-        COMMAND ${MAKEROM} -f cia -o ${CMAKE_CURRENT_BINARY_DIR}/Roadtrip.cia -target t -exefslogo
+    add_custom_command(OUTPUT ${cia_output}
+        COMMAND ${MAKEROM} -f cia -o ${cia_temp} -target t -exefslogo
                 -elf $<TARGET_FILE:roadtrip> -rsf ${CMAKE_CURRENT_SOURCE_DIR}/roadtrip.rsf
                 -icon ${CMAKE_CURRENT_BINARY_DIR}/roadtrip.smdh -banner ${cia_banner}
                 -major ${cia_major} -minor ${cia_minor} -micro ${cia_micro}
-        DEPENDS roadtrip ${CMAKE_CURRENT_BINARY_DIR}/roadtrip.smdh ${cia_banner} ${CMAKE_CURRENT_SOURCE_DIR}/roadtrip.rsf ${cia_version_file}
+        COMMAND ${CMAKE_COMMAND} -DCIA=${cia_temp} -DEXPECTED=${cia_expected} -P ${cia_check}
+        COMMAND ${CMAKE_COMMAND} -E rename ${cia_temp} ${cia_output}
+        DEPENDS roadtrip ${CMAKE_CURRENT_BINARY_DIR}/roadtrip.smdh ${cia_banner} ${CMAKE_CURRENT_SOURCE_DIR}/roadtrip.rsf ${cia_version_file} ${cia_check}
         VERBATIM)
     add_custom_target(cia ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/Roadtrip.cia)
     message(STATUS "Roadtrip.cia will be built (makerom and bannertool found)")

@@ -23,6 +23,7 @@
 #include "slant.h"
 #include "arcade.h"
 #include "audio.h"
+#include "savestate.h"
 #include "celebrate.h"
 #include <math.h>
 #include <stdio.h>
@@ -294,7 +295,7 @@ static bool surface_at(float x, float d, float yref, Surface *s)
     row_shape(row, f, &cx, &w, &y, &bank);
     float dx = x - cx;
     if (fabsf(dx) > w / 2) return false;
-    s->y = s->floor = y + dx * tanf(bank);
+    s->y = s->floor = bank ? y + dx * tanf(bank) : y;
     s->slope = (row->y1 - row->y0) / GEN.row_len;
     s->bank = bank;
     s->cx = cx;
@@ -927,22 +928,38 @@ static void hazard_box(const Row *row, const Hazard *h, float *x, float *base, f
 typedef struct { uint32_t magic, best; } SaveData;
 enum { SAVE_MAGIC = 0x534c4e31u };
 
+static unsigned written_best;
+
+static bool read_score(const char *path, SaveData *out, bool *damaged)
+{
+    FILE *file = fopen(path, "rb");
+    if (!file) return false;
+    SaveData data;
+    bool valid = fread(&data, sizeof(data), 1, file) == 1 && data.magic == SAVE_MAGIC;
+    if (damaged) *damaged = !valid && !ferror(file);
+    fclose(file);
+    if (valid && out) *out = data;
+    return valid;
+}
+
 static void load(void)
 {
-    FILE *file = fopen(save_path, "rb");
-    if (!file) return;
     SaveData data;
-    if (fread(&data, sizeof(data), 1, file) == 1 && data.magic == SAVE_MAGIC) best = data.best;
-    fclose(file);
+    if (read_score(save_path, &data, NULL) || read_score("slant.bak", &data, NULL)) {
+        written_best = data.best;
+        if (best < written_best) best = written_best;
+    } else {
+        written_best = 0;
+    }
 }
 
 static void save(void)
 {
-    FILE *file = fopen(save_path, "wb");
-    if (!file) return;
     SaveData data = {SAVE_MAGIC, best};
-    fwrite(&data, sizeof(data), 1, file);
-    fclose(file);
+    bool damaged = false;
+    read_score(save_path, NULL, &damaged);
+    if (save_write_record(save_path, "slant.tmp", "slant.bak", &data, sizeof(data), !damaged))
+        written_best = best;
 }
 
 /* ---- Runs ---- */
@@ -1015,8 +1032,8 @@ static void record_run(void)
     if (score > best && !SLANT_DEV) {
         best = score;
         new_best = true;
-        save();
     }
+    if (!SLANT_DEV && best > written_best) save();
 }
 
 static void finish_run(void)
@@ -1073,17 +1090,23 @@ static void orthonormalize(void)
 static Vec3 ball_centre(void)
 {
     Surface s;
-    if (grounded && surface_at(bx, dist, by, &s)) return v3(bx - P.radius * sinf(s.bank), by + P.radius * cosf(s.bank), -dist);
+    if (grounded && surface_at(bx, dist, by, &s) && s.bank)
+        return v3(bx - P.radius * sinf(s.bank), by + P.radius * cosf(s.bank), -dist);
     return v3(bx, by + P.radius, -dist);
 }
 
 static bool touches_hazard(void)
 {
-    Vec3 c = ball_centre();
+    Vec3 c;
+    bool have_centre = false;
     int r0 = (int)floorf((dist - 2) / GEN.row_len), r1 = (int)floorf((dist + 2) / GEN.row_len);
     for (int r = r0; r <= r1; ++r) {
         Row *row = row_at(r);
-        if (!row) continue;
+        if (!row || !row->hazards) continue;
+        if (!have_centre) {
+            c = ball_centre();
+            have_centre = true;
+        }
         for (int i = 0; i < row->hazards; ++i) {
             const Hazard *h = &row->haz[i];
             float hx, base, hz;
@@ -1215,7 +1238,7 @@ static void physics_step(float steer, float dt)
     /* a low hop just off the track (a bounce, a small crest) still steers */
     float control = grounded || (floor_here && by < s.y + .6f) ? 1 : P.air_control;
     float ax = steer * P.lat_accel * control;
-    if (grounded && floor_here) ax -= P.gravity * sinf(s.bank) * P.bank_pull;
+    if (grounded && floor_here && s.bank) ax -= P.gravity * sinf(s.bank) * P.bank_pull;
     vx += ax * dt;
     float damping = grounded ? P.ground_damp : P.air_damp;
     vx -= vx * damping * (1 - fabsf(steer)) * dt;
