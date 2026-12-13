@@ -119,6 +119,7 @@ static void test_characters(void)
         /* Gecko's smallest jump is deliberately big */
         CHECK(tap.peak > 0.25f && tap.peak < 1.3f, "%s tap peak %.2f", k->name, tap.peak);
         CHECK(full.peak > 1.9f * tap.peak, "%s holding should jump much higher (%.2f vs %.2f)", k->name, full.peak, tap.peak);
+        CHECK(full.air > 0.95f && full.air < 3.4f, "%s held airtime %.2f seconds", k->name, full.air);
         CHECK(full.peak > 1.9f && full.peak < 4.6f, "%s full peak %.2f", k->name, full.peak);
         CHECK(full.distance >= 3 * VR_ROW_LEN, "%s's held jump reaches only %.1f units", k->name, full.distance);
         if (full.distance < min_jump_distance) min_jump_distance = full.distance;
@@ -130,12 +131,12 @@ static void test_characters(void)
 
 static void test_no_lift_when_falling(void)
 {
-    /* hold Cross all the way: once falling, gravity is back to full */
+    /* hold Cross all the way: holding adds no lift to the normal descent */
     tunnel(0, 120, VT_SOLID);
     VrPlayer p;
     vr_player_spawn(&p, PLAIN, 5);
     settle(&p, 0.2f);
-    float last_v = 0, g = vr_characters[PLAIN].gravity;
+    float last_v = 0, g = vr_characters[PLAIN].gravity * VR_DESCENT_GRAVITY;
     bool checked = false;
     for (int i = 0; i < 300; ++i) {
         step(&p, (VrInput){0, true, i == 0});

@@ -21,6 +21,7 @@
 #define VR_RADIUS 0.42f     /* the runner's body, a circle across the tunnel */
 #define VR_HEIGHT 1.0f      /* how tall the runner is drawn */
 #define VR_RAMP_RISE 1.5f   /* a launch slope climbs this far over one row */
+#define VR_DESCENT_GRAVITY 0.65f
 #define VR_DT (1.0f / 120)  /* the fixed physics step */
 
 enum { VR_MAX_COLS = 24, VR_RING = 192, VR_VIEW_ROWS = 44, VR_SHAPE_COUNT = 11 };

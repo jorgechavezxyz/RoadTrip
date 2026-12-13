@@ -14,13 +14,11 @@ Web-style arenas, board games, card games and four puzzle games share one offlin
 
 </div>
 
-## What’s new in v0.12.1
+## What’s new in v0.12.2
 
-- Settings keeps launcher shortcuts out of the menu and supports direct touch adjustment on 3DS.
-- Slant has open red speed corridors, quicker steering, and instant retries.
-- Save backups are safer, and the PSP now displays Bedazzled’s cover art.
+Voidrun has lower gravity on descent, more sideways drift in the air, and quicker camera turns when you land on a wall.
 
-[Release notes and downloads](https://github.com/jorgechavezxyz/RoadTrip/releases/tag/v0.12.1) · [Earlier releases](https://github.com/jorgechavezxyz/RoadTrip/releases)
+[Release notes and downloads](https://github.com/jorgechavezxyz/RoadTrip/releases/tag/v0.12.2) · [Earlier releases](https://github.com/jorgechavezxyz/RoadTrip/releases)
 
 ## The games
 
@@ -146,7 +144,7 @@ Bullet Range adds 10 percent of a projectile's base lifetime per point, allowing
 
 ### Voidrun
 
-A gravity-shifting tunnel platformer. You run on your own down polygonal tunnels floating in space (4, 5, 6, 8, 10, 12, 16 and 20 sides). Steer with the D-pad or the analog nub; sideways movement is continuous, with no lanes. Cross jumps: tap for a hop, hold for a higher jump. There is a short jump buffer and a moment of grace after you run off an edge, and no double jump. Walk or jump into another face of the tunnel and gravity turns so that face is the floor, with the camera rolling round in about a fifth of a second. Gravity only turns when you touch a real tile: holes are missing geometry with the stars behind them, and falling through one ends the run after a short drop unless Reserve Crew (two recoveries a run, set in Options) puts you back. Your shadow falls straight down onto the tile under you and disappears over holes. Start pauses (Square restarts from the pause menu), and Cross restarts at once after a fall.
+A gravity-shifting tunnel platformer. You run on your own down polygonal tunnels floating in space (4, 5, 6, 8, 10, 12, 16 and 20 sides). Steer with the D-pad or the analog nub; sideways movement is continuous, with no lanes. Cross jumps: tap for a hop, hold for a higher jump. Most runners fall more slowly and keep some sideways momentum when you release the controls in the air. Rabbit keeps its regular bounce cadence. There is a short jump buffer and a moment of grace after you run off an edge, and no double jump. Walk or jump into another face of the tunnel and gravity turns so that face is the floor, with the camera rolling round in about a fifth of a second. Gravity only turns when you touch a real tile: holes are missing geometry with the stars behind them, and falling through one ends the run after a short drop unless Reserve Crew (two recoveries a run, set in Options) puts you back. Your shadow falls straight down onto the tile under you and disappears over holes. Start pauses (Square restarts from the pause menu), and Cross restarts at once after a fall.
 
 Special tiles: Fracture tiles crack when you stand on them and fall away, setting off their neighbours; Cryo ice has little grip; Thrust, Drag and Drift conveyors speed you up, slow you down or push you sideways, with arrows moving the way they push; Lumen tiles light up Blackout tiles, which are dark but still solid. Launch slopes are ramps that throw you over gaps, and Cargo Prisms are boxes you can bump into, jump over or stand on.
 
@@ -259,7 +257,7 @@ $DEVKITPRO/portlibs/3ds/bin/arm-none-eabi-cmake -S platform/3ds -B build-3ds
 make -C build-3ds
 ```
 
-The build produces `build-3ds/Roadtrip.3dsx`. If [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/diasurgical/bannertool) are on the PATH (or in `~/.local/ctr-tools`), it also produces `build-3ds/Roadtrip.cia`, using `platform/3ds/roadtrip.rsf` and the banner and chime from `tools/make_banner_3ds.py`. Set the version with `-DCIA_VERSION=0.12.1`. The QR code in `docs/qr_cia.png` was made with [segno](https://pypi.org/project/segno/): `python3 -c "import segno; segno.make('https://github.com/jorgechavezxyz/RoadTrip/releases/latest/download/Roadtrip.cia', error='m').save('docs/qr_cia.png', scale=8, border=3)"`. The 3DS version shares every game's source with the PSP one. `platform/3ds/` holds the citro3d drawing back end, input, the lower screen, and small stand-ins for the PSP headers the games include. The top screen renders directly at 800×240 on supported hardware. The original 2DS uses 400×240. Shared layouts use a 480×288 coordinate space to preserve the same on-screen proportions in both modes. The 320×240 lower screen is drawn separately by `platform/3ds/bottom_3ds.c`.
+The build produces `build-3ds/Roadtrip.3dsx`. If [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/diasurgical/bannertool) are on the PATH (or in `~/.local/ctr-tools`), it also produces `build-3ds/Roadtrip.cia`, using `platform/3ds/roadtrip.rsf` and the banner and chime from `tools/make_banner_3ds.py`. Set the version with `-DCIA_VERSION=0.12.2`. The QR code in `docs/qr_cia.png` was made with [segno](https://pypi.org/project/segno/): `python3 -c "import segno; segno.make('https://github.com/jorgechavezxyz/RoadTrip/releases/latest/download/Roadtrip.cia', error='m').save('docs/qr_cia.png', scale=8, border=3)"`. The 3DS version shares every game's source with the PSP one. `platform/3ds/` holds the citro3d drawing back end, input, the lower screen, and small stand-ins for the PSP headers the games include. The top screen renders directly at 800×240 on supported hardware. The original 2DS uses 400×240. Shared layouts use a 480×288 coordinate space to preserve the same on-screen proportions in both modes. The 320×240 lower screen is drawn separately by `platform/3ds/bottom_3ds.c`.
 
 Hold **L + R** while starting Roadtrip to use 400×240 for that session. For Azahar, configure a separate build with `-DWIDE_TOP=OFF` and launch `Roadtrip-400.3dsx`. Azahar currently [crops wide framebuffers](https://github.com/azahar-emu/azahar/issues/2082).
 

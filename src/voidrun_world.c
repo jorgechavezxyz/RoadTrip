@@ -526,6 +526,8 @@ void vr_player_step(VrPlayer *p, VrInput in)
     if (kind == VT_DRIFT_L || kind == VT_DRIFT_R)
         target += kind == VT_DRIFT_R ? 4.0f : -4.0f; /* right is towards higher columns */
     float accel = p->grounded ? c->ground_accel * traction : c->air_accel;
+    /* Releasing the stick in the air leaves some sideways momentum. */
+    if (!p->grounded && fabsf(in.lateral) < .05f) accel *= .55f;
     approach(&vlat, target, accel * dt);
 
     /* forward: auto-run towards the character's speed */
@@ -612,7 +614,10 @@ void vr_player_step(VrPlayer *p, VrInput in)
         else if (!in.jump_held) { if (vup > c->tap_cut) vup = c->tap_cut; p->jumping = false; }
     }
     if (!p->grounded && vup < 0) {
-        gscale *= c->fall_scale;
+        /* Keep the initial jump responsive, then ease into the descent.
+         * Each runner's fall trait still applies on top of this. */
+        /* Rabbit's bounce cadence is tuned to line up with ramps. */
+        gscale *= c->fall_scale * ((tr & TR_BOUNCE) ? 1.0f : VR_DESCENT_GRAVITY);
         if ((tr & TR_HOLD_SLOWFALL) && in.jump_held) { gscale *= 0.6f; cap = fminf(cap, 9.0f); }
     }
     if ((tr & TR_GRAVITY) && !p->grounded && !p->jumping && !p->air_used && in.jump_held &&

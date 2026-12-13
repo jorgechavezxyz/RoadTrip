@@ -420,7 +420,7 @@ static void update_camera(void)
     float want = atan2f(pl.gx, -pl.gy), diff = want - cam_roll;
     while (diff > pi) diff -= 2 * pi;
     while (diff < -pi) diff += 2 * pi;
-    float k = cam_snap ? 1 : 0.22f;
+    float k = cam_snap ? 1 : 0.25f;
     cam_roll += diff * k;
     /* follow the feet sideways, and half of a jump's height */
     float feet_x = pl.x + pl.gx * VR_RADIUS, feet_y = pl.y + pl.gy * VR_RADIUS;
